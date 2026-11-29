@@ -240,10 +240,9 @@ class AttachmentComponent:
         HTTPException
             If the request returned anything other than 2XX
         """
-        external = self.attachment_id is None
         r = await self._state.http.request(
             "GET",
-            (self.proxy_url or self.url) if (use_cached or external) else self.url,
+            self._fetch_url(use_cached),
             res_method="read"
         )
 
@@ -251,6 +250,11 @@ class AttachmentComponent:
             raise HTTPException(r)
 
         return r.response
+
+    def _fetch_url(self, use_cached: bool) -> str:
+        """ The URL the media is downloaded from, external media always goes through Discord's proxy. """
+        external = self.attachment_id is None
+        return (self.proxy_url or self.url) if (use_cached or external) else self.url
 
     async def save(
         self,
@@ -273,9 +277,7 @@ class AttachmentComponent:
         -------
             The amount of bytes written to the file
         """
-        data = await self.fetch(use_cached=use_cached)
-        with open(path, "wb") as f:
-            return f.write(data)
+        return await self._state.http.download(self._fetch_url(use_cached), path)
 
     async def to_file(
         self,

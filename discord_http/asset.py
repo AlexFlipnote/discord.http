@@ -1,5 +1,3 @@
-import asyncio
-import io
 import os
 
 from typing import Self, TYPE_CHECKING, Literal
@@ -113,23 +111,7 @@ class Asset:
         HTTPException
             If the asset returns anything but `HTTP 2XX`.
         """
-        total_bytes = 0
-        loop = self._state.bot.loop
-
-        def _write_chunk(f: io.BufferedWriter, chunk: bytes) -> None:
-            f.write(chunk)
-
-        with open(path, "wb") as f:
-            async for chunk in self._state.http.stream_request("GET", self.url, chunk_size=chunk_size):
-                future = loop.run_in_executor(None, _write_chunk, f, chunk)
-                try:
-                    await asyncio.shield(future)
-                except asyncio.CancelledError:
-                    await asyncio.gather(future, return_exceptions=True)
-                    raise
-                total_bytes += len(chunk)
-
-        return total_bytes
+        return await self._state.http.download(self.url, path, chunk_size=chunk_size)
 
     def replace(
         self,

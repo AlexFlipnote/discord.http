@@ -1054,7 +1054,7 @@ class Attachment:
         """
         r = await self._state.http.request(
             "GET",
-            self.proxy_url if use_cached else self.url,
+            self._fetch_url(use_cached),
             res_method="read"
         )
 
@@ -1062,6 +1062,10 @@ class Attachment:
             raise HTTPException(r)
 
         return r.response
+
+    def _fetch_url(self, use_cached: bool) -> str:
+        """ The URL the attachment is downloaded from. """
+        return self.proxy_url if use_cached else self.url
 
     async def save(
         self,
@@ -1084,9 +1088,7 @@ class Attachment:
         -------
             The amount of bytes written to the file
         """
-        data = await self.fetch(use_cached=use_cached)
-        with open(path, "wb") as f:
-            return f.write(data)
+        return await self._state.http.download(self._fetch_url(use_cached), path)
 
     async def to_file(
         self,

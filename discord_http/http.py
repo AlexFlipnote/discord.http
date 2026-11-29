@@ -316,6 +316,63 @@ class HTTPClient:
             async for chunk in res.content.iter_chunked(chunk_size):
                 yield chunk
 
+    async def download(
+        self,
+        url: str,
+        path: str,
+        *,
+        chunk_size: int = 65536
+    ) -> int:
+        """
+        Stream a file from a URL to a local path, without holding all of it in memory.
+
+        Every chunk is written from a thread, so a slow disk never stalls the event loop.
+
+        Parameters
+        ----------
+        url
+            The URL to download from
+        path
+            Path to save the file to, which includes the filename and extension
+        chunk_size
+            The amount of bytes to read at a time. Defaults to 64KB.
+
+        Returns
+        -------
+            The amount of bytes written to the file
+
+        Raises
+        ------
+        FileNotFoundError
+            If the directory in the provided path does not exist.
+        HTTPException
+            If the response is anything but `HTTP 2XX`.
+        """
+        loop = asyncio.get_running_loop()
+        total_bytes = 0
+
+        f = None
+        try:
+            async for chunk in self.stream_request("GET", url, chunk_size=chunk_size):
+                if f is None:
+                    f = open(path, "wb")  # ruff: ignore[open-file-with-context-handler]
+
+                future = loop.run_in_executor(None, f.write, chunk)
+                try:
+                    await asyncio.shield(future)
+                except asyncio.CancelledError:
+                    await asyncio.gather(future, return_exceptions=True)
+                    raise
+                total_bytes += len(chunk)
+
+            if f is None:
+                f = open(path, "wb")  # ruff: ignore[open-file-with-context-handler]
+        finally:
+            if f is not None:
+                f.close()
+
+        return total_bytes
+
 
 class Ratelimit:
     """ Represents a ratelimit bucket. """

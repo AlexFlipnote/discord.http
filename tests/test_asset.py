@@ -12,7 +12,7 @@ from multidict import CIMultiDict, CIMultiDictProxy
 from discord_http import utils
 from discord_http.asset import Asset
 from discord_http.errors import HTTPException
-from discord_http.http import HTTPResponse
+from discord_http.http import HTTPClient, HTTPResponse
 
 
 class FakeState:
@@ -236,18 +236,30 @@ class TestAssetFetch(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data, utils.create_missing_texture())
 
 
-class _FakeStreamHTTP:
-    def __init__(self, chunks: list[bytes]):
-        self.chunks = chunks
+class _FakeStreamHTTP(HTTPClient):
+    """ The real `HTTPClient.download`, with only the network part faked. """
 
-    async def stream_request(self, *args, **kwargs):
+    def __init__(self, chunks: list[bytes], status: int = 200):
+        super().__init__()
+        self.chunks = chunks
+        self.status = status
+
+    async def stream_request(self, *args, **kwargs):  # pyright: ignore[reportIncompatibleMethodOverride]
+        if not 200 <= self.status < 300:
+            raise HTTPException(HTTPResponse(
+                status=self.status,
+                response=b"",
+                reason="Not Found",
+                res_method="read",
+                headers=CIMultiDictProxy(CIMultiDict()),
+            ))
         for chunk in self.chunks:
             yield chunk
 
 
 class _FakeSaveState:
-    def __init__(self, chunks: list[bytes]):
-        self.http = _FakeStreamHTTP(chunks)
+    def __init__(self, chunks: list[bytes], status: int = 200):
+        self.http = _FakeStreamHTTP(chunks, status)
         self.bot = types.SimpleNamespace(loop=asyncio.get_running_loop())
 
 
@@ -262,9 +274,9 @@ class TestAssetSave(unittest.IsolatedAsyncioTestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def _asset(self, chunks: list[bytes]) -> Asset:
+    def _asset(self, chunks: list[bytes], status: int = 200) -> Asset:
         return Asset(
-            state=_FakeSaveState(chunks),  # type: ignore[arg-type]
+            state=_FakeSaveState(chunks, status),  # type: ignore[arg-type]
             url="https://cdn.discordapp.com/avatars/1/abc.png",
             key="abc",
         )
@@ -278,6 +290,11 @@ class TestAssetSave(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(written, 5)
         with open(self.path, "rb") as f:
             self.assertEqual(f.read(), b"abcde")
+
+    async def test_failed_request_leaves_no_file(self) -> None:
+        with self.assertRaises(HTTPException):
+            await self._asset([b"never"], status=404).save(self.path)
+        self.assertFalse(os.path.exists(self.path))
 
     async def test_cancel_waits_for_write_then_reraises(self) -> None:
         started = threading.Event()
@@ -319,8 +336,8 @@ class TestAssetSave(unittest.IsolatedAsyncioTestCase):
 
     async def _save_with_write(self, write: Callable[[bytes], int]) -> int:
         fake_file = mock.MagicMock()
-        fake_file.__enter__.return_value.write.side_effect = write
-        with mock.patch("discord_http.asset.open", return_value=fake_file, create=True):
+        fake_file.write.side_effect = write
+        with mock.patch("discord_http.http.open", return_value=fake_file, create=True):
             return await self._asset([b"chunk"]).save(self.path)
 
 
