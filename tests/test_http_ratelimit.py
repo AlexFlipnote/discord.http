@@ -785,3 +785,43 @@ class TestQueryJsonBody(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _FlakyHTTPClient:
+    """ Answers the first request with a 500 (no ratelimit headers), every later one with a 200. """
+    def __init__(self):
+        self.calls = 0
+
+    async def request(self, method, url, *, res_method="json", **kwargs) -> HTTPResponse:
+        self.calls += 1
+        if self.calls == 1:
+            return HTTPResponse(status=500, response="", reason=None, res_method="text", headers={})
+        return _fake_response(status=200)
+
+
+class TestQueryServerErrorBackoff(unittest.IsolatedAsyncioTestCase):
+    """ A request backing off after a 5xx must not hold up the rest of its route. """
+
+    async def test_backoff_does_not_block_the_bucket(self) -> None:
+        api = object.__new__(DiscordAPI)
+        api._default_headers = {}
+        api.api_url = "https://discord.test/api/v10"
+        api.base_url = "https://discord.test/api"
+        api._buckets = {}
+        api._bucket_hashes = {}
+        api._global_ratelimit = GlobalRatelimit()
+        api.http = _FlakyHTTPClient()
+        api.create_jitter = lambda: -0.7  # Backoff of 0.3s, keeps the test quick
+
+        path = "/channels/123/messages"
+        first = asyncio.create_task(api.query("GET", path, res_method="text"))
+        for _ in range(20):
+            await asyncio.sleep(0)
+        self.assertEqual(api.http.calls, 1)
+
+        # Same fresh bucket, it used to wait for the whole retry chain of the first one
+        await asyncio.wait_for(api.query("GET", path, res_method="text"), timeout=0.2)
+        self.assertFalse(first.done())
+
+        self.assertEqual((await asyncio.wait_for(first, timeout=2)).status, 200)
+        self.assertEqual(api.http.calls, 3)

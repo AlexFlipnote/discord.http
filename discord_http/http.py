@@ -1015,6 +1015,8 @@ class DiscordAPI:
                 if not exempt_from_global:
                     await self._global_ratelimit.acquire()
 
+                backoff_tries: int | None = None
+
                 async with ratelimit:
                     try:
                         req_start = time.perf_counter()
@@ -1085,9 +1087,8 @@ class DiscordAPI:
                                 )
 
                                 # Try again, maybe it will work next time, surely...
-                                await _sleep(error_tries)
+                                backoff_tries = error_tries
                                 error_tries += 1
-                                continue
 
                             case 400:
                                 response = _try_json(r.response)
@@ -1121,10 +1122,13 @@ class DiscordAPI:
                                 f"HTTP {method.upper()} {log_path} hit {e!r}, "
                                 f"retrying (attempt {error_tries + 1}/5)..."
                             )
-                            await _sleep(error_tries)
+                            backoff_tries = error_tries
                             error_tries += 1
-                            continue
-                        raise
+                        else:
+                            raise
+
+                if backoff_tries is not None:
+                    await _sleep(backoff_tries)
         finally:
             if _one_shot_route_re.match(base_path):
                 self._release_bucket(ratelimit)
