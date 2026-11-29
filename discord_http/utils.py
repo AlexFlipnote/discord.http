@@ -445,12 +445,14 @@ def create_missing_texture(*, size: int = 256, tiles: int = 8) -> bytes:
     w = h = size
     tile = max(1, w // tiles)
 
-    raw = bytearray()
-    for y in range(h):
-        raw.append(0)
-        for x in range(w):
-            color = magenta if ((x // tile + y // tile) & 1) == 0 else black
-            raw += bytes(color)
+    rows = [
+        b"\x00" + b"".join(
+            bytes(magenta if ((x // tile + parity) & 1) == 0 else black)
+            for x in range(w)
+        )
+        for parity in (0, 1)
+    ]
+    raw = b"".join(rows[(y // tile) & 1] for y in range(h))
 
     compressed = zlib.compress(raw, 9)
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
