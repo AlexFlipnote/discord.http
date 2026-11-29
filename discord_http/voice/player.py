@@ -121,13 +121,16 @@ class PCMVolumeTransformer(AudioSource):
         if math.isclose(self._volume, 1.0):
             return data
 
+        volume = self._volume
         samples = array("h")
         samples.frombytes(data)
-        for i, sample in enumerate(samples):
-            scaled = int(sample * self._volume)
-            samples[i] = min(max(scaled, _INT16_MIN), _INT16_MAX)
 
-        return samples.tobytes()
+        if volume <= 1.0:
+            scaled = [int(sample * volume) for sample in samples]
+        else:
+            scaled = [min(max(int(sample * volume), _INT16_MIN), _INT16_MAX) for sample in samples]
+
+        return array("h", scaled).tobytes()
 
     def cleanup(self) -> None:
         """ Clean up the wrapped source. """
