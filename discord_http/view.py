@@ -2,7 +2,6 @@ import asyncio
 import inspect
 import logging
 import secrets
-import time
 
 from collections.abc import Callable, Iterable, Iterator
 from io import BytesIO
@@ -1702,7 +1701,6 @@ class InteractionStorage:
         "_timeout",
         "_timeout_bool",
         "_timeout_expiry",
-        "_timeout_task",
         "_user_ids",
     )
 
@@ -1718,7 +1716,6 @@ class InteractionStorage:
         self._timeout: float | None = None
         self._timeout_expiry: float | None = None
         self._msg_cache: str | int | None = None
-        self._timeout_task: asyncio.Task | None = None
 
     def __repr__(self) -> str:
         return (
@@ -1755,17 +1752,28 @@ class InteractionStorage:
         elif value is False:
             self._event.clear()
 
-    async def _timeout_watcher(self) -> None:
-        """ Watches for the timeout and calls on_timeout when it expires. """
-        while True:
-            if self._timeout is None:
-                return None
-            if self._timeout_expiry is None:
-                return await self._dispatch_timeout()
+    async def _wait_for_event(self, deadline: float | None) -> None:
+        """
+        Waits for the view to be interacted with, calling on_timeout if the deadline passes first.
 
-            if (now := time.monotonic()) >= self._timeout_expiry:
-                return await self._dispatch_timeout()
-            await asyncio.sleep(self._timeout_expiry - now)
+        Done in the waiting coroutine itself, a separate watcher task per view costs far more.
+
+        Parameters
+        ----------
+        deadline
+            The event loop time the view times out at, `None` to never time out
+        """
+        if deadline is not None:
+            try:
+                async with asyncio.timeout_at(deadline):
+                    await self._event.wait()
+                return
+            except TimeoutError:
+                if self._timeout_expiry == deadline:
+                    await self._dispatch_timeout()
+                    return
+
+        await self._event.wait()
 
     async def _dispatch_timeout(self) -> None:
         """ Dispatches the timeout event. """
@@ -1787,13 +1795,6 @@ class InteractionStorage:
     def is_timeout(self) -> bool:
         """ Whether the view has timed out. """
         return self._timeout_bool
-
-    def _cancel_timeout_task(self) -> None:
-        """ Cancels the timeout watcher, if one is running. """
-        if self._timeout_task is not None:
-            if not self._timeout_task.done():
-                self._timeout_task.cancel()
-            self._timeout_task = None
 
     def accepts(self, ctx: "Context") -> bool:  # noqa: ARG002
         """
@@ -1905,20 +1906,9 @@ class InteractionStorage:
 
         self._call_after = call_after
         self._timeout = timeout
-        self._timeout_expiry = (
-            time.monotonic() + timeout
-            if timeout is not None else
-            None
-        )
 
-        self._cancel_timeout_task()
-
-        if timeout is not None:
-            # No watcher is needed when the view never times out on its own
-            self._timeout_task = self.loop.create_task(
-                self._timeout_watcher(),
-                name=f"discord.http/view-timeout-watcher-{int(time.time())}"
-            )
+        deadline = self.loop.time() + timeout if timeout is not None else None
+        self._timeout_expiry = deadline
 
         self._update_event(False)
 
@@ -1950,15 +1940,13 @@ class InteractionStorage:
                 self._msg_cache = msg.id
             except Exception as e:
                 _log.warning(f"Failed to fetch origin message: {e}")
-                self._cancel_timeout_task()
                 return None
 
         storage_key = self._msg_cache
         ctx.bot._view_storage[storage_key] = self
         try:
-            await self._event.wait()
+            await self._wait_for_event(deadline)
         finally:
-            self._cancel_timeout_task()
             # Another view may have re-used the same key since
             if ctx.bot._view_storage.get(storage_key) is self:
                 del ctx.bot._view_storage[storage_key]

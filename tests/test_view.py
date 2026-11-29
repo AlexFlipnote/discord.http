@@ -435,7 +435,7 @@ class TestViewWaitStorage(unittest.IsolatedAsyncioTestCase):
         view = View()
         waiter = asyncio.create_task(view.wait(_FakeCtx(bot), timeout=None))
         await asyncio.sleep(0)
-        self.assertIsNone(view._timeout_task)
+        self.assertIsNone(view._timeout_expiry)
         self.assertIs(bot._view_storage[1], view)
         view._update_event(True)
         await waiter
@@ -453,14 +453,86 @@ class TestViewWaitStorage(unittest.IsolatedAsyncioTestCase):
         await waiter
         self.assertIs(bot._view_storage[1], second)
 
-    async def test_early_return_cancels_timeout_watcher(self) -> None:
+    async def test_early_return_leaves_nothing_behind(self) -> None:
         bot = _FakeBot()
         view = View()
+        tasks_before = asyncio.all_tasks()
         with mock.patch("discord_http.view.asyncio.sleep", new=mock.AsyncMock()):
             result = await view.wait(_FakeCtx(bot), original_response=True, timeout=60)
         self.assertIsNone(result)
-        self.assertIsNone(view._timeout_task)
+        self.assertEqual(asyncio.all_tasks(), tasks_before)
         self.assertEqual(bot._view_storage, {})
+
+
+class TestViewWaitTimeout(unittest.IsolatedAsyncioTestCase):
+    async def test_waiting_starts_no_extra_task(self) -> None:
+        view = View()
+        tasks_before = len(asyncio.all_tasks())
+        waiter = asyncio.create_task(view.wait(_FakeCtx(_FakeBot()), timeout=60))
+        await asyncio.sleep(0)
+        self.assertEqual(len(asyncio.all_tasks()), tasks_before + 1)  # Only the waiter itself
+        view._update_event(True)
+        await waiter
+
+    async def test_timeout_calls_on_timeout_and_returns_none(self) -> None:
+        calls = []
+
+        class _View(View):
+            async def on_timeout(self) -> None:
+                calls.append("timeout")
+                await super().on_timeout()
+
+        view = _View()
+        bot = _FakeBot()
+        self.assertIsNone(await asyncio.wait_for(view.wait(_FakeCtx(bot), timeout=0.01), timeout=1))
+        self.assertEqual(calls, ["timeout"])
+        self.assertTrue(view.is_timeout())
+        self.assertEqual(bot._view_storage, {})
+
+    async def test_interaction_before_timeout_skips_on_timeout(self) -> None:
+        view = View()
+        ctx = _FakeCtx(_FakeBot())
+        waiter = asyncio.create_task(view.wait(ctx, timeout=0.05))
+        await asyncio.sleep(0)
+        view._store_interaction = ctx
+        view._update_event(True)
+        self.assertIs(await waiter, ctx)
+        await asyncio.sleep(0.1)
+        self.assertFalse(view.is_timeout())
+
+    async def test_on_timeout_exception_is_logged_and_wait_returns(self) -> None:
+        class _View(View):
+            async def on_timeout(self) -> None:
+                raise RuntimeError("boom")
+
+        view = _View()
+        with self.assertLogs("discord_http.view", level="ERROR"):
+            await asyncio.wait_for(view.wait(_FakeCtx(_FakeBot()), timeout=0.01), timeout=1)
+
+    async def test_newer_wait_takes_over_the_timeout(self) -> None:
+        # Same as the old watcher being cancelled, the first wait's deadline no longer counts
+        view = View()
+        bot = _FakeBot()
+        first = asyncio.create_task(view.wait(_FakeCtx(bot, id_=1), timeout=0.02))
+        await asyncio.sleep(0)
+        second = asyncio.create_task(view.wait(_FakeCtx(bot, id_=2), timeout=None))
+        await asyncio.sleep(0.06)
+        self.assertFalse(view.is_timeout())
+        self.assertFalse(first.done())
+
+        view._update_event(True)
+        await asyncio.wait_for(asyncio.gather(first, second), timeout=1)
+        self.assertFalse(view.is_timeout())
+
+    async def test_cancelling_the_waiter_skips_on_timeout(self) -> None:
+        view = View()
+        waiter = asyncio.create_task(view.wait(_FakeCtx(_FakeBot()), timeout=0.02))
+        await asyncio.sleep(0)
+        waiter.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await waiter
+        await asyncio.sleep(0.05)
+        self.assertFalse(view.is_timeout())
 
 
 class _User:
