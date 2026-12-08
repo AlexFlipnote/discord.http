@@ -12,7 +12,7 @@ from discord_http import (
 from discord_http.enums import ThumbnailSize
 from discord_http.view import (
     AttachmentComponent, CheckpointComponent, CollapsibleComponent, CollapsibleItem,
-    ColorPickerComponent, FileComponent, LabelComponent,
+    ColorPickerComponent, ColourPickerComponent, FileComponent, LabelComponent,
     MediaGalleryComponent, MediaGalleryItem, OverflowMenuComponent, TextInputComponent, ThumbnailComponent,
 )
 
@@ -369,28 +369,34 @@ class TestCollapsibleComponent(unittest.TestCase):
         view.to_dict()
 
 
-class TestColorPickerComponent(unittest.TestCase):
+class TestColourPickerComponent(unittest.TestCase):
     def test_minimal_payload(self) -> None:
         self.assertEqual(
-            ColorPickerComponent(custom_id="c").to_dict(),
+            ColourPickerComponent(custom_id="c").to_dict(),
             {"type": 28, "custom_id": "c", "required": True},
         )
 
     def test_default_accepts_colour_and_zero(self) -> None:
         from discord_http import Colour
-        self.assertEqual(ColorPickerComponent(custom_id="c", default=Colour(0xFF0000)).to_dict()["default"], 0xFF0000)
-        self.assertEqual(ColorPickerComponent(custom_id="c", default=0).to_dict()["default"], 0)
+        self.assertEqual(ColourPickerComponent(custom_id="c", default=Colour(0xFF0000)).to_dict()["default"], 0xFF0000)
+        self.assertEqual(ColourPickerComponent(custom_id="c", default=0).to_dict()["default"], 0)
 
     def test_default_out_of_range_raises(self) -> None:
         with self.assertRaises(ValueError):
-            ColorPickerComponent(custom_id="c", default=0x1000000).to_dict()
+            ColourPickerComponent(custom_id="c", default=0x1000000).to_dict()
 
     def test_wrapped_in_label_by_modal(self) -> None:
         modal = Modal(title="t")
-        modal.add_item(ColorPickerComponent(custom_id="c"), label="Pick a color")
+        modal.add_item(ColourPickerComponent(custom_id="c"), label="Pick a color")
         payload = modal.to_dict()["components"][0]
         self.assertEqual(payload["type"], 18)
         self.assertEqual(payload["component"]["type"], 28)
+
+    def test_color_alias(self) -> None:
+        picker = ColorPickerComponent(custom_id="c", default=1)
+        self.assertIsInstance(picker, ColourPickerComponent)
+        self.assertEqual(picker.to_dict(), {"type": 28, "custom_id": "c", "required": True, "default": 1})
+        self.assertEqual(repr(picker), "<ColorPickerComponent custom_id='c'>")
 
 
 class TestViewToDict(unittest.IsolatedAsyncioTestCase):

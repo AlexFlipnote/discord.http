@@ -10,7 +10,7 @@ from discord_http import (
     View, ActionRow, Button, SectionComponent, ContainerComponent,
     TextDisplayComponent, OverflowMenuComponent, OverflowMenuGroup,
     MenuActionItem, MenuActionItemStyles, MessageFlags,
-    CollapsibleComponent, CollapsibleItem, ColorPickerComponent,
+    CollapsibleComponent, CollapsibleItem, ColourPickerComponent,
     ThumbnailComponent, ThumbnailSize, SeparatorComponent,
     MediaGalleryComponent, Colour
 )
@@ -245,26 +245,26 @@ async def test_thumbnail_sizes(ctx: Context):
 
 
 @client.command()
-async def test_color_picker(ctx: Context):
-    """ Test color pickers (type 28) in a modal """
-    modal = Modal(title="Color picker test", custom_id="test_color_picker")
-    modal.add_item(ColorPickerComponent(
-        custom_id="color:required",
+async def test_colour_picker(ctx: Context):
+    """ Test colour pickers (type 28) in a modal """
+    modal = Modal(title="Colour picker test", custom_id="test_colour_picker")
+    modal.add_item(ColourPickerComponent(
+        custom_id="colour:required",
         label="Required, no default",
     ))
-    modal.add_item(ColorPickerComponent(
-        custom_id="color:default",
+    modal.add_item(ColourPickerComponent(
+        custom_id="colour:default",
         label="Default blurple",
         description="Starts on 0x5865F2",
         default=Colour(0x5865F2),
     ))
-    modal.add_item(ColorPickerComponent(
-        custom_id="color:optional",
+    modal.add_item(ColourPickerComponent(
+        custom_id="colour:optional",
         label="Optional, leave empty",
         required=False,
     ))
-    modal.add_item(ColorPickerComponent(
-        custom_id="color:black",
+    modal.add_item(ColourPickerComponent(
+        custom_id="colour:black",
         label="Default black (0)",
         default=0,
     ))
@@ -272,19 +272,19 @@ async def test_color_picker(ctx: Context):
     return ctx.response.send_modal(modal)
 
 
-@client.interaction("test_color_picker")
-async def int_color_picker(ctx: Context):
-    print(f"Color picker submit: {ctx.modal_values}")
+@client.interaction("test_colour_picker")
+async def int_colour_picker(ctx: Context):
+    print(f"Colour picker submit: {ctx.modal_values}")
 
     lines = [
         f"`{key}` → `{value!r}`" + (f" (`#{int(value):06X}`)" if isinstance(value, Colour) else "")
         for key, value in ctx.modal_values.items()
     ]
-    picked = ctx.modal_values.get("color:required")
+    picked = ctx.modal_values.get("colour:required")
 
     return ctx.response.send_message(
         view=View(ContainerComponent(
-            TextDisplayComponent("## Picked colors\n" + "\n".join(lines)),
+            TextDisplayComponent("## Picked colours\n" + "\n".join(lines)),
             colour=picked if isinstance(picked, Colour) else None,
         )),
         flags=MessageFlags.is_components_v2,

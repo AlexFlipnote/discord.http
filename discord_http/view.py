@@ -112,6 +112,7 @@ __all__ = (
     "CollapsibleComponent",
     "CollapsibleItem",
     "ColorPickerComponent",
+    "ColourPickerComponent",
     "ComponentOption",
     "ContainerComponent",
     "ContentInventoryEntry",
@@ -1675,11 +1676,11 @@ class CheckboxComponent(Item):
         }
 
 
-class ColorPickerComponent(Item):
+class ColourPickerComponent(Item):
     """
-    Represents a color picker component in a modal.
+    Represents a colour picker component in a modal.
 
-    On submit, the picked color is returned as a `Colour` in `Context.modal_values`,
+    On submit, the picked colour is returned as a `Colour` in `Context.modal_values`,
     or `None` if the picker was optional and left empty.
     """
 
@@ -1706,25 +1707,25 @@ class ColorPickerComponent(Item):
             str(custom_id)
             if custom_id else _garbage_id()
         )
-        """ The custom ID of the color picker component. """
+        """ The custom ID of the colour picker component. """
 
         self.label: str | None = label
-        """ The label of the color picker component. """
+        """ The label of the colour picker component. """
 
         self.description: str | None = description
-        """ The description of the color picker component. """
+        """ The description of the colour picker component. """
 
         self.required: bool = required
-        """ Whether a color has to be picked before the modal can be submitted. """
+        """ Whether a colour has to be picked before the modal can be submitted. """
 
         self.default: Colour | int | None = default
-        """ The color that is picked by default. """
+        """ The colour that is picked by default. """
 
     def __repr__(self) -> str:
-        return f"<ColorPickerComponent custom_id='{self.custom_id}'>"
+        return f"<ColourPickerComponent custom_id='{self.custom_id}'>"
 
     def to_dict(self) -> dict:
-        """ Returns a dict representation of the color picker component. """
+        """ Returns a dict representation of the colour picker component. """
         if len(self.custom_id) > 100:
             raise ValueError("custom_id must be 100 characters or less")
 
@@ -1741,6 +1742,15 @@ class ColorPickerComponent(Item):
             payload["default"] = default
 
         return payload
+
+
+class ColorPickerComponent(ColourPickerComponent):
+    """ Alias for ColourPickerComponent. """
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return f"<ColorPickerComponent custom_id='{self.custom_id}'>"
 
 
 class SeparatorComponent(Item):
@@ -3271,7 +3281,7 @@ class LabelComponent(Item):
         component: (
             TextInputComponent | Select |
             FileUploadComponent | RadioComponent | CheckboxGroupComponent |
-            CheckboxComponent | ColorPickerComponent
+            CheckboxComponent | ColourPickerComponent
         )
     ):
         super().__init__(type=ComponentType.label)
@@ -3279,7 +3289,7 @@ class LabelComponent(Item):
         self.component: (
             TextInputComponent | Select |
             FileUploadComponent | RadioComponent | CheckboxGroupComponent |
-            CheckboxComponent | ColorPickerComponent
+            CheckboxComponent | ColourPickerComponent
         ) = component
         """ The component contained within the label. """
 
@@ -3368,7 +3378,7 @@ class Modal(InteractionStorage):
         component: (
             TextDisplayComponent | TextInputComponent | Select |
             FileUploadComponent | RadioComponent | CheckboxGroupComponent |
-            CheckboxComponent | ColorPickerComponent
+            CheckboxComponent | ColourPickerComponent
         ),
         *,
         label: str | None = None,

@@ -213,7 +213,7 @@ class TestResolvedValues(_ClientTestCase):
         self.assertEqual(ctx.modal_values["s"], ["a"])
         self.assertEqual(ctx.modal_values["t"], "text")
 
-    def test_modal_values_color_picker(self) -> None:
+    def test_modal_values_colour_picker(self) -> None:
         ctx = Context(
             self.client,
             _payload(
