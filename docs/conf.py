@@ -32,6 +32,7 @@ html_short_title = "discord.http"
 html_favicon = "favicon.ico"
 master_doc = "index"
 suppress_warnings = ["ref.python"]
+default_role = "code"
 
 # theme/, registered by extensions/flipnote.py
 html_theme_options = {
