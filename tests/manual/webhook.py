@@ -894,7 +894,7 @@ async def test_ping(ctx: Context):
 @client.command()
 async def test_button(ctx: Context):
     channel_menu = ChannelSelect(
-        channel_types=[ChannelType.guild_text, ChannelType.guild_voice],
+        ChannelType.guild_text, ChannelType.guild_voice,
         placeholder="Select a channel...",
     )
 

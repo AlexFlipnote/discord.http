@@ -12,7 +12,8 @@ from discord_http import (
     MenuActionItem, MenuActionItemStyles, MessageFlags,
     CollapsibleComponent, CollapsibleItem, ColourPickerComponent,
     ThumbnailComponent, ThumbnailSize, SeparatorComponent,
-    MediaGalleryComponent, Colour
+    MediaGalleryComponent, Colour, Select, RadioComponent,
+    CheckboxGroupComponent
 )
 
 with open("./config_v2.json") as f:
@@ -146,6 +147,67 @@ async def int_overflow_menu(ctx: Context):
     print(f"Overflow click: custom_id={ctx.custom_id!r} user={ctx.user} values={ctx.select_values.strings}")
     return ctx.response.edit_message(
         view=_overflow_view(f"Last clicked: `{ctx.custom_id}` by {ctx.user}"),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+def _shortcuts_view(status: str) -> View:
+    """ Builds a view using only shortcuts, no action rows or text display classes. """
+    menu = OverflowMenuComponent()
+    menu.add_item("Edit", custom_id="shortcut:edit")
+    menu.add_item("Delete", custom_id="shortcut:delete", style="danger")
+
+    return View(
+        "## Shortcut test",
+        "Three buttons and a menu, should all share one row:",
+        Button(label="A", custom_id="shortcut:a"),
+        Button(label="B", custom_id="shortcut:b"),
+        Button(label="C", custom_id="shortcut:c"),
+        menu,
+        "A select, always on its own row:",
+        Select(custom_id="shortcut:select", options=["Red", "Green", "Blue"]),
+        ContainerComponent(
+            "Seven buttons in a container, should split 5 + 2:",
+            *[Button(label=str(i), custom_id=f"shortcut:n{i}") for i in range(7)],
+            SeparatorComponent(spacing=2),
+            f"-# {status}",
+        ),
+        Button(label="Open modal", custom_id="shortcut:modal", style=3),
+    )
+
+
+@client.command()
+async def test_shortcuts(ctx: Context):
+    """ Test loose buttons, string options and other shortcuts """
+    return ctx.response.send_message(
+        view=_shortcuts_view("Nothing clicked yet"),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+@client.interaction(r"^shortcut:", regex=True)
+async def int_shortcuts(ctx: Context):
+    if ctx.custom_id == "shortcut:modal":
+        modal = Modal(title="Shortcut modal", custom_id="shortcut_modal")
+        modal.add_item("Plain text at the top of the modal.")
+        modal.add_item(RadioComponent("Yes", "No", custom_id="radio"), label="Radio from strings")
+        modal.add_item(CheckboxGroupComponent("A", "B", "C", custom_id="checks"), label="Checkboxes from strings")
+        modal.add_item(TextInputComponent(custom_id="text", style=2), label="Paragraph from int style")
+        return ctx.response.send_modal(modal)
+
+    picked = ctx.select_values.strings if ctx.custom_id == "shortcut:select" else []
+    print(f"Shortcut click: custom_id={ctx.custom_id!r} values={picked}")
+    return ctx.response.edit_message(
+        view=_shortcuts_view(f"Last clicked: `{ctx.custom_id}` {picked or ''}"),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+@client.interaction("shortcut_modal")
+async def int_shortcut_modal(ctx: Context):
+    print(f"Shortcut modal submit: {ctx.modal_values}")
+    return ctx.response.send_message(
+        view=View(ContainerComponent("## Modal values", *[f"`{k}` → `{v!r}`" for k, v in ctx.modal_values.items()])),
         flags=MessageFlags.is_components_v2,
     )
 
