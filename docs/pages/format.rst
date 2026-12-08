@@ -11,7 +11,9 @@ General Guidelines
 - **Quotes:** Use double quotes (``"``) by default. Use single quotes (``'``) only to avoid escaping internal double quotes.
 - **Files:** Must always end with a single newline.
 - **Logging:** Never use ``print()``, instead use the logging provided by the library.
+  The exceptions are ``examples/`` and ``tests/manual/``, which are scripts meant to be run and read by hand.
 - **Formatting:** Use f-strings over ``.format()`` or ``%`` wherever possible.
+- **Spelling:** Use British spelling for names (``Colour``, ``ColourPickerComponent``), see `Spelling`_ below.
 
 Import Conventions
 ------------------
@@ -115,6 +117,12 @@ When the same exception can be raised for several reasons, list each reason as a
         """
         ...
 
+Inline code in docstrings uses single backticks, which the docs render the same as double backticks:
+
+.. code-block:: python
+
+    """ Returns the member, or `None` if they are not in the guild. """
+
 For generator and async generator functions, use ``Yields`` instead of ``Returns`` to describe each item produced.
 Like ``Returns``, it is typeless and has no name, just the description:
 
@@ -183,8 +191,27 @@ Implementation Rules
 7. **Private Attributes:** Private attributes (``_raw_*``, ``_state``, etc.) are still slotted and type-hinted, but get no docstring, as they are not part of the public documentation.
    If one needs explaining, use a ``#`` comment above it instead.
 
-Class docstrings follow the same one-line convention shown in `Docstrings`_ above, a summary only.
-Since attributes are documented inline rather than in the class body.
+Class docstrings start with a one-line summary, following the convention shown in `Docstrings`_ above.
+Attributes are never listed there, as they are documented inline instead.
+When the class needs more explaining, such as how it behaves or how it is meant to be used,
+follow the summary with a short description or a code example:
+
+.. code-block:: python
+
+    class CollapsibleComponent(Item):
+        """
+        Represents a collapsible component in a message.
+
+        Each item has a label that can be clicked to show or hide the components inside it, example:
+
+        .. code-block:: python
+
+            view = View(
+                CollapsibleComponent(
+                    CollapsibleItem("Rules", "1. Be nice", "2. No spam"),
+                )
+            )
+        """
 
 .. note::
     A subclass that defines new attributes must still declare ``__slots__``, even if only listing them.
@@ -251,10 +278,91 @@ How a parameter is named decides what it accepts:
 - Named after the object (``user``, ``member``, ``role``): typed as ``Snowflake | int``, so users can pass either the object or the raw ID.
   Use ``utils.normalize_entity_id()`` (or ``int()``) to turn it into an ID.
 
+Spelling
+~~~~~~~~
+Names use British spelling, with the American spelling as an alias, so both work for users.
+The alias is a subclass that only overrides ``__repr__``, so ``isinstance()`` checks against the main class keep working:
+
+.. code-block:: python
+
+    class Colour:
+        """ Represents a colour object, used in multiple places in the API. """
+        ...
+
+    class Color(Colour):
+        """ Alias for Colour. """
+        __slots__ = ()
+
+        def __repr__(self) -> str:
+            return f"<Color value={self.value}>"
+
+Enums are the exception, their member names follow Discord's API naming as is (``ComponentType.color_picker``),
+since they map directly to values in the API.
+
+Builder Shortcuts
+~~~~~~~~~~~~~~~~~
+Objects that users build before sending, such as components, accept plain values wherever it is unambiguous what they mean,
+so users do not have to import and wrap everything in a class:
+
+- ``str`` where a text display is expected, in ``View``, ``ContainerComponent``, ``SectionComponent``, ``CollapsibleItem`` and ``Modal``.
+- ``str`` where an option is expected, used as both its label and value, in ``Select``, ``RadioComponent`` and ``CheckboxGroupComponent``.
+- ``int`` where an enum or ``Colour`` is expected, such as ``ThumbnailComponent(size=3)`` or ``ContainerComponent(colour=0x5865F2)``.
+- ``str``, ``Asset`` or ``File`` where media is expected, such as a thumbnail, a section accessory or a media gallery item.
+- Buttons, overflow menus and selects without an ``ActionRow`` in ``View``, ``ContainerComponent`` and ``CollapsibleItem``.
+  Buttons and overflow menus next to each other share a row (up to 5), and a select always gets a row of its own,
+  as those are Discord's own rules. A user-made ``ActionRow`` is never merged into.
+
+The full class must always be accepted as well, for when users need the options the shortcut cannot express.
+``add_item()`` follows the same idea: it takes either the full object, or its plain values plus keyword options to build one.
+
+.. code-block:: python
+
+    gallery.add_item(MediaGalleryItem(file, description="Alt text"))
+    gallery.add_item(file, description="Alt text")  # Same result
+
+    collapsible.add_item(CollapsibleItem("Rules", "1. Be nice"))
+    collapsible.add_item("Rules", "1. Be nice")  # Same result
+
+``to_dict()`` must handle the shortcut too, since users can also put plain values straight into the object's lists.
+
+Parameter Order
+~~~~~~~~~~~~~~~
+Only the one obvious argument of a class or method may be positional, such as the URL of a thumbnail,
+the label of a collapsible item or the items of a view. Everything else is keyword-only (after a ``*``),
+so a call never depends on remembering the order, and two similar methods cannot quietly mean different things.
+
+Keyword-only parameters still follow the same order everywhere, which keeps the docs and autocomplete predictable:
+
+1. What the user reads: ``label``, ``description``
+2. Identity: ``custom_id`` (and ``value`` for options)
+3. Settings specific to the component: ``style``, ``emoji``, ``url``, ``placeholder``, ``min_values``, ``options``, etc.
+4. State, always last: ``default`` (or ``default_values``), then ``required``, then ``disabled``
+
+.. code-block:: python
+
+    def __init__(
+        self,
+        *,
+        label: str | None = None,
+        description: str | None = None,
+        custom_id: str | None = None,
+        placeholder: str | None = None,
+        min_values: int | None = 1,
+        max_values: int | None = 1,
+        default_values: list[Role | int] | None = None,
+        required: bool = False,
+        disabled: bool = False
+    ):
+        ...
+
 MISSING vs None
 ~~~~~~~~~~~~~~~
 For optional parameters that are sent to Discord, such as in ``edit()`` methods, the default is ``MISSING`` and not ``None``.
 They mean different things: ``MISSING`` means *"not provided, do not send it"*, while ``None`` means *"clear this value"*.
+
+This only applies to methods that send data to Discord.
+Objects that users build before sending, such as components, embeds and modals, use ``None`` as the default instead,
+since an unset field there always means *"leave it out of the payload"* and there is nothing to clear.
 
 .. code-block:: python
 
@@ -354,6 +462,6 @@ such as a Discord quirk, a performance reason or a non-obvious edge case.
 
 Before Submitting
 -----------------
-- ``ruff check`` must pass, the configuration is in ``pyproject.toml``.
-- ``python -m pytest`` must pass.
+- ``make lint`` (``ruff check``) must pass, the configuration is in ``pyproject.toml``.
+- ``make test`` (``python -m unittest discover -s tests -p "test_*.py"``) must pass.
 - New parsing or endpoints should come with a test under ``tests/``, using the fake client from ``tests/_fake_client.py`` instead of real requests.
