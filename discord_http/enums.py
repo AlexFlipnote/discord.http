@@ -63,6 +63,7 @@ __all__ = (
     "SubscriptionStatus",
     "TeamMembershipState",
     "TextStyles",
+    "ThumbnailSize",
     "VerificationLevel",
     "VideoQualityType",
     "WebhookType",
@@ -932,15 +933,27 @@ class ComponentType(BaseEnum):
     radio_group = 21
     checkbox_group = 22
     checkbox = 23
+    collapsible = 24
 
     overflow_menu = 25
     menu_action_item = 26
+
+    color_picker = 28
 
 
 class SeparatorSpacingType(BaseEnum):
     """ Represents the spacing size of a separator component. """
     small = 1
     large = 2
+
+
+class ThumbnailSize(BaseEnum):
+    """ Represents how big a thumbnail component is displayed. """
+    large_responsive = 0  # Default, large on larger screens and medium on small screens
+    large = 1  # 85px
+    medium_responsive = 2  # Medium on larger screens and small on small screens
+    medium = 3  # 60px
+    small = 4  # 40px
 
 
 class ButtonStyles(BaseEnum):

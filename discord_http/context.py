@@ -15,6 +15,7 @@ from .channel import (
     DirectoryChannel, ForumChannel, StoreChannel,
     NewsChannel, BaseChannel, PartialChannel
 )
+from .colour import Colour
 from .cooldowns import Cooldown
 from .embeds import Embed
 from .errors import CheckFailed
@@ -624,7 +625,7 @@ class Context:
         self.select_values: SelectValues = SelectValues._empty()
         """ The selected values of the interaction, if any. """
 
-        self.modal_values: dict[str, str | bool | list[Member | Role | BaseChannel | Attachment | str] | None] = {}
+        self.modal_values: dict[str, str | bool | Colour | list[Member | Role | BaseChannel | Attachment | str] | None] = {}
         """ The values of the modal, if any. """
 
         self.options: list[dict] = data_payload.get("options", [])
@@ -734,6 +735,12 @@ class Context:
                     # This is probably a text component
                     continue
                 self.modal_values[ans["custom_id"]] = ans.get("value", None)
+
+                if (
+                    ans.get("type") == int(ComponentType.color_picker) and
+                    ans.get("value", None) is not None
+                ):
+                    self.modal_values[ans["custom_id"]] = Colour(int(ans["value"]))
 
                 if ans.get("values", None):
                     match ComponentType(ans["type"]):

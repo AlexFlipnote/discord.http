@@ -5,6 +5,7 @@ import warnings
 
 from discord_http import Client
 from discord_http.channel import BaseChannel, ForumChannel, TextChannel
+from discord_http.colour import Colour
 from discord_http.context import Context, ResolvedValues, SelectValues, channel_types
 from discord_http.enums import (
     CommandOptionType, ComponentType, IntegrationType, InteractionContextType, InteractionType,
@@ -211,6 +212,25 @@ class TestResolvedValues(_ClientTestCase):
         self.assertEqual(sorted(c.id for c in ctx.modal_values["c"]), [7, 8])  # type: ignore[union-attr]
         self.assertEqual(ctx.modal_values["s"], ["a"])
         self.assertEqual(ctx.modal_values["t"], "text")
+
+    def test_modal_values_color_picker(self) -> None:
+        ctx = Context(
+            self.client,
+            _payload(
+                int(InteractionType.modal_submit),
+                {
+                    "custom_id": "modal",
+                    "components": [
+                        {"type": 18, "component": {"type": int(ComponentType.color_picker), "custom_id": "c", "value": 0xFF8800}},
+                        {"type": 18, "component": {"type": int(ComponentType.color_picker), "custom_id": "black", "value": 0}},
+                        {"type": 18, "component": {"type": int(ComponentType.color_picker), "custom_id": "empty", "value": None}},
+                    ],
+                },
+            )
+        )
+        self.assertEqual(ctx.modal_values["c"], Colour(0xFF8800))
+        self.assertEqual(ctx.modal_values["black"], Colour(0))
+        self.assertIsNone(ctx.modal_values["empty"])
 
 
 class TestInteractionMetadata(_ClientTestCase):

@@ -6,10 +6,13 @@ import secrets
 from discord_http import (
     Context, Client, AllowedMentions, Modal, errors,
     utils, TextStyles, User, TextInputComponent,
-    FileUploadComponent, Attachment, commands,
+    FileUploadComponent, commands,
     View, ActionRow, Button, SectionComponent, ContainerComponent,
     TextDisplayComponent, OverflowMenuComponent, OverflowMenuGroup,
-    MenuActionItem, MenuActionItemStyles, MessageFlags
+    MenuActionItem, MenuActionItemStyles, MessageFlags,
+    CollapsibleComponent, CollapsibleItem, ColorPickerComponent,
+    ThumbnailComponent, ThumbnailSize, SeparatorComponent,
+    MediaGalleryComponent, Colour
 )
 
 with open("./config_v2.json") as f:
@@ -143,6 +146,147 @@ async def int_overflow_menu(ctx: Context):
     print(f"Overflow click: custom_id={ctx.custom_id!r} user={ctx.user} values={ctx.select_values.strings}")
     return ctx.response.edit_message(
         view=_overflow_view(f"Last clicked: `{ctx.custom_id}` by {ctx.user}"),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+def _collapsible_view(status: str) -> View:
+    """ Builds a view with collapsibles at the root and inside a container. """
+    return View(
+        CollapsibleComponent(
+            CollapsibleItem(
+                "Plain text (starts expanded)",
+                "Strings are turned into text displays.",
+                "-# This one has `expanded=True`",
+                description="A description under the label",
+                expanded=True,
+            ),
+            CollapsibleItem(
+                "Buttons inside",
+                TextDisplayComponent("Click one, the message gets edited with the result."),
+                ActionRow(
+                    Button(label="Inside collapsible", custom_id="collapsible:button"),
+                    Button(label="Disable all", custom_id="collapsible:disable"),
+                ),
+            ),
+            CollapsibleItem(
+                "Section + separator + gallery",
+                SectionComponent(
+                    "A section with a small thumbnail",
+                    accessory=ThumbnailComponent(
+                        "https://cdn.discordapp.com/embed/avatars/0.png",
+                        size=ThumbnailSize.small,
+                    ),
+                ),
+                SeparatorComponent(),
+                MediaGalleryComponent(
+                    "https://cdn.discordapp.com/embed/avatars/1.png",
+                    "https://cdn.discordapp.com/embed/avatars/2.png",
+                ),
+            ),
+            CollapsibleItem("No description", "Just text in here."),
+        ),
+        ContainerComponent(
+            TextDisplayComponent("## Inside a container"),
+            CollapsibleComponent(
+                CollapsibleItem("Does this work in a container?", "If you see this, yes."),
+            ),
+            colour=0x5865F2,
+        ),
+        TextDisplayComponent(f"-# {status}"),
+    )
+
+
+@client.command()
+async def test_collapsible(ctx: Context):
+    """ Test collapsible components (type 24) """
+    return ctx.response.send_message(
+        view=_collapsible_view("Nothing clicked yet"),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+@client.interaction(r"^collapsible:", regex=True)
+async def int_collapsible(ctx: Context):
+    # Check that the message we got back parses into collapsibles again
+    parsed = ctx.message.view if ctx.message else None
+    print(f"Collapsible click: custom_id={ctx.custom_id!r} parsed={parsed}")
+
+    view = _collapsible_view(f"Last clicked: `{ctx.custom_id}` by {ctx.user}")
+    if ctx.custom_id == "collapsible:disable":
+        view.disable_all()
+
+    return ctx.response.edit_message(
+        view=view,
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+@client.command()
+async def test_thumbnail_sizes(ctx: Context):
+    """ Test every thumbnail size """
+    avatar = ctx.user.display_avatar
+    sections = [
+        SectionComponent(
+            f"### {size.name} ({int(size)})\nSome text so the height difference shows.",
+            accessory=ThumbnailComponent(avatar, size=size),
+        )
+        for size in ThumbnailSize
+    ]
+    sections.append(SectionComponent(
+        "### Not set\nShould look the same as large_responsive.",
+        accessory=ThumbnailComponent(avatar),
+    ))
+
+    return ctx.response.send_message(
+        view=View(ContainerComponent(*sections)),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+@client.command()
+async def test_color_picker(ctx: Context):
+    """ Test color pickers (type 28) in a modal """
+    modal = Modal(title="Color picker test", custom_id="test_color_picker")
+    modal.add_item(ColorPickerComponent(
+        custom_id="color:required",
+        label="Required, no default",
+    ))
+    modal.add_item(ColorPickerComponent(
+        custom_id="color:default",
+        label="Default blurple",
+        description="Starts on 0x5865F2",
+        default=Colour(0x5865F2),
+    ))
+    modal.add_item(ColorPickerComponent(
+        custom_id="color:optional",
+        label="Optional, leave empty",
+        required=False,
+    ))
+    modal.add_item(ColorPickerComponent(
+        custom_id="color:black",
+        label="Default black (0)",
+        default=0,
+    ))
+
+    return ctx.response.send_modal(modal)
+
+
+@client.interaction("test_color_picker")
+async def int_color_picker(ctx: Context):
+    print(f"Color picker submit: {ctx.modal_values}")
+
+    lines = [
+        f"`{key}` → `{value!r}`" + (f" (`#{int(value):06X}`)" if isinstance(value, Colour) else "")
+        for key, value in ctx.modal_values.items()
+    ]
+    picked = ctx.modal_values.get("color:required")
+
+    return ctx.response.send_message(
+        view=View(ContainerComponent(
+            TextDisplayComponent("## Picked colors\n" + "\n".join(lines)),
+            colour=picked if isinstance(picked, Colour) else None,
+        )),
         flags=MessageFlags.is_components_v2,
     )
 

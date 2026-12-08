@@ -9,8 +9,10 @@ from discord_http import (
     ContainerComponent, File, Link, Modal, Premium, RadioComponent, Select,
     TextDisplayComponent, View,
 )
+from discord_http.enums import ThumbnailSize
 from discord_http.view import (
-    AttachmentComponent, CheckpointComponent, FileComponent, LabelComponent,
+    AttachmentComponent, CheckpointComponent, CollapsibleComponent, CollapsibleItem,
+    ColorPickerComponent, FileComponent, LabelComponent,
     MediaGalleryComponent, MediaGalleryItem, OverflowMenuComponent, TextInputComponent, ThumbnailComponent,
 )
 
@@ -249,6 +251,148 @@ class TestContainerComponentToDict(unittest.TestCase):
         self.assertEqual(len(payload["components"]), 1)
 
 
+class TestStringShortcuts(unittest.TestCase):
+    def test_view_and_container_turn_strings_into_text_displays(self) -> None:
+        view = View("hello", ContainerComponent("inside", colour=1))
+        view.add_item("added")
+        container = view.items[1]
+        container.add_item("also added")
+
+        self.assertIsInstance(view.items[0], TextDisplayComponent)
+        self.assertIsInstance(view.items[2], TextDisplayComponent)
+        self.assertEqual(view.to_dict(), [
+            {"type": 10, "content": "hello"},
+            {"type": 17, "accent_color": 1, "components": [
+                {"type": 10, "content": "inside"},
+                {"type": 10, "content": "also added"},
+            ]},
+            {"type": 10, "content": "added"},
+        ])
+
+    def test_add_item_returns_the_text_display(self) -> None:
+        item = View().add_item("hi")
+        self.assertIsInstance(item, TextDisplayComponent)
+
+    def test_strings_appended_to_items_directly_still_serialize(self) -> None:
+        view = View()
+        view.items.append("raw")  # type: ignore[arg-type]
+        self.assertEqual(view.to_dict(), [{"type": 10, "content": "raw"}])
+
+
+class TestThumbnailSize(unittest.TestCase):
+    def test_size_omitted_by_default(self) -> None:
+        self.assertNotIn("size", ThumbnailComponent("https://x").to_dict())
+
+    def test_int_size_coerced_to_enum(self) -> None:
+        thumb = ThumbnailComponent("https://x", size=3)
+        self.assertIs(thumb.size, ThumbnailSize.medium)
+        self.assertEqual(thumb.to_dict()["size"], 3)
+
+    def test_large_responsive_zero_is_still_sent(self) -> None:
+        thumb = ThumbnailComponent("https://x", size=ThumbnailSize.large_responsive)
+        self.assertEqual(thumb.to_dict()["size"], 0)
+
+
+class TestCollapsibleComponent(unittest.TestCase):
+    def test_serializes_items_and_wraps_strings(self) -> None:
+        comp = CollapsibleComponent(
+            CollapsibleItem("Rules", "be nice", ActionRow(Button(custom_id="b")), description="d", expanded=True),
+            CollapsibleItem("FAQ", "ask"),
+        )
+        payload = comp.to_dict()
+        self.assertEqual(payload["type"], 24)
+        first, second = payload["items"]
+        self.assertEqual(first["label"], "Rules")
+        self.assertEqual(first["description"], "d")
+        self.assertTrue(first["expanded"])
+        self.assertEqual(first["components"][0], {"type": 10, "content": "be nice"})
+        self.assertEqual(first["components"][1]["type"], 1)
+        self.assertEqual(second, {"label": "FAQ", "components": [{"type": 10, "content": "ask"}]})
+
+    def test_add_item_shortcut_builds_item(self) -> None:
+        comp = CollapsibleComponent()
+        item = comp.add_item("Rules", "be nice", description="d", expanded=True)
+        self.assertIsInstance(item, CollapsibleItem)
+        self.assertEqual(comp.to_dict()["items"][0], {
+            "label": "Rules", "description": "d", "expanded": True,
+            "components": [{"type": 10, "content": "be nice"}],
+        })
+
+    def test_add_item_accepts_item_but_not_extra_components(self) -> None:
+        comp = CollapsibleComponent()
+        item = CollapsibleItem("x", "y")
+        self.assertIs(comp.add_item(item), item)
+        with self.assertRaises(TypeError):
+            comp.add_item(CollapsibleItem("x", "y"), "z")
+
+    def test_rejects_unsupported_component(self) -> None:
+        comp = CollapsibleComponent(CollapsibleItem("x", ContainerComponent()))  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            comp.to_dict()
+
+    def test_empty_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            CollapsibleComponent().to_dict()
+
+    def test_item_component_count_limits(self) -> None:
+        with self.assertRaises(ValueError):
+            CollapsibleComponent(CollapsibleItem("x")).to_dict()
+        with self.assertRaises(ValueError):
+            CollapsibleComponent(CollapsibleItem("x", *["y"] * 41)).to_dict()
+        CollapsibleComponent(CollapsibleItem("x", *["y"] * 40)).to_dict()
+
+    def test_allowed_at_root_and_in_container(self) -> None:
+        comp = CollapsibleComponent(CollapsibleItem("x", "y"))
+        View(comp).to_dict()
+        ContainerComponent(comp).to_dict()
+
+    def test_view_helpers_see_inside_collapsibles(self) -> None:
+        button = Button(custom_id="inner")
+        view = View(CollapsibleComponent(CollapsibleItem("x", ActionRow(button))))
+        self.assertIs(view.find_custom_id("inner"), button)
+        view.disable_all()
+        self.assertTrue(button.disabled)
+        self.assertIs(view.remove_custom_id("inner"), button)
+        # The emptied row, item and collapsible are all cleaned up
+        self.assertEqual(view.items, [])
+
+    def test_remove_keeps_items_that_still_have_components(self) -> None:
+        view = View(CollapsibleComponent(
+            CollapsibleItem("a", "text", ActionRow(Button(custom_id="b"))),
+            CollapsibleItem("c", ActionRow(Button(custom_id="d"))),
+        ))
+        view.remove_custom_id("b")
+        view.remove_custom_id("d")
+        collapsible = view.items[0]
+        self.assertEqual([i.label for i in collapsible.items], ["a"])
+        self.assertEqual(collapsible.items[0].components, ["text"])
+        view.to_dict()
+
+
+class TestColorPickerComponent(unittest.TestCase):
+    def test_minimal_payload(self) -> None:
+        self.assertEqual(
+            ColorPickerComponent(custom_id="c").to_dict(),
+            {"type": 28, "custom_id": "c", "required": True},
+        )
+
+    def test_default_accepts_colour_and_zero(self) -> None:
+        from discord_http import Colour
+        self.assertEqual(ColorPickerComponent(custom_id="c", default=Colour(0xFF0000)).to_dict()["default"], 0xFF0000)
+        self.assertEqual(ColorPickerComponent(custom_id="c", default=0).to_dict()["default"], 0)
+
+    def test_default_out_of_range_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            ColorPickerComponent(custom_id="c", default=0x1000000).to_dict()
+
+    def test_wrapped_in_label_by_modal(self) -> None:
+        modal = Modal(title="t")
+        modal.add_item(ColorPickerComponent(custom_id="c"), label="Pick a color")
+        payload = modal.to_dict()["components"][0]
+        self.assertEqual(payload["type"], 18)
+        self.assertEqual(payload["component"]["type"], 28)
+
+
 class TestViewToDict(unittest.IsolatedAsyncioTestCase):
     # View subclasses InteractionStorage, which requires a running event loop.
 
@@ -307,6 +451,31 @@ class TestViewFromDictUnfurledMedia(unittest.IsolatedAsyncioTestCase):
             "type": 11, "media": {"url": "https://cdn.example/a.png"},
             "description": "alt", "spoiler": True,
         })
+
+    async def test_section_thumbnail_keeps_size(self) -> None:
+        view = View.from_dict(state=None, data={"components": [  # type: ignore[arg-type]
+            {"type": 9, "components": [{"type": 10, "content": "hi"}], "accessory": {
+                "type": 11, "media": self._media(), "size": 4,
+            }},
+        ]})
+        self.assertEqual(view.items[0].accessory.size, ThumbnailSize.small)
+        self.assertEqual(view.items[0].accessory.to_dict()["size"], 4)
+
+    async def test_collapsible_round_trip(self) -> None:
+        raw = {"type": 24, "id": 3, "items": [
+            {"label": "Rules", "description": "read me", "expanded": True, "components": [
+                {"type": 10, "content": "be nice"},
+                {"type": 1, "components": [{"type": 2, "style": 1, "label": "ok", "custom_id": "ok"}]},
+            ]},
+            {"label": "FAQ", "components": [{"type": 14, "divider": True, "spacing": 1}]},
+        ]}
+        view = View.from_dict(state=None, data={"components": [raw]})  # type: ignore[arg-type]
+        collapsible = view.items[0]
+        self.assertIsInstance(collapsible, CollapsibleComponent)
+        self.assertEqual([i.label for i in collapsible.items], ["Rules", "FAQ"])
+        self.assertTrue(collapsible.items[0].expanded)
+        self.assertEqual(collapsible.items[0].description, "read me")
+        self.assertIsNotNone(view.find_custom_id("ok"))
 
 
     async def test_gallery_items_keep_their_attachment(self) -> None:

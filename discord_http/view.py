@@ -13,7 +13,7 @@ from .emoji import EmojiParser
 from .enums import (
     ButtonStyles, ComponentType, TextStyles,
     ChannelType, SeparatorSpacingType, InteractionType,
-    MenuActionItemStyles
+    MenuActionItemStyles, ThumbnailSize
 )
 from .errors import HTTPException
 from .file import File
@@ -49,6 +49,16 @@ _components_v2 = (
     ComponentType.media_gallery,
     ComponentType.file,
     ComponentType.separator,
+    ComponentType.collapsible,
+)
+
+_components_collapsible = (
+    ComponentType.action_row,
+    ComponentType.text_display,
+    ComponentType.section,
+    ComponentType.media_gallery,
+    ComponentType.separator,
+    ComponentType.file,
 )
 
 _components_root = (
@@ -59,6 +69,7 @@ _components_root = (
     ComponentType.file,
     ComponentType.separator,
     ComponentType.container,
+    ComponentType.collapsible,
 )
 
 _components_label = (
@@ -72,6 +83,7 @@ _components_label = (
     ComponentType.radio_group,
     ComponentType.checkbox_group,
     ComponentType.checkbox,
+    ComponentType.color_picker,
 )
 
 _components_inaccessible = (
@@ -97,6 +109,9 @@ __all__ = (
     "CheckboxComponent",
     "CheckboxGroupComponent",
     "CheckpointComponent",
+    "CollapsibleComponent",
+    "CollapsibleItem",
+    "ColorPickerComponent",
     "ComponentOption",
     "ContainerComponent",
     "ContentInventoryEntry",
@@ -1367,6 +1382,13 @@ class TextDisplayComponent(Item):
         }
 
 
+def _as_item(item: "Item | str") -> "Item":
+    """ Turns a string into a text display, anything else is returned as is. """
+    if isinstance(item, str):
+        return TextDisplayComponent(item)
+    return item
+
+
 class ComponentOption:
     """ Represents an option for radio and checkbox components. """
 
@@ -1651,6 +1673,74 @@ class CheckboxComponent(Item):
             "custom_id": self.custom_id,
             "default": self.default
         }
+
+
+class ColorPickerComponent(Item):
+    """
+    Represents a color picker component in a modal.
+
+    On submit, the picked color is returned as a `Colour` in `Context.modal_values`,
+    or `None` if the picker was optional and left empty.
+    """
+
+    __slots__ = (
+        "custom_id",
+        "default",
+        "description",
+        "label",
+        "required",
+    )
+
+    def __init__(
+        self,
+        *,
+        custom_id: str | None = None,
+        label: str | None = None,
+        description: str | None = None,
+        required: bool = True,
+        default: Colour | int | None = None
+    ):
+        super().__init__(type=ComponentType.color_picker)
+
+        self.custom_id: str = (
+            str(custom_id)
+            if custom_id else _garbage_id()
+        )
+        """ The custom ID of the color picker component. """
+
+        self.label: str | None = label
+        """ The label of the color picker component. """
+
+        self.description: str | None = description
+        """ The description of the color picker component. """
+
+        self.required: bool = required
+        """ Whether a color has to be picked before the modal can be submitted. """
+
+        self.default: Colour | int | None = default
+        """ The color that is picked by default. """
+
+    def __repr__(self) -> str:
+        return f"<ColorPickerComponent custom_id='{self.custom_id}'>"
+
+    def to_dict(self) -> dict:
+        """ Returns a dict representation of the color picker component. """
+        if len(self.custom_id) > 100:
+            raise ValueError("custom_id must be 100 characters or less")
+
+        payload = {
+            "type": int(self.type),
+            "custom_id": self.custom_id,
+            "required": self.required,
+        }
+
+        if self.default is not None:
+            default = int(self.default)
+            if not (0 <= default <= 0xFFFFFF):
+                raise ValueError("default must be between 0x000000 and 0xFFFFFF")
+            payload["default"] = default
+
+        return payload
 
 
 class SeparatorComponent(Item):
@@ -1961,6 +2051,7 @@ class ThumbnailComponent(Item):
 
     __slots__ = (
         "description",
+        "size",
         "spoiler",
         "url",
     )
@@ -1970,7 +2061,8 @@ class ThumbnailComponent(Item):
         url: Asset | AttachmentComponent | str,
         *,
         description: str | None = None,
-        spoiler: bool = False
+        spoiler: bool = False,
+        size: ThumbnailSize | int | None = None
     ):
         super().__init__(type=ComponentType.thumbnail)
 
@@ -1982,6 +2074,12 @@ class ThumbnailComponent(Item):
 
         self.spoiler: bool = spoiler
         """ Whether the thumbnail is a spoiler or not. """
+
+        self.size: ThumbnailSize | None = (
+            ThumbnailSize(size)
+            if size is not None else None
+        )
+        """ How big the thumbnail is displayed, Discord uses `ThumbnailSize.large_responsive` when not set. """
 
     def __repr__(self) -> str:
         return f"<Thumbnail url='{self.url}'>"
@@ -2001,6 +2099,8 @@ class ThumbnailComponent(Item):
             payload["description"] = self.description
         if self.spoiler:
             payload["spoiler"] = bool(self.spoiler)
+        if self.size is not None:
+            payload["size"] = int(self.size)
 
         return payload
 
@@ -2416,14 +2516,14 @@ class ContainerComponent(Item):
 
     def __init__(
         self,
-        *items: Item,
+        *items: Item | str,
         colour: Colour | int | None = None,
         spoiler: bool | None = None
     ):
         super().__init__(type=ComponentType.container)
 
-        self.items: list[Item] = list(items)
-        """ The items contained within the container. """
+        self.items: list[Item] = [_as_item(g) for g in items]
+        """ The items contained within the container, strings are turned into text displays. """
 
         self.colour: Colour | int | None = colour
         """ The colour of the container, can be a Colour object or an integer. """
@@ -2434,14 +2534,14 @@ class ContainerComponent(Item):
     def __repr__(self) -> str:
         return f"<ContainerComponent items={self.items}>"
 
-    def add_item(self, item: Item) -> Item:
+    def add_item(self, item: Item | str) -> Item:
         """
         Add an item to the container component.
 
         Parameters
         ----------
         item
-            The item to add to the container component
+            The item to add to the container component, strings are turned into text displays
 
         Returns
         -------
@@ -2449,6 +2549,8 @@ class ContainerComponent(Item):
         """
         if len(self.items) >= 40:
             raise ValueError("Cannot have more than 40 items in a container component")
+
+        item = _as_item(item)
 
         if isinstance(item, ContainerComponent):
             raise ValueError("Cannot add container component to container component")
@@ -2479,7 +2581,9 @@ class ContainerComponent(Item):
 
     def to_dict(self) -> dict:
         """ Returns a dict representation of the container component. """
-        for i in self.items:
+        items = [_as_item(g) for g in self.items]
+
+        for i in items:
             if i.type not in _components_v2:
                 raise ValueError(
                     f"Component type {i.type} is not supported inside a container"
@@ -2490,7 +2594,7 @@ class ContainerComponent(Item):
 
         payload = {
             "type": int(self.type),
-            "components": [g.to_dict() for g in self.items]
+            "components": [g.to_dict() for g in items]
         }
 
         if self.colour is not None:
@@ -2499,6 +2603,186 @@ class ContainerComponent(Item):
             payload["spoiler"] = bool(self.spoiler)
 
         return payload
+
+
+class CollapsibleItem:
+    """ Represents a single item in a collapsible component, its label and the components it hides. """
+
+    __slots__ = (
+        "components",
+        "description",
+        "expanded",
+        "label",
+    )
+
+    def __init__(
+        self,
+        label: str,
+        *components: (
+            ActionRow | TextDisplayComponent | SectionComponent |
+            MediaGalleryComponent | SeparatorComponent | FileComponent | str
+        ),
+        description: str | None = None,
+        expanded: bool = False
+    ):
+        self.label: str = label
+        """ The label that is clicked to toggle the item. """
+
+        self.components: list[Item | str] = list(components)
+        """ The components shown when the item is expanded, strings are sent as text displays. """
+
+        self.description: str | None = description
+        """ The description shown under the label. """
+
+        self.expanded: bool = expanded
+        """ Whether the item starts expanded. """
+
+    def __repr__(self) -> str:
+        return f"<CollapsibleItem label='{self.label}' components={self.components}>"
+
+    def add_item(self, item: Item | str) -> Item | str:
+        """
+        Add a component to the collapsible item.
+
+        Parameters
+        ----------
+        item
+            The component to add, strings are sent as text displays
+
+        Returns
+        -------
+            Returns the item that was added
+        """
+        self.components.append(item)
+        return item
+
+    def to_dict(self) -> dict:
+        """ Returns a dict representation of the collapsible item. """
+        if not (1 <= len(self.components) <= 40):
+            raise ValueError("CollapsibleItem must have between 1 and 40 components")
+
+        comps: list[Item] = [_as_item(g) for g in self.components]
+
+        for i in comps:
+            if i.type not in _components_collapsible:
+                raise ValueError(
+                    f"Component type {i.type} is not supported inside a collapsible item"
+                )
+
+        payload = {
+            "label": self.label,
+            "components": [g.to_dict() for g in comps]
+        }
+
+        if self.description is not None:
+            payload["description"] = self.description
+        if self.expanded:
+            payload["expanded"] = True
+
+        return payload
+
+
+class CollapsibleComponent(Item):
+    """
+    Represents a collapsible component in a message.
+
+    Each item has a label that can be clicked to show or hide the components inside it, example:
+
+    .. code-block:: python
+
+        view = View(
+            CollapsibleComponent(
+                CollapsibleItem("Rules", "1. Be nice", "2. No spam"),
+                CollapsibleItem("FAQ", "Ask in #help", expanded=True),
+            )
+        )
+    """
+
+    __slots__ = ("items",)
+
+    def __init__(self, *items: CollapsibleItem):
+        super().__init__(type=ComponentType.collapsible)
+
+        self.items: list[CollapsibleItem] = list(items)
+        """ The items contained within the collapsible component. """
+
+    def __repr__(self) -> str:
+        return f"<CollapsibleComponent items={self.items}>"
+
+    def add_item(
+        self,
+        item: CollapsibleItem | str,
+        *components: (
+            ActionRow | TextDisplayComponent | SectionComponent |
+            MediaGalleryComponent | SeparatorComponent | FileComponent | str
+        ),
+        description: str | None = None,
+        expanded: bool = False
+    ) -> CollapsibleItem:
+        """
+        Add an item to the collapsible component.
+
+        Either pass a `CollapsibleItem`, or a label followed by its components, example:
+
+        .. code-block:: python
+
+            collapsible.add_item("Rules", "1. Be nice", "2. No spam", expanded=True)
+
+        Parameters
+        ----------
+        item
+            The item to add, or the label of a new item
+        components
+            The components of the new item when a label is given, strings are sent as text displays
+        description
+            The description of the new item when a label is given
+        expanded
+            Whether the new item starts expanded when a label is given
+
+        Returns
+        -------
+            Returns the item that was added
+        """
+        if not isinstance(item, CollapsibleItem):
+            item = CollapsibleItem(
+                item, *components,
+                description=description,
+                expanded=expanded
+            )
+
+        elif components:
+            raise TypeError("components can only be given together with a label, not a CollapsibleItem")
+
+        self.items.append(item)
+        return item
+
+    def remove_index(self, index: int) -> CollapsibleItem | None:
+        """
+        Remove an item from the collapsible component.
+
+        Parameters
+        ----------
+        index
+            The index of the item to remove
+
+        Returns
+        -------
+            Returns the removed item if found, otherwise `None`
+        """
+        try:
+            return self.items.pop(index)
+        except IndexError:
+            return None
+
+    def to_dict(self) -> dict:
+        """ Returns a dict representation of the collapsible component. """
+        if not self.items:
+            raise ValueError("CollapsibleComponent must have at least one item")
+
+        return {
+            "type": int(self.type),
+            "items": [g.to_dict() for g in self.items]
+        }
 
 
 _TreeNode = tuple[object, list | None, list[tuple[object, list | None]]]
@@ -2526,7 +2810,7 @@ def _walk_tree(items: list) -> Iterator[_TreeNode]:
             if not isinstance(children, list):
                 continue
             for child in list(children):
-                if isinstance(child, Item | OverflowMenuGroup):
+                if isinstance(child, Item | OverflowMenuGroup | CollapsibleItem):
                     yield from visit(child, children, inner)
 
         accessory = getattr(node, "accessory", None)
@@ -2542,11 +2826,11 @@ class View(InteractionStorage):
 
     __slots__ = ("items",)
 
-    def __init__(self, *items: Item):
+    def __init__(self, *items: Item | str):
         super().__init__()
 
-        self.items: list[Item] = list(items)
-        """ The items contained within the view, can be buttons, selects, links, etc. """
+        self.items: list[Item] = [_as_item(g) for g in items]
+        """ The items contained within the view, strings are turned into text displays. """
 
     def __repr__(self) -> str:
         return f"<View items={list(self.items)}>"
@@ -2601,8 +2885,8 @@ class View(InteractionStorage):
         This looks inside action rows, sections (including accessories),
         containers and overflow menus.
 
-        Action rows, overflow menu groups and overflow menus that end up empty
-        are removed as well, since Discord does not accept them empty.
+        Action rows, overflow menu groups, overflow menus, collapsible items and
+        collapsibles that end up empty are removed as well, since Discord does not accept them empty.
 
         Parameters
         ----------
@@ -2637,9 +2921,11 @@ class View(InteractionStorage):
                     break
 
                 match parent:
-                    case ActionRow() | OverflowMenuGroup() if not parent.components:
+                    case ActionRow() | OverflowMenuGroup() | CollapsibleItem() if not parent.components:
                         parent_owner.remove(parent)
                     case OverflowMenuComponent() if not parent.groups:
+                        parent_owner.remove(parent)
+                    case CollapsibleComponent() if not parent.items:
                         parent_owner.remove(parent)
                     case _:
                         break
@@ -2755,14 +3041,14 @@ class View(InteractionStorage):
 
         return None
 
-    def add_item(self, item: Item) -> Item:
+    def add_item(self, item: Item | str) -> Item:
         """
         Add an item to the view.
 
         Parameters
         ----------
         item
-            The item to add to the view
+            The item to add to the view, strings are turned into text displays
 
         Returns
         -------
@@ -2770,6 +3056,8 @@ class View(InteractionStorage):
         """
         if len(self.items) >= 40:
             raise ValueError("Cannot have more than 40 items in a view")
+
+        item = _as_item(item)
 
         self.items.append(item)
         return item
@@ -2816,7 +3104,9 @@ class View(InteractionStorage):
 
     def to_dict(self) -> list[dict]:
         """ Returns a dict representation of the view. """
-        for i in self.items:
+        items = [_as_item(g) for g in self.items]
+
+        for i in items:
             if i.type in _components_inaccessible:
                 # Don't bother raising for inaccessible components.
                 # They are sent on User side only.
@@ -2828,10 +3118,10 @@ class View(InteractionStorage):
                     "Either use an action row, container or section component"
                 )
 
-        if len(self.items) > 40:
+        if len(items) > 40:
             raise ValueError("Cannot have a view with more than 40 items")
 
-        return [g.to_dict() for g in self.items]
+        return [g.to_dict() for g in items]
 
     _cls_table_cache: ClassVar[dict[int, type] | None] = None
 
@@ -2855,7 +3145,8 @@ class View(InteractionStorage):
                 16: ContentInventoryEntry,
                 17: ContainerComponent,
                 18: LabelComponent,
-                20: CheckpointComponent
+                20: CheckpointComponent,
+                24: CollapsibleComponent,
             }
         return cls._cls_table_cache
 
@@ -2900,7 +3191,8 @@ class View(InteractionStorage):
                         acc_obj = ThumbnailComponent(
                             AttachmentComponent(state=state, data=c["accessory"]),
                             description=c["accessory"].get("description", None),
-                            spoiler=c["accessory"].get("spoiler", False)
+                            spoiler=c["accessory"].get("spoiler", False),
+                            size=c["accessory"].get("size", None)
                         )
 
                     texts = [
@@ -2925,6 +3217,17 @@ class View(InteractionStorage):
 
                 case int(ComponentType.action_row):
                     return ActionRow.from_dict(c)
+
+                case int(ComponentType.collapsible):
+                    return CollapsibleComponent(*[
+                        CollapsibleItem(
+                            i["label"],
+                            *[_v2_resolver(inner) for inner in i.get("components", [])],  # type: ignore[arg-type]
+                            description=i.get("description", None),
+                            expanded=i.get("expanded", False)
+                        )
+                        for i in c.get("items", [])
+                    ])
 
                 case _:
                     return cls(**c)
@@ -2968,7 +3271,7 @@ class LabelComponent(Item):
         component: (
             TextInputComponent | Select |
             FileUploadComponent | RadioComponent | CheckboxGroupComponent |
-            CheckboxComponent
+            CheckboxComponent | ColorPickerComponent
         )
     ):
         super().__init__(type=ComponentType.label)
@@ -2976,7 +3279,7 @@ class LabelComponent(Item):
         self.component: (
             TextInputComponent | Select |
             FileUploadComponent | RadioComponent | CheckboxGroupComponent |
-            CheckboxComponent
+            CheckboxComponent | ColorPickerComponent
         ) = component
         """ The component contained within the label. """
 
@@ -3065,7 +3368,7 @@ class Modal(InteractionStorage):
         component: (
             TextDisplayComponent | TextInputComponent | Select |
             FileUploadComponent | RadioComponent | CheckboxGroupComponent |
-            CheckboxComponent
+            CheckboxComponent | ColorPickerComponent
         ),
         *,
         label: str | None = None,
