@@ -41,6 +41,17 @@ _components_action_row = (
     ComponentType.overflow_menu,
 )
 
+# Components that can be put loose in a view
+_components_loose = (
+    ComponentType.button,
+    ComponentType.string_select,
+    ComponentType.user_select,
+    ComponentType.role_select,
+    ComponentType.mentionable_select,
+    ComponentType.channel_select,
+    ComponentType.overflow_menu,
+)
+
 _components_v2 = (
     ComponentType.action_row,
     ComponentType.section,
@@ -410,7 +421,7 @@ class TextInputComponent(Item):
         label: str | None = None,
         description: str | None = None,
         custom_id: str | None = None,
-        style: TextStyles | None = None,
+        style: TextStyles | int | None = None,
         placeholder: str | None = None,
         min_length: int | None = None,
         max_length: int | None = None,
@@ -498,12 +509,12 @@ class Button(Item):
         self,
         *,
         label: str | None = None,
-        style: ButtonStyles | str | int = ButtonStyles.primary,
-        disabled: bool = False,
         custom_id: str | None = None,
-        sku_id: "Snowflake | int | None" = None,
+        style: ButtonStyles | str | int = ButtonStyles.primary,
         emoji: str | dict | None = None,
-        url: str | None = None
+        url: str | None = None,
+        sku_id: "Snowflake | int | None" = None,
+        disabled: bool = False
     ):
         super().__init__(type=ComponentType.button)
 
@@ -624,8 +635,8 @@ class Link(Button):
     def __init__(
         self,
         *,
-        url: str,
         label: str | None = None,
+        url: str,
         emoji: str | None = None,
         disabled: bool = False
     ):
@@ -662,11 +673,11 @@ class MenuActionItem(Item):
         self,
         *,
         label: str,
-        style: MenuActionItemStyles | str | int = MenuActionItemStyles.default,
-        custom_id: str | None = None,
         description: str | None = None,
-        url: str | None = None,
+        custom_id: str | None = None,
+        style: MenuActionItemStyles | str | int = MenuActionItemStyles.default,
         emoji: str | dict | None = None,
+        url: str | None = None,
         disabled: bool = False
     ):
         super().__init__(type=ComponentType.menu_action_item)
@@ -790,19 +801,58 @@ class OverflowMenuGroup:
     def __repr__(self) -> str:
         return f"<OverflowMenuGroup label='{self.label}' components={self.components}>"
 
-    def add_item(self, item: MenuActionItem) -> MenuActionItem:
+    def add_item(
+        self,
+        item: MenuActionItem | str,
+        *,
+        description: str | None = None,
+        custom_id: str | None = None,
+        style: MenuActionItemStyles | str | int = MenuActionItemStyles.default,
+        emoji: str | dict | None = None,
+        url: str | None = None,
+        disabled: bool = False
+    ) -> MenuActionItem:
         """
         Add a menu action item to the group.
+
+        Either pass a `MenuActionItem`, or a label with the options to build one, example:
+
+        .. code-block:: python
+
+            group.add_item("Delete", custom_id="delete", style="danger")
 
         Parameters
         ----------
         item
-            The menu action item to add
+            The menu action item to add, or the label of a new one
+        description
+            The description of the new item when a label is given
+        custom_id
+            The custom ID of the new item when a label is given
+        style
+            The style of the new item when a label is given
+        emoji
+            The emoji of the new item when a label is given
+        url
+            The URL of the new item when a label is given, for link items
+        disabled
+            Whether the new item is disabled when a label is given
 
         Returns
         -------
             Returns the item that was added
         """
+        if isinstance(item, str):
+            item = MenuActionItem(
+                label=item,
+                style=style,
+                custom_id=custom_id,
+                description=description,
+                url=url,
+                emoji=emoji,
+                disabled=disabled
+            )
+
         self.components.append(item)
         return item
 
@@ -872,16 +922,43 @@ class OverflowMenuComponent(Item):
     def __repr__(self) -> str:
         return f"<OverflowMenuComponent groups={self.groups}>"
 
-    def add_item(self, item: MenuActionItem) -> MenuActionItem:
+    def add_item(
+        self,
+        item: MenuActionItem | str,
+        *,
+        description: str | None = None,
+        custom_id: str | None = None,
+        style: MenuActionItemStyles | str | int = MenuActionItemStyles.default,
+        emoji: str | dict | None = None,
+        url: str | None = None,
+        disabled: bool = False
+    ) -> MenuActionItem:
         """
         Add a menu action item to the last group of the overflow menu.
 
         If the overflow menu has no groups yet, an unlabeled one is created.
+        Either pass a `MenuActionItem`, or a label with the options to build one, example:
+
+        .. code-block:: python
+
+            menu.add_item("Delete", custom_id="delete", style="danger")
 
         Parameters
         ----------
         item
-            The menu action item to add
+            The menu action item to add, or the label of a new one
+        description
+            The description of the new item when a label is given
+        custom_id
+            The custom ID of the new item when a label is given
+        style
+            The style of the new item when a label is given
+        emoji
+            The emoji of the new item when a label is given
+        url
+            The URL of the new item when a label is given, for link items
+        disabled
+            Whether the new item is disabled when a label is given
 
         Returns
         -------
@@ -890,15 +967,23 @@ class OverflowMenuComponent(Item):
         Raises
         ------
         TypeError
-            If the item is not a MenuActionItem
+            If the item is not a MenuActionItem or a string
         """
-        if not isinstance(item, MenuActionItem):
+        if not isinstance(item, MenuActionItem | str):
             raise TypeError("Overflow menus can only contain OverflowMenuGroup or MenuActionItem")
 
         if not self.groups:
             self.groups.append(OverflowMenuGroup())
 
-        return self.groups[-1].add_item(item)
+        return self.groups[-1].add_item(
+            item,
+            style=style,
+            custom_id=custom_id,
+            description=description,
+            url=url,
+            emoji=emoji,
+            disabled=disabled
+        )
 
     def add_group(
         self,
@@ -964,13 +1049,13 @@ class Select(Item):
         *,
         label: str | None = None,
         description: str | None = None,
-        placeholder: str | None = None,
         custom_id: str | None = None,
+        placeholder: str | None = None,
         min_values: int | None = 1,
         max_values: int | None = 1,
-        disabled: bool = False,
-        options: list[dict] | None = None,
+        options: "list[ComponentOption | str | dict] | None" = None,
         required: bool | None = None,
+        disabled: bool = False,
         _type: ComponentType | None = None
     ):
         super().__init__(
@@ -1004,7 +1089,7 @@ class Select(Item):
         )
         """ The custom ID of the select menu. """
 
-        self._options: list[dict] = options or []
+        self._options: list[ComponentOption | str | dict] = list(options or [])
         self._default_values: list[dict[str, str]] = []
 
     def __repr__(self) -> str:
@@ -1043,18 +1128,13 @@ class Select(Item):
         if len(self._options) >= 25:
             raise ValueError("Cannot have more than 25 options in a select menu")
 
-        payload: dict = {
-            "label": label,
-            "value": value,
-            "default": default
-        }
-
-        if description:
-            payload["description"] = description
-        if emoji:
-            payload["emoji"] = EmojiParser(emoji).to_dict()
-
-        self._options.append(payload)
+        self._options.append(ComponentOption(
+            label=label,
+            value=value,
+            description=description,
+            emoji=emoji,
+            default=default
+        ))
 
     def to_dict(self) -> dict:
         """ Returns a dict representation of the select menu. """
@@ -1065,7 +1145,9 @@ class Select(Item):
         if self.max_values is not None and not (1 <= self.max_values <= 25):
             raise ValueError("max_values must be between 1 and 25")
 
-        for opt in self._options:
+        options = [_select_option(g) for g in self._options]
+
+        for opt in options:
             if len(opt.get("label", "")) > 100:
                 raise ValueError("Option label must be 100 characters or less")
             if len(opt.get("value", "")) > 100:
@@ -1087,10 +1169,10 @@ class Select(Item):
             payload["placeholder"] = self.placeholder
         if self._default_values:
             payload["default_values"] = self._default_values
-        if self._options:
-            if len(self._options) > 25:
+        if options:
+            if len(options) > 25:
                 raise ValueError("Cannot have more than 25 options")
-            payload["options"] = self._options
+            payload["options"] = options
         if self.required is not None:
             payload["required"] = self.required
 
@@ -1105,15 +1187,15 @@ class UserSelect(Select):
     def __init__(
         self,
         *,
-        placeholder: str | None = None,
+        label: str | None = None,
+        description: str | None = None,
         custom_id: str | None = None,
+        placeholder: str | None = None,
         min_values: int | None = 1,
         max_values: int | None = 1,
         default_values: list["Member | int"] | None = None,
-        disabled: bool = False,
-        label: str | None = None,
-        description: str | None = None,
-        required: bool = False
+        required: bool = False,
+        disabled: bool = False
     ):
         super().__init__(
             _type=ComponentType.user_select,
@@ -1145,15 +1227,15 @@ class RoleSelect(Select):
     def __init__(
         self,
         *,
-        placeholder: str | None = None,
+        label: str | None = None,
+        description: str | None = None,
         custom_id: str | None = None,
+        placeholder: str | None = None,
         min_values: int | None = 1,
         max_values: int | None = 1,
         default_values: list["Role | int"] | None = None,
-        disabled: bool = False,
-        label: str | None = None,
-        description: str | None = None,
-        required: bool = False
+        required: bool = False,
+        disabled: bool = False
     ):
         super().__init__(
             _type=ComponentType.role_select,
@@ -1185,15 +1267,15 @@ class MentionableSelect(Select):
     def __init__(
         self,
         *,
-        placeholder: str | None = None,
+        label: str | None = None,
+        description: str | None = None,
         custom_id: str | None = None,
+        placeholder: str | None = None,
         min_values: int | None = 1,
         max_values: int | None = 1,
         default_values: list["Member | Role | int"] | None = None,
-        disabled: bool = False,
-        label: str | None = None,
-        description: str | None = None,
-        required: bool = False
+        required: bool = False,
+        disabled: bool = False
     ):
         super().__init__(
             _type=ComponentType.mentionable_select,
@@ -1219,22 +1301,31 @@ class MentionableSelect(Select):
 
 
 class ChannelSelect(Select):
-    """ Represents a channel select menu component in a message. """
+    """
+    Represents a channel select menu component in a message.
+
+    Pass the channel types that can be selected, or none to allow every type, example:
+
+    .. code-block:: python
+
+        ChannelSelect(ChannelType.guild_text, ChannelType.guild_voice, custom_id="pick")
+        ChannelSelect(custom_id="pick")  # Every channel type
+    """
 
     __slots__ = ("channel_types",)
 
     def __init__(
         self,
-        channel_types: ChannelType | int | list[ChannelType | int],
-        placeholder: str | None = None,
+        *channel_types: ChannelType | int | list[ChannelType | int],
+        label: str | None = None,
+        description: str | None = None,
         custom_id: str | None = None,
+        placeholder: str | None = None,
         min_values: int | None = 1,
         max_values: int | None = 1,
         default_values: list["BaseChannel | int"] | None = None,
-        disabled: bool = False,
-        label: str | None = None,
-        description: str | None = None,
         required: bool = False,
+        disabled: bool = False,
     ):
         super().__init__(
             _type=ComponentType.channel_select,
@@ -1248,15 +1339,17 @@ class ChannelSelect(Select):
             required=required
         )
 
-        if not isinstance(channel_types, list):
-            channel_types = [channel_types]
+        # A list is still accepted, from before channel types were passed one by one
+        flat: list[ChannelType | int] = []
+        for c in channel_types:
+            flat.extend(c if isinstance(c, list) else [c])
 
         # Reason for types is to make sure the ints are valid ChannelTypes
         self.channel_types: list[ChannelType] = [
-            ChannelType(int(c)) for c in channel_types
+            ChannelType(int(c)) for c in flat
             if isinstance(c, (ChannelType, int))
         ]
-        """ The channel types that can be selected. """
+        """ The channel types that can be selected, empty means every type can be selected. """
 
         if isinstance(default_values, list):
             self._default_values = [
@@ -1270,7 +1363,8 @@ class ChannelSelect(Select):
     def to_dict(self) -> dict:
         """ Returns a dict representation of the channel select menu. """
         payload = super().to_dict()
-        payload["channel_types"] = [int(c) for c in self.channel_types]
+        if self.channel_types:
+            payload["channel_types"] = [int(c) for c in self.channel_types]
         return payload
 
 
@@ -1290,13 +1384,13 @@ class FileUploadComponent(Item):
     def __init__(
         self,
         *,
+        label: str | None = None,
+        description: str | None = None,
         custom_id: str | None = None,
         min_values: int | None = None,
         max_values: int | None = None,
-        label: str | None = None,
-        description: str | None = None,
-        required: bool = True,
         file_types: list[str] | None = None,
+        required: bool = True,
     ):
         super().__init__(
             type=ComponentType.file_upload
@@ -1391,11 +1485,12 @@ def _as_item(item: "Item | str") -> "Item":
 
 
 class ComponentOption:
-    """ Represents an option for radio and checkbox components. """
+    """ Represents an option for select, radio and checkbox components. """
 
     __slots__ = (
         "default",
         "description",
+        "emoji",
         "label",
         "value",
     )
@@ -1406,6 +1501,7 @@ class ComponentOption:
         label: str,
         value: str,
         description: str | None = None,
+        emoji: str | None = None,
         default: bool = False
     ):
         self.label: str = label
@@ -1416,6 +1512,9 @@ class ComponentOption:
 
         self.description: str | None = description
         """ The description of the option. """
+
+        self.emoji: str | None = emoji
+        """ The emoji shown on the left side of the option, only supported in select menus. """
 
         self.default: bool = default
         """ Whether the option is the default selection. """
@@ -1440,7 +1539,38 @@ class ComponentOption:
                 raise ValueError("description must be 100 characters or less")
             payload["description"] = str(self.description)
 
+        # Radio and checkbox options have no emoji, selects add it through _select_option()
+        if self.emoji:
+            raise ValueError("emoji is only supported on select menu options")
+
         return payload
+
+
+def _as_option(option: "ComponentOption | str") -> "ComponentOption":
+    """ Turns a string into an option using it as both label and value, anything else is returned as is. """
+    if isinstance(option, str):
+        return ComponentOption(label=option, value=option)
+    return option
+
+
+def _select_option(option: "ComponentOption | str | dict") -> dict:
+    """ Turns a select option into its dict, validation happens in Select.to_dict(). """
+    if isinstance(option, dict):
+        return option
+
+    option = _as_option(option)
+    payload: dict = {
+        "label": option.label,
+        "value": option.value,
+        "default": option.default
+    }
+
+    if option.description is not None:
+        payload["description"] = option.description
+    if option.emoji:
+        payload["emoji"] = EmojiParser(option.emoji).to_dict()
+
+    return payload
 
 
 class RadioComponent(Item):
@@ -1456,16 +1586,16 @@ class RadioComponent(Item):
 
     def __init__(
         self,
-        *options: "ComponentOption",
-        custom_id: str,
+        *options: "ComponentOption | str",
         label: str | None = None,
         description: str | None = None,
+        custom_id: str,
         required: bool = True
     ):
         super().__init__(type=ComponentType.radio_group)
 
-        self.options: list["ComponentOption"] = list(options)
-        """ The options for the radio component. """
+        self.options: list["ComponentOption"] = [_as_option(g) for g in options]
+        """ The options for the radio component, strings are used as both label and value. """
 
         self.custom_id: str = custom_id
         """ The custom ID of the radio component. """
@@ -1480,16 +1610,23 @@ class RadioComponent(Item):
         self.description: str | None = description
         """ The description of the radio component. """
 
-    def add_item(self, value: str, label: str, description: str | None = None, default: bool = False) -> None:
+    def add_item(
+        self,
+        *,
+        label: str,
+        value: str,
+        description: str | None = None,
+        default: bool = False
+    ) -> None:
         """
         Add an item to the radio component.
 
         Parameters
         ----------
-        value
-            The value of the option, which will be returned on interaction response
         label
             The label of the option, what the user sees
+        value
+            The value of the option, which will be returned on interaction response
         description
             The description of the option, additional text shown below the label
         default
@@ -1499,8 +1636,8 @@ class RadioComponent(Item):
             raise ValueError("Cannot have more than 10 options in a radio component")
 
         self.options.append(ComponentOption(
-            value=value,
             label=label,
+            value=value,
             description=description,
             default=default
         ))
@@ -1539,10 +1676,10 @@ class CheckboxGroupComponent(Item):
 
     def __init__(
         self,
-        *options: ComponentOption,
-        custom_id: str | None = None,
+        *options: ComponentOption | str,
         label: str | None = None,
         description: str | None = None,
+        custom_id: str | None = None,
         min_values: int = 1,
         max_values: int | None = None,
         required: bool = True
@@ -1551,8 +1688,8 @@ class CheckboxGroupComponent(Item):
         self.custom_id: str = custom_id or _garbage_id()
         """ The custom ID of the checkbox group component. """
 
-        self.options: list[ComponentOption] = list(options)
-        """ The options for the checkbox group component. """
+        self.options: list[ComponentOption] = [_as_option(g) for g in options]
+        """ The options for the checkbox group component, strings are used as both label and value. """
 
         self.label: str | None = label
         """ The label of the checkbox group component. """
@@ -1569,16 +1706,23 @@ class CheckboxGroupComponent(Item):
         self.required: bool = required
         """ Whether the checkbox group component is required or not. """
 
-    def add_item(self, value: str, label: str, description: str | None = None, default: bool = False) -> None:
+    def add_item(
+        self,
+        *,
+        label: str,
+        value: str,
+        description: str | None = None,
+        default: bool = False
+    ) -> None:
         """
         Add an item to the checkbox group component.
 
         Parameters
         ----------
-        value
-            The value of the option, which will be returned on interaction response
         label
             The label of the option, what the user sees
+        value
+            The value of the option, which will be returned on interaction response
         description
             The description of the option, additional text shown below the label
         default
@@ -1646,9 +1790,9 @@ class CheckboxComponent(Item):
     def __init__(
         self,
         *,
-        custom_id: str | None = None,
         label: str | None = None,
         description: str | None = None,
+        custom_id: str | None = None,
         default: bool = False
     ):
         super().__init__(type=ComponentType.checkbox)
@@ -1695,11 +1839,11 @@ class ColourPickerComponent(Item):
     def __init__(
         self,
         *,
-        custom_id: str | None = None,
         label: str | None = None,
         description: str | None = None,
-        required: bool = True,
-        default: Colour | int | None = None
+        custom_id: str | None = None,
+        default: Colour | int | None = None,
+        required: bool = True
     ):
         super().__init__(type=ComponentType.color_picker)
 
@@ -1761,12 +1905,15 @@ class SeparatorComponent(Item):
     def __init__(
         self,
         *,
-        spacing: SeparatorSpacingType | None = None,
+        spacing: SeparatorSpacingType | int | None = None,
         divider: bool | None = None
     ):
         super().__init__(type=ComponentType.separator)
 
-        self.spacing: SeparatorSpacingType | None = spacing
+        self.spacing: SeparatorSpacingType | None = (
+            SeparatorSpacingType(spacing)
+            if spacing is not None else None
+        )
         """ The spacing type of the separator. """
 
         self.divider: bool | None = divider
@@ -2068,7 +2215,7 @@ class ThumbnailComponent(Item):
 
     def __init__(
         self,
-        url: Asset | AttachmentComponent | str,
+        url: File | Asset | AttachmentComponent | str,
         *,
         description: str | None = None,
         spoiler: bool = False,
@@ -2076,8 +2223,8 @@ class ThumbnailComponent(Item):
     ):
         super().__init__(type=ComponentType.thumbnail)
 
-        self.url: Asset | AttachmentComponent | str = url
-        """ The URL of the thumbnail image. """
+        self.url: File | Asset | AttachmentComponent | str = url
+        """ The URL of the thumbnail image, files are sent as an attachment. """
 
         self.description: str | None = description
         """ The description of the thumbnail. """
@@ -2096,10 +2243,14 @@ class ThumbnailComponent(Item):
 
     def to_dict(self) -> dict:
         """ Returns a dict representation of the thumbnail. """
+        url = str(self.url)
+        if isinstance(self.url, File):
+            url = f"attachment://{self.url.filename}"
+
         payload = {
             "type": int(self.type),
             "media": {
-                "url": str(self.url)
+                "url": url
             }
         }
 
@@ -2336,9 +2487,41 @@ class ActionRow(Item):
                     for g in c.get("default_values", [])
                 ]
 
-            items.append(cls_(**c))
+            # Passed one by one, it cannot be given by name
+            channel_types = c.pop("channel_types", None) or []
+            items.append(cls_(*channel_types, **c))
 
         return ActionRow(*items)
+
+
+def _build_items(items: "Iterable[Item | str]") -> list[Item]:
+    """
+    Turns shortcuts into the components Discord expects.
+
+    Strings become text displays, and loose buttons, overflow menus and selects are put inside action rows.
+    Buttons and overflow menus next to each other share a row (up to 5), a select always gets a row of its own.
+    """
+    built: list[Item] = []
+    row: ActionRow | None = None
+
+    for g in items:
+        g = _as_item(g)
+
+        if g.type not in _components_loose:
+            built.append(g)
+            row = None
+
+        elif g.type in _select_types:
+            built.append(ActionRow(g))  # type: ignore[arg-type]
+            row = None
+
+        else:
+            if row is None or len(row.components) >= 5:
+                row = ActionRow()
+                built.append(row)
+            row.components.append(g)  # type: ignore[arg-type]
+
+    return built
 
 
 class MediaGalleryItem:
@@ -2533,7 +2716,11 @@ class ContainerComponent(Item):
         super().__init__(type=ComponentType.container)
 
         self.items: list[Item] = [_as_item(g) for g in items]
-        """ The items contained within the container, strings are turned into text displays. """
+        """
+        The items contained within the container.
+
+        Strings are turned into text displays, and loose buttons and selects are put inside action rows when sent.
+        """
 
         self.colour: Colour | int | None = colour
         """ The colour of the container, can be a Colour object or an integer. """
@@ -2591,7 +2778,7 @@ class ContainerComponent(Item):
 
     def to_dict(self) -> dict:
         """ Returns a dict representation of the container component. """
-        items = [_as_item(g) for g in self.items]
+        items = _build_items(self.items)
 
         for i in items:
             if i.type not in _components_v2:
@@ -2630,7 +2817,8 @@ class CollapsibleItem:
         label: str,
         *components: (
             ActionRow | TextDisplayComponent | SectionComponent |
-            MediaGalleryComponent | SeparatorComponent | FileComponent | str
+            MediaGalleryComponent | SeparatorComponent | FileComponent |
+            Button | Select | OverflowMenuComponent | str
         ),
         description: str | None = None,
         expanded: bool = False
@@ -2639,7 +2827,11 @@ class CollapsibleItem:
         """ The label that is clicked to toggle the item. """
 
         self.components: list[Item | str] = list(components)
-        """ The components shown when the item is expanded, strings are sent as text displays. """
+        """
+        The components shown when the item is expanded.
+
+        Strings are sent as text displays, and loose buttons and selects are put inside action rows.
+        """
 
         self.description: str | None = description
         """ The description shown under the label. """
@@ -2671,7 +2863,7 @@ class CollapsibleItem:
         if not (1 <= len(self.components) <= 40):
             raise ValueError("CollapsibleItem must have between 1 and 40 components")
 
-        comps: list[Item] = [_as_item(g) for g in self.components]
+        comps = _build_items(self.components)
 
         for i in comps:
             if i.type not in _components_collapsible:
@@ -2724,7 +2916,8 @@ class CollapsibleComponent(Item):
         item: CollapsibleItem | str,
         *components: (
             ActionRow | TextDisplayComponent | SectionComponent |
-            MediaGalleryComponent | SeparatorComponent | FileComponent | str
+            MediaGalleryComponent | SeparatorComponent | FileComponent |
+            Button | Select | OverflowMenuComponent | str
         ),
         description: str | None = None,
         expanded: bool = False
@@ -2832,7 +3025,22 @@ def _walk_tree(items: list) -> Iterator[_TreeNode]:
 
 
 class View(InteractionStorage):
-    """ Represents a view component in a message. """
+    """
+    Represents a view component in a message.
+
+    Strings are turned into text displays, and buttons and selects can be added without an action row.
+    Buttons next to each other share a row (up to 5), a select always gets a row of its own, example:
+
+    .. code-block:: python
+
+        View(
+            "Pick one:",
+            Button(label="Yes", custom_id="yes"),
+            Button(label="No", custom_id="no"),
+        )
+
+    Use an `ActionRow` yourself when you want to control which buttons share a row.
+    """
 
     __slots__ = ("items",)
 
@@ -2840,7 +3048,11 @@ class View(InteractionStorage):
         super().__init__()
 
         self.items: list[Item] = [_as_item(g) for g in items]
-        """ The items contained within the view, strings are turned into text displays. """
+        """
+        The items contained within the view.
+
+        Strings are turned into text displays, and loose buttons and selects are put inside action rows when sent.
+        """
 
     def __repr__(self) -> str:
         return f"<View items={list(self.items)}>"
@@ -3114,7 +3326,7 @@ class View(InteractionStorage):
 
     def to_dict(self) -> list[dict]:
         """ Returns a dict representation of the view. """
-        items = [_as_item(g) for g in self.items]
+        items = _build_items(self.items)
 
         for i in items:
             if i.type in _components_inaccessible:
@@ -3378,7 +3590,7 @@ class Modal(InteractionStorage):
         component: (
             TextDisplayComponent | TextInputComponent | Select |
             FileUploadComponent | RadioComponent | CheckboxGroupComponent |
-            CheckboxComponent | ColourPickerComponent
+            CheckboxComponent | ColourPickerComponent | str
         ),
         *,
         label: str | None = None,
@@ -3390,7 +3602,7 @@ class Modal(InteractionStorage):
         Parameters
         ----------
         component
-            The component to add to the modal.
+            The component to add to the modal, strings are turned into text displays
         label
             The label of the component, overwrites component.label
         description
@@ -3407,6 +3619,9 @@ class Modal(InteractionStorage):
         """
         if len(self.items) >= 5:
             raise ValueError("Cannot have more than 5 items in a modal")
+
+        if isinstance(component, str):
+            component = TextDisplayComponent(component)
 
         if isinstance(component, TextDisplayComponent):
             # This one is allowed as top-level

@@ -9,11 +9,12 @@ from discord_http import (
     ContainerComponent, File, Link, Modal, Premium, RadioComponent, Select,
     TextDisplayComponent, View,
 )
-from discord_http.enums import ThumbnailSize
+from discord_http.enums import MenuActionItemStyles, SeparatorSpacingType, ThumbnailSize
 from discord_http.view import (
-    AttachmentComponent, CheckpointComponent, CollapsibleComponent, CollapsibleItem,
+    AttachmentComponent, ChannelSelect, CheckpointComponent, CollapsibleComponent, CollapsibleItem,
     ColorPickerComponent, ColourPickerComponent, FileComponent, LabelComponent,
-    MediaGalleryComponent, MediaGalleryItem, OverflowMenuComponent, TextInputComponent, ThumbnailComponent,
+    MediaGalleryComponent, MediaGalleryItem, MenuActionItem, OverflowMenuComponent, OverflowMenuGroup,
+    SeparatorComponent, TextInputComponent, ThumbnailComponent,
 )
 
 
@@ -229,7 +230,7 @@ class TestActionRowToDict(unittest.TestCase):
 
 class TestContainerComponentToDict(unittest.TestCase):
     def test_rejects_unsupported_component_type(self) -> None:
-        container = ContainerComponent(Button(custom_id="x"))  # type: ignore[arg-type]
+        container = ContainerComponent(TextInputComponent(custom_id="x"))
         with self.assertRaises(ValueError):
             container.to_dict()
 
@@ -277,6 +278,180 @@ class TestStringShortcuts(unittest.TestCase):
         view = View()
         view.items.append("raw")  # type: ignore[arg-type]
         self.assertEqual(view.to_dict(), [{"type": 10, "content": "raw"}])
+
+
+class TestLooseComponentRows(unittest.TestCase):
+    def _types(self, payload: list[dict]) -> list:
+        return [
+            (g["type"], [c.get("custom_id") for c in g["components"]]) if g["type"] == 1 else g["type"]
+            for g in payload
+        ]
+
+    def test_buttons_next_to_each_other_share_a_row(self) -> None:
+        view = View("Pick:", Button(custom_id="a"), Button(custom_id="b"), "after", Button(custom_id="c"))
+        self.assertEqual(self._types(view.to_dict()), [10, (1, ["a", "b"]), 10, (1, ["c"])])
+
+    def test_more_than_5_buttons_start_a_new_row(self) -> None:
+        view = View(*[Button(custom_id=str(i)) for i in range(7)])
+        self.assertEqual(self._types(view.to_dict()), [
+            (1, ["0", "1", "2", "3", "4"]), (1, ["5", "6"]),
+        ])
+
+    def test_select_always_gets_its_own_row(self) -> None:
+        view = View(Button(custom_id="a"), Select(custom_id="s"), Button(custom_id="b"))
+        self.assertEqual(self._types(view.to_dict()), [(1, ["a"]), (1, ["s"]), (1, ["b"])])
+
+    def test_explicit_action_row_is_never_merged_into(self) -> None:
+        view = View(ActionRow(Button(custom_id="a")), Button(custom_id="b"))
+        self.assertEqual(self._types(view.to_dict()), [(1, ["a"]), (1, ["b"])])
+
+    def test_overflow_menu_shares_a_row_with_buttons(self) -> None:
+        view = View(Button(custom_id="a"), OverflowMenuComponent(MenuActionItem(label="x", custom_id="m")))
+        payload = view.to_dict()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual([c["type"] for c in payload[0]["components"]], [2, 25])
+
+    def test_works_in_containers_and_collapsibles(self) -> None:
+        container = ContainerComponent("hi", Button(custom_id="a"), Button(custom_id="b"))
+        self.assertEqual(self._types(container.to_dict()["components"]), [10, (1, ["a", "b"])])
+
+        item = CollapsibleItem("x", Button(custom_id="a"), Select(custom_id="s"))
+        self.assertEqual(self._types(item.to_dict()["components"]), [(1, ["a"]), (1, ["s"])])
+
+    def test_items_keep_what_was_passed_and_helpers_still_work(self) -> None:
+        button = Button(custom_id="a")
+        view = View(button)
+        view.to_dict()
+        self.assertEqual(view.items, [button])
+        self.assertIs(view.find_custom_id("a"), button)
+        view.disable_all()
+        self.assertTrue(view.to_dict()[0]["components"][0]["disabled"])
+
+
+class TestChannelSelectTypes(unittest.TestCase):
+    def test_channel_types_optional_and_left_out(self) -> None:
+        select = ChannelSelect(custom_id="c")
+        self.assertEqual(select.channel_types, [])
+        self.assertNotIn("channel_types", select.to_dict())
+
+    def test_channel_types_one_by_one(self) -> None:
+        self.assertEqual(ChannelSelect(0, custom_id="c").to_dict()["channel_types"], [0])
+        self.assertEqual(ChannelSelect(0, 2, custom_id="c").to_dict()["channel_types"], [0, 2])
+
+    def test_list_still_accepted(self) -> None:
+        self.assertEqual(ChannelSelect([0, 2], custom_id="c").to_dict()["channel_types"], [0, 2])
+        self.assertEqual(ChannelSelect([0], 2, custom_id="c").to_dict()["channel_types"], [0, 2])
+
+    def test_channel_types_keyword_raises(self) -> None:
+        with self.assertRaises(TypeError):
+            ChannelSelect(channel_types=[0], custom_id="c")  # type: ignore[call-arg]
+
+    def test_from_dict_without_channel_types(self) -> None:
+        row = ActionRow.from_dict({"type": 1, "components": [{"type": 8, "custom_id": "c"}]})
+        self.assertIsInstance(row.components[0], ChannelSelect)
+        self.assertNotIn("channel_types", row.to_dict()["components"][0])
+
+    def test_from_dict_with_channel_types(self) -> None:
+        row = ActionRow.from_dict({"type": 1, "components": [
+            {"type": 8, "custom_id": "c", "channel_types": [0, 2], "default_values": [{"id": "5", "type": "channel"}]},
+        ]})
+        select = row.components[0]
+        self.assertEqual([int(c) for c in select.channel_types], [0, 2])
+        self.assertEqual(select.to_dict()["default_values"], [{"id": "5", "type": "channel"}])
+
+
+class TestSmallShortcuts(unittest.TestCase):
+    def test_modal_add_item_accepts_str(self) -> None:
+        modal = Modal(title="t")
+        item = modal.add_item("Some info")
+        self.assertIsInstance(item, TextDisplayComponent)
+        self.assertEqual(modal.to_dict()["components"], [{"type": 10, "content": "Some info"}])
+
+    def test_thumbnail_accepts_file(self) -> None:
+        thumb = ThumbnailComponent(File(io.BytesIO(b"x"), filename="a.png"), size=4)
+        self.assertEqual(thumb.to_dict()["media"], {"url": "attachment://a.png"})
+
+    def test_text_input_and_separator_accept_ints(self) -> None:
+        self.assertEqual(TextInputComponent(custom_id="t", style=2).to_dict()["style"], 2)
+        separator = SeparatorComponent(spacing=2)
+        self.assertIs(separator.spacing, SeparatorSpacingType.large)
+        self.assertEqual(separator.to_dict()["spacing"], 2)
+
+    def test_select_options_accept_str_component_option_and_dict(self) -> None:
+        select = Select(custom_id="s", options=[
+            "Red",
+            ComponentOption(label="Blue", value="blue", description="d"),
+            {"label": "Green", "value": "green"},
+        ])
+        select.add_item(label="Yellow", value="yellow", emoji="🟡")
+        options = select.to_dict()["options"]
+        self.assertEqual([(o["label"], o["value"]) for o in options], [
+            ("Red", "Red"), ("Blue", "blue"), ("Green", "green"), ("Yellow", "yellow"),
+        ])
+        self.assertEqual(options[1]["description"], "d")
+        self.assertIn("emoji", options[3])
+
+    def test_select_add_item_is_keyword_only(self) -> None:
+        with self.assertRaises(TypeError):
+            Select(custom_id="s").add_item("A", "a")  # type: ignore[misc]
+
+    def test_component_option_emoji_in_select(self) -> None:
+        select = Select(custom_id="s", options=[ComponentOption(label="A", value="a", emoji="🔴")])
+        select.add_item(label="B", value="b", emoji="🔵", description="d")
+        options = select.to_dict()["options"]
+        self.assertEqual([o["emoji"]["name"] for o in options], ["🔴", "🔵"])
+        self.assertEqual(options[1]["description"], "d")
+
+    def test_component_option_emoji_rejected_outside_select(self) -> None:
+        option = ComponentOption(label="A", value="a", emoji="🔴")
+        with self.assertRaises(ValueError):
+            RadioComponent(option, "B", custom_id="r").to_dict()
+        with self.assertRaises(ValueError):
+            CheckboxGroupComponent(option, custom_id="c").to_dict()
+
+    def test_select_keyword_add_item_still_works(self) -> None:
+        select = Select(custom_id="s")
+        select.add_item(label="A", value="a")
+        self.assertEqual(select.to_dict()["options"][0]["value"], "a")
+
+    def test_select_str_option_validated_at_to_dict(self) -> None:
+        select = Select(custom_id="s", options=["x" * 101])
+        with self.assertRaises(ValueError):
+            select.to_dict()
+
+    def test_radio_and_checkbox_group_accept_str(self) -> None:
+        radio = RadioComponent("Yes", ComponentOption(label="No", value="no"), custom_id="r")
+        radio.add_item(label="Maybe", value="maybe")
+        self.assertEqual(
+            [(o["label"], o["value"]) for o in radio.to_dict()["options"]],
+            [("Yes", "Yes"), ("No", "no"), ("Maybe", "maybe")],
+        )
+
+        group = CheckboxGroupComponent("A", custom_id="c")
+        group.add_item(label="B", value="b")
+        self.assertEqual(
+            [(o["label"], o["value"]) for o in group.to_dict()["options"]],
+            [("A", "A"), ("B", "b")],
+        )
+
+    def test_option_add_item_is_keyword_only(self) -> None:
+        with self.assertRaises(TypeError):
+            RadioComponent(custom_id="r").add_item("Yes", "yes")  # type: ignore[misc]
+        with self.assertRaises(TypeError):
+            CheckboxGroupComponent(custom_id="c").add_item("Yes", "yes")  # type: ignore[misc]
+
+    def test_overflow_add_item_accepts_label(self) -> None:
+        menu = OverflowMenuComponent()
+        item = menu.add_item("Delete", custom_id="delete", style="danger")
+        self.assertIsInstance(item, MenuActionItem)
+        self.assertEqual(item.style, MenuActionItemStyles.danger)
+
+        group = OverflowMenuGroup(label="g")
+        group.add_item("Edit", custom_id="edit")
+        self.assertEqual(group.to_dict()["components"][0]["custom_id"], "edit")
+
+        with self.assertRaises(TypeError):
+            menu.add_item(123)  # type: ignore[arg-type]
 
 
 class TestThumbnailSize(unittest.TestCase):
@@ -403,7 +578,7 @@ class TestViewToDict(unittest.IsolatedAsyncioTestCase):
     # View subclasses InteractionStorage, which requires a running event loop.
 
     async def test_rejects_component_not_allowed_at_root(self) -> None:
-        view = View(Button(custom_id="x"))
+        view = View(TextInputComponent(custom_id="x"))
         with self.assertRaises(ValueError):
             view.to_dict()
 
