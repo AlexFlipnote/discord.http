@@ -1,0 +1,105 @@
+name: qikly score
+
+# On each pull request that changes the package, qikly plants small faults on the
+# changed lines only, runs the tests against each, and comments with the changes
+# the tests did not notice. No model is called and no API key or secret is needed.
+#
+# It is advice only: missed faults leave the check green. The check turns red
+# only when qikly cannot score, for example when the tests already fail or the run
+# passes its time limit.
+#
+# A pull request from a fork gets no comment, because GitHub gives its run a
+# read-only token. The same text is in the run's summary.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - "discord_http/**.py"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: qikly-score-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  score:
+    name: Score the changed lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Fetch PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # needed to find where the branch started
+          persist-credentials: false  # the tests run the pull request's code
+
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      # The library's own dependencies, read from pyproject.toml so they cannot
+      # drift, but not the library itself: with "pip install ." the tests would
+      # import that copy instead of the one qikly changes.
+      - name: Install dependencies
+        run: |
+          python -m pip install pytest "qikly==0.7.0"
+          python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > "$RUNNER_TEMP/dependencies.txt"
+          python -m pip install -r "$RUNNER_TEMP/dependencies.txt"
+
+      - name: Score the changed lines
+        env:
+          BASE: ${{ github.base_ref }}
+          QIKLY_NO_VERSION_CHECK: "1"
+        run: |
+          qikly --score discord_http --with-tests tests --changed-since "origin/$BASE" --score-mutants 60 --json > qikly-score.json
+
+      # One comment, updated on each push.
+      - name: Comment on the pull request
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let score;
+            try {
+              score = JSON.parse(fs.readFileSync('qikly-score.json', 'utf8'));
+            } catch (error) {
+              // Said on the pull request too, so an older result does not stand.
+              score = { status: 'not_scored', comment: '<!-- qikly-score -->\n'
+                + '### qikly: could not run on the latest push\n\nSee the log of the run.' };
+            }
+            await core.summary.addRaw(score.comment).write();
+
+            const { owner, repo } = context.repo;
+            const pull = context.payload.pull_request;
+            if (pull.head.repo?.full_name !== `${owner}/${repo}`) return;
+            try {
+              const comments = await github.paginate(github.rest.issues.listComments,
+                { owner, repo, issue_number: pull.number, per_page: 100 });
+              const mine = comments.find(c => c.user?.type === 'Bot'
+                && c.body?.startsWith('<!-- qikly-score -->'));
+              if (mine) {
+                await github.rest.issues.updateComment(
+                  { owner, repo, comment_id: mine.id, body: score.comment });
+              } else if (score.status !== 'nothing_changed') {
+                await github.rest.issues.createComment(
+                  { owner, repo, issue_number: pull.number, body: score.comment });
+              }
+            } catch (error) {
+              core.warning(`Could not comment: ${error.message}. The text is in the run summary.`);
+            }
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qikly-score
+          if-no-files-found: ignore
+          path: |
+            qikly-suite-score/
+            qikly-score.json
