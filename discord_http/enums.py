@@ -939,6 +939,7 @@ class ComponentType(BaseEnum):
     menu_action_item = 26
 
     color_picker = 28
+    section_v2 = 29
 
 
 class SeparatorSpacingType(BaseEnum):

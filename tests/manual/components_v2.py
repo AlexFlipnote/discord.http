@@ -353,6 +353,82 @@ async def int_colour_picker(ctx: Context):
     )
 
 
+def _sections_view(ctx: Context, status: str, caught: bool = False) -> View:
+    """ Builds a view with every kind of section, v1 and v2 side by side. """
+    avatar = ctx.user.display_avatar
+
+    menu = OverflowMenuComponent()
+    menu.add_item("Rename", custom_id="section:rename")
+    menu.add_item("Release", custom_id="section:release", style="danger")
+
+    view = View(
+        ContainerComponent(
+            "## Section v2 test",
+            SectionComponent(
+                "### Your Pokédex entry",
+                "Leading avatar on the left, trailing button on the right.",
+                leading_accessory=ThumbnailComponent(avatar, size=ThumbnailSize.medium),
+                trailing_accessory=Button(label="Catch", custom_id="section:catch"),
+            ),
+            SectionComponent(
+                "Only a leading thumbnail, size small.",
+                leading_accessory=ThumbnailComponent(avatar, size=ThumbnailSize.small),
+            ),
+            SectionComponent(
+                "Only a trailing overflow menu, sent as v2 (explicit trailing_accessory).",
+                trailing_accessory=menu,
+            ),
+            SectionComponent(
+                "Leading avatar and a trailing thumbnail, both sides as media.",
+                leading_accessory=avatar,
+                trailing_accessory="https://cdn.discordapp.com/embed/avatars/1.png",
+            ),
+            SeparatorComponent(),
+            SectionComponent(
+                "Section v1 for comparison, the old `accessory=`. "
+                "This text should wrap around the button on canary instead of being squeezed into a column.",
+                accessory=Button(label="v1 button", custom_id="section:v1"),
+            ),
+            f"-# {status}",
+            colour=0xF8D030,
+        ),
+    )
+
+    if caught:
+        view.replace_custom_id("section:catch", Button(label="Caught!", custom_id="section:caught", style=3, disabled=True))
+
+    return view
+
+
+@client.command()
+async def test_sections(ctx: Context):
+    """ Test section v2 (type 29) next to section v1 """
+    return ctx.response.send_message(
+        view=_sections_view(ctx, "Nothing clicked yet"),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
+@client.interaction(r"^section:", regex=True)
+async def int_sections(ctx: Context):
+    # Check that the message parses back into the right section types
+    parsed = ctx.message.view if ctx.message else None
+    types = [
+        g.type.name for g in (parsed.walk() if parsed else [])
+        if isinstance(g, SectionComponent)
+    ]
+    print(f"Section click: custom_id={ctx.custom_id!r} parsed section types={types}")
+
+    return ctx.response.edit_message(
+        view=_sections_view(
+            ctx,
+            f"Last clicked: `{ctx.custom_id}` by {ctx.user}, parsed back as {types}",
+            caught=ctx.custom_id == "section:catch",
+        ),
+        flags=MessageFlags.is_components_v2,
+    )
+
+
 # @client.listener()
 async def on_raw_interaction(data: dict):
     print(data)

@@ -55,6 +55,7 @@ _components_loose = (
 _components_v2 = (
     ComponentType.action_row,
     ComponentType.section,
+    ComponentType.section_v2,
     ComponentType.text_display,
     ComponentType.thumbnail,
     ComponentType.media_gallery,
@@ -67,6 +68,7 @@ _components_collapsible = (
     ComponentType.action_row,
     ComponentType.text_display,
     ComponentType.section,
+    ComponentType.section_v2,
     ComponentType.media_gallery,
     ComponentType.separator,
     ComponentType.file,
@@ -75,6 +77,7 @@ _components_collapsible = (
 _components_root = (
     ComponentType.action_row,
     ComponentType.section,
+    ComponentType.section_v2,
     ComponentType.text_display,
     ComponentType.media_gallery,
     ComponentType.file,
@@ -2266,42 +2269,115 @@ class ThumbnailComponent(Item):
         return payload
 
 
+# What can be put on either side of a section, media shortcuts are sent as thumbnails
+_LeadingAccessory = ThumbnailComponent | AttachmentComponent | Asset | File | str
+_TrailingAccessory = Button | OverflowMenuComponent | ThumbnailComponent | AttachmentComponent | Asset | File | str
+
+
+def _accessory_dict(accessory: "Item | AttachmentComponent | Asset | File | str") -> dict:
+    """ Turns a section accessory into its dict, media shortcuts are sent as thumbnails. """
+    if isinstance(accessory, AttachmentComponent | Asset):
+        url = str(accessory.url)
+    elif isinstance(accessory, File):
+        url = f"attachment://{accessory.filename}"
+    elif isinstance(accessory, str):
+        url = accessory
+    else:
+        return accessory.to_dict()
+
+    return {
+        "type": int(ComponentType.thumbnail),
+        "media": {
+            "url": url
+        }
+    }
+
+
 class SectionComponent(Item):
-    """ Represents a section component in a message. """
+    """
+    Represents a section component in a message, text with an accessory beside it.
+
+    Discord has two section types, and which one is sent depends on the accessory arguments:
+
+    - `accessory`: the original section, with one accessory on the right. Works for every bot.
+    - `leading_accessory` and/or `trailing_accessory`: section v2, with an accessory on the left, the right, or both.
+
+    The two cannot be mixed. A leading accessory can only be a thumbnail,
+    the others can be a button, overflow menu or thumbnail.
+    Media accessories also accept a URL, `Asset` or `File`, which are sent as a thumbnail, example:
+
+    .. code-block:: python
+
+        SectionComponent("Pikachu", "Electric type", accessory=Button(label="Catch", custom_id="catch"))
+        SectionComponent("Pikachu", leading_accessory=sprite_url, trailing_accessory=Button(...))
+
+    A section always needs an accessory, use a `TextDisplayComponent` for plain text.
+    """
 
     __slots__ = (
         "accessory",
         "components",
+        "leading_accessory",
+        "trailing_accessory",
     )
 
     def __init__(
         self,
-        # This might change later if SectionComponent starts
-        # accepting more than just TextDisplayComponent
         *components: TextDisplayComponent | str,
-        accessory: (
-            Button | OverflowMenuComponent | ThumbnailComponent |
-            AttachmentComponent | Asset | File | str
-        )
+        accessory: _TrailingAccessory | None = None,
+        leading_accessory: _LeadingAccessory | None = None,
+        trailing_accessory: _TrailingAccessory | None = None
     ):
-        super().__init__(type=ComponentType.section)
-
+        # Item.__init__ is skipped on purpose, `type` is worked out from the accessories
         self.components: list[TextDisplayComponent | str] = list(components)
         """ The components contained within the section. """
 
-        self.accessory: (
-            Button | OverflowMenuComponent | ThumbnailComponent |
-            AttachmentComponent | Asset | File | str
-        ) = accessory
-        """ The accessory component for the section. """
+        self.accessory: _TrailingAccessory | None = accessory
+        """ The accessory of the original section, cannot be used together with the v2 accessories. """
+
+        self.leading_accessory: _LeadingAccessory | None = leading_accessory
+        """ The thumbnail on the left side of a section v2. """
+
+        self.trailing_accessory: _TrailingAccessory | None = trailing_accessory
+        """ The accessory on the right side of a section v2. """
+
+        self._check_accessories()
 
     def __repr__(self) -> str:
-        return f"<SectionComponent components={self.components} accessory={self.accessory}>"
+        if self.type == ComponentType.section:
+            return f"<SectionComponent components={self.components} accessory={self.accessory}>"
+        return (
+            f"<SectionComponent components={self.components} "
+            f"leading_accessory={self.leading_accessory} trailing_accessory={self.trailing_accessory}>"
+        )
+
+    @property
+    def type(self) -> ComponentType:
+        """ The type of the component, section v2 when a leading or trailing accessory is set. """
+        if self.leading_accessory is not None or self.trailing_accessory is not None:
+            return ComponentType.section_v2
+        return ComponentType.section
+
+    @type.setter  # ruff: ignore[builtin-attribute-shadowing]
+    def type(self, _: ComponentType) -> None:
+        pass
+
+    def _check_accessories(self) -> None:
+        if self.accessory is not None and self.type == ComponentType.section_v2:
+            raise TypeError(
+                "accessory cannot be used together with leading_accessory or trailing_accessory, "
+                "use trailing_accessory for the right side of a section v2"
+            )
 
     def to_dict(self) -> dict:
         """ Returns a dict representation of the section component. """
         if not (1 <= len(self.components) <= 3):
             raise ValueError("SectionComponent must have between 1 and 3 child components")
+
+        self._check_accessories()
+
+        if self.accessory is None and self.type == ComponentType.section:
+            raise ValueError("SectionComponent needs an accessory, use TextDisplayComponent for plain text")
 
         comps: list[TextDisplayComponent] = []
         for g in self.components:
@@ -2312,37 +2388,23 @@ class SectionComponent(Item):
             else:
                 raise TypeError("Components must be TextDisplayComponent or str")
 
-        payload = {
+        payload: dict = {
             "type": int(self.type),
             "components": [g.to_dict() for g in comps]
         }
 
-        if isinstance(self.accessory, AttachmentComponent | Asset):
-            payload["accessory"] = {
-                "type": int(ComponentType.thumbnail),
-                "media": {
-                    "url": str(self.accessory.url)
-                }
-            }
+        if self.type == ComponentType.section:
+            payload["accessory"] = _accessory_dict(self.accessory)  # type: ignore[arg-type]
+            return payload
 
-        elif isinstance(self.accessory, str):
-            payload["accessory"] = {
-                "type": int(ComponentType.thumbnail),
-                "media": {
-                    "url": str(self.accessory)
-                }
-            }
+        if self.leading_accessory is not None:
+            leading = _accessory_dict(self.leading_accessory)
+            if leading["type"] != int(ComponentType.thumbnail):
+                raise TypeError("leading_accessory can only be a thumbnail")
+            payload["leading_accessory"] = leading
 
-        elif isinstance(self.accessory, File):
-            payload["accessory"] = {
-                "type": int(ComponentType.thumbnail),
-                "media": {
-                    "url": f"attachment://{self.accessory.filename}"
-                }
-            }
-
-        else:
-            payload["accessory"] = self.accessory.to_dict()
+        if self.trailing_accessory is not None:
+            payload["trailing_accessory"] = _accessory_dict(self.trailing_accessory)
 
         return payload
 
@@ -2990,6 +3052,9 @@ class CollapsibleComponent(Item):
 
 _TreeNode = tuple[object, list | None, list[tuple[object, list | None]]]
 
+# Eeft to right in section
+_section_accessories = ("leading_accessory", "accessory", "trailing_accessory")
+
 
 def _walk_tree(items: list) -> Iterator[_TreeNode]:
     """
@@ -3016,9 +3081,10 @@ def _walk_tree(items: list) -> Iterator[_TreeNode]:
                 if isinstance(child, Item | OverflowMenuGroup | CollapsibleItem):
                     yield from visit(child, children, inner)
 
-        accessory = getattr(node, "accessory", None)
-        if isinstance(accessory, Item):
-            yield from visit(accessory, None, inner)
+        for attr in _section_accessories:
+            accessory = getattr(node, attr, None)
+            if isinstance(accessory, Item):
+                yield from visit(accessory, None, inner)
 
     for item in list(items):
         yield from visit(item, items, [])
@@ -3123,7 +3189,7 @@ class View(InteractionStorage):
         ------
         ValueError
             If the component is a section accessory, which a section always needs.
-            Replace `SectionComponent.accessory` instead.
+            Replace it on the `SectionComponent` instead.
         """
         for node, owner, ancestors in _walk_tree(self.items):
             if getattr(node, "custom_id", None) != str(custom_id):
@@ -3132,7 +3198,7 @@ class View(InteractionStorage):
             if owner is None:
                 raise ValueError(
                     f"Component with custom_id '{custom_id}' is a section accessory and cannot be removed, "
-                    "replace SectionComponent.accessory instead"
+                    "replace it on the SectionComponent instead"
                 )
 
             owner.remove(node)
@@ -3178,7 +3244,10 @@ class View(InteractionStorage):
                 continue
 
             if owner is None:
-                ancestors[-1][0].accessory = item  # type: ignore[attr-defined]
+                # Put it back on the same side of the section it was found on
+                section = ancestors[-1][0]
+                attr = next(a for a in _section_accessories if getattr(section, a, None) is node)
+                setattr(section, attr, item)
             else:
                 owner[owner.index(node)] = item
 
@@ -3369,6 +3438,7 @@ class View(InteractionStorage):
                 18: LabelComponent,
                 20: CheckpointComponent,
                 24: CollapsibleComponent,
+                29: SectionComponent,
             }
         return cls._cls_table_cache
 
@@ -3398,31 +3468,37 @@ class View(InteractionStorage):
                         spoiler=c.get("spoiler", False)
                     )
 
-                case int(ComponentType.section):
-                    c["accessory"] = dict(c["accessory"])
-                    if c["accessory"].get("type", None) == int(ComponentType.button):
-                        if c["accessory"].get("type", None):
-                            del c["accessory"]["type"]
-                        if c["accessory"].get("id", None):
-                            del c["accessory"]["id"]
+                case int(ComponentType.section) | int(ComponentType.section_v2):
+                    def _accessory(data: dict | None) -> Item | None:
+                        if not data:
+                            return None
 
-                        acc_obj = Button(**c["accessory"])
-                    elif c["accessory"].get("type", None) == int(ComponentType.overflow_menu):
-                        acc_obj = OverflowMenuComponent.from_dict(c["accessory"])
-                    else:
-                        acc_obj = ThumbnailComponent(
-                            AttachmentComponent(state=state, data=c["accessory"]),
-                            description=c["accessory"].get("description", None),
-                            spoiler=c["accessory"].get("spoiler", False),
-                            size=c["accessory"].get("size", None)
-                        )
+                        data = dict(data)
+                        match data.pop("type", None):
+                            case int(ComponentType.button):
+                                data.pop("id", None)
+                                return Button(**data)
+                            case int(ComponentType.overflow_menu):
+                                return OverflowMenuComponent.from_dict(data)
+                            case _:
+                                return ThumbnailComponent(
+                                    AttachmentComponent(state=state, data=data),
+                                    description=data.get("description"),
+                                    spoiler=data.get("spoiler", False),
+                                    size=data.get("size")
+                                )
 
                     texts = [
                         TextDisplayComponent(content=inner["content"])
                         for inner in c.get("components", [])
                     ]
 
-                    return SectionComponent(*texts, accessory=acc_obj)
+                    return SectionComponent(
+                        *texts,
+                        accessory=_accessory(c.get("accessory")),  # type: ignore[arg-type]
+                        leading_accessory=_accessory(c.get("leading_accessory")),  # type: ignore[arg-type]
+                        trailing_accessory=_accessory(c.get("trailing_accessory"))  # type: ignore[arg-type]
+                    )
 
                 case int(ComponentType.media_gallery):
                     medias = []
