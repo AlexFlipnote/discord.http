@@ -121,6 +121,20 @@ class TestEmbedReadOnlyFields(unittest.TestCase):
         self.assertEqual(embed.footer.proxy_icon_url, "https://p/f")
         self.assertIn(EmbedFlags.is_content_inventory_entry, embed.flags)
 
+    def test_parses_media_proxy_url_and_content_type(self) -> None:
+        embed = Embed.from_dict({
+            "type": "image",
+            "thumbnail": {
+                "url": "https://cdn.discordapp.com/attachments/1/2/a.jpg",
+                "proxy_url": "https://media.discordapp.net/attachments/1/2/a.jpg",
+                "content_type": "image/jpeg", "width": 959, "height": 955,
+            },
+        })
+        self.assertEqual(embed.thumbnail.proxy_url, "https://media.discordapp.net/attachments/1/2/a.jpg")
+        self.assertEqual(embed.thumbnail.content_type, "image/jpeg")
+        self.assertEqual((embed.thumbnail.width, embed.thumbnail.height), (959, 955))
+        self.assertEqual(embed.to_dict()["thumbnail"], {"url": "https://cdn.discordapp.com/attachments/1/2/a.jpg"})
+
     def test_read_only_fields_are_not_sent_back(self) -> None:
         payload = Embed.from_dict({
             "title": "t", "flags": 32,

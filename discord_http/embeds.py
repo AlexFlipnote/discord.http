@@ -111,8 +111,16 @@ class EmbedField:
 
 @dataclass(slots=True)
 class EmbedMedia:
-    """ Represents a media entry (image, thumbnail, or video) in an embed. """
+    """
+    Represents a media entry (image, thumbnail, or video) in an embed.
+
+    Only `url` is sent to Discord, the rest is read-only data Discord fills in.
+    """
     url: str
+    proxy_url: str | None = None
+    content_type: str | None = None
+    width: int | None = None
+    height: int | None = None
 
     def to_dict(self) -> dict:
         """ Returns a dict representation of the embed media. """
@@ -121,7 +129,13 @@ class EmbedMedia:
     @classmethod
     def from_dict(cls, data: dict) -> Self:
         """ Creates an EmbedMedia from a dict provided by Discord. """
-        return cls(url=data["url"])
+        return cls(
+            url=data["url"],
+            proxy_url=data.get("proxy_url"),
+            content_type=data.get("content_type"),
+            width=data.get("width"),
+            height=data.get("height")
+        )
 
 
 class Embed:
