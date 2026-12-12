@@ -55,6 +55,7 @@ _components_loose = (
 _components_v2 = (
     ComponentType.action_row,
     ComponentType.section,
+    ComponentType.section_v2,
     ComponentType.text_display,
     ComponentType.thumbnail,
     ComponentType.media_gallery,
@@ -67,6 +68,7 @@ _components_collapsible = (
     ComponentType.action_row,
     ComponentType.text_display,
     ComponentType.section,
+    ComponentType.section_v2,
     ComponentType.media_gallery,
     ComponentType.separator,
     ComponentType.file,
@@ -75,6 +77,7 @@ _components_collapsible = (
 _components_root = (
     ComponentType.action_row,
     ComponentType.section,
+    ComponentType.section_v2,
     ComponentType.text_display,
     ComponentType.media_gallery,
     ComponentType.file,
@@ -2266,8 +2269,9 @@ class ThumbnailComponent(Item):
         return payload
 
 
-# What a section accessory can be, media shortcuts are sent as thumbnails
-_SectionAccessory = Button | OverflowMenuComponent | ThumbnailComponent | AttachmentComponent | Asset | File | str
+# What can be put on either side of a section, media shortcuts are sent as thumbnails
+_LeadingAccessory = ThumbnailComponent | AttachmentComponent | Asset | File | str
+_TrailingAccessory = Button | OverflowMenuComponent | ThumbnailComponent | AttachmentComponent | Asset | File | str
 
 
 def _accessory_dict(accessory: "Item | AttachmentComponent | Asset | File | str") -> dict:
@@ -2293,12 +2297,19 @@ class SectionComponent(Item):
     """
     Represents a section component in a message, text with an accessory beside it.
 
-    The accessory can be a button, overflow menu or thumbnail.
+    Discord has two section types, and which one is sent depends on the accessory arguments:
+
+    - `accessory`: the original section, with one accessory on the right. Works for every bot.
+    - `leading_accessory` and/or `trailing_accessory`: section v2, with an accessory on the left, the right, or both.
+
+    The two cannot be mixed. A leading accessory can only be a thumbnail,
+    the others can be a button, overflow menu or thumbnail.
     Media accessories also accept a URL, `Asset` or `File`, which are sent as a thumbnail, example:
 
     .. code-block:: python
 
         SectionComponent("Pikachu", "Electric type", accessory=Button(label="Catch", custom_id="catch"))
+        SectionComponent("Pikachu", leading_accessory=sprite_url, trailing_accessory=Button(...))
 
     A section always needs an accessory, use a `TextDisplayComponent` for plain text.
     """
@@ -2306,30 +2317,66 @@ class SectionComponent(Item):
     __slots__ = (
         "accessory",
         "components",
+        "leading_accessory",
+        "trailing_accessory",
     )
 
     def __init__(
         self,
         *components: TextDisplayComponent | str,
-        accessory: _SectionAccessory
+        accessory: _TrailingAccessory | None = None,
+        leading_accessory: _LeadingAccessory | None = None,
+        trailing_accessory: _TrailingAccessory | None = None
     ):
-        super().__init__(type=ComponentType.section)
-
+        # Item.__init__ is skipped on purpose, `type` is worked out from the accessories
         self.components: list[TextDisplayComponent | str] = list(components)
         """ The components contained within the section. """
 
-        self.accessory: _SectionAccessory = accessory
-        """ The accessory component for the section. """
+        self.accessory: _TrailingAccessory | None = accessory
+        """ The accessory of the original section, cannot be used together with the v2 accessories. """
+
+        self.leading_accessory: _LeadingAccessory | None = leading_accessory
+        """ The thumbnail on the left side of a section v2. """
+
+        self.trailing_accessory: _TrailingAccessory | None = trailing_accessory
+        """ The accessory on the right side of a section v2. """
+
+        self._check_accessories()
 
     def __repr__(self) -> str:
-        return f"<SectionComponent components={self.components} accessory={self.accessory}>"
+        if self.type == ComponentType.section:
+            return f"<SectionComponent components={self.components} accessory={self.accessory}>"
+        return (
+            f"<SectionComponent components={self.components} "
+            f"leading_accessory={self.leading_accessory} trailing_accessory={self.trailing_accessory}>"
+        )
+
+    @property
+    def type(self) -> ComponentType:
+        """ The type of the component, section v2 when a leading or trailing accessory is set. """
+        if self.leading_accessory is not None or self.trailing_accessory is not None:
+            return ComponentType.section_v2
+        return ComponentType.section
+
+    @type.setter  # ruff: ignore[builtin-attribute-shadowing]
+    def type(self, _: ComponentType) -> None:
+        pass
+
+    def _check_accessories(self) -> None:
+        if self.accessory is not None and self.type == ComponentType.section_v2:
+            raise TypeError(
+                "accessory cannot be used together with leading_accessory or trailing_accessory, "
+                "use trailing_accessory for the right side of a section v2"
+            )
 
     def to_dict(self) -> dict:
         """ Returns a dict representation of the section component. """
         if not (1 <= len(self.components) <= 3):
             raise ValueError("SectionComponent must have between 1 and 3 child components")
 
-        if self.accessory is None:
+        self._check_accessories()
+
+        if self.accessory is None and self.type == ComponentType.section:
             raise ValueError("SectionComponent needs an accessory, use TextDisplayComponent for plain text")
 
         comps: list[TextDisplayComponent] = []
@@ -2341,11 +2388,25 @@ class SectionComponent(Item):
             else:
                 raise TypeError("Components must be TextDisplayComponent or str")
 
-        return {
+        payload: dict = {
             "type": int(self.type),
-            "components": [g.to_dict() for g in comps],
-            "accessory": _accessory_dict(self.accessory)
+            "components": [g.to_dict() for g in comps]
         }
+
+        if self.type == ComponentType.section:
+            payload["accessory"] = _accessory_dict(self.accessory)  # type: ignore[arg-type]
+            return payload
+
+        if self.leading_accessory is not None:
+            leading = _accessory_dict(self.leading_accessory)
+            if leading["type"] != int(ComponentType.thumbnail):
+                raise TypeError("leading_accessory can only be a thumbnail")
+            payload["leading_accessory"] = leading
+
+        if self.trailing_accessory is not None:
+            payload["trailing_accessory"] = _accessory_dict(self.trailing_accessory)
+
+        return payload
 
 
 class ActionRow(Item):
@@ -2991,6 +3052,9 @@ class CollapsibleComponent(Item):
 
 _TreeNode = tuple[object, list | None, list[tuple[object, list | None]]]
 
+# Eeft to right in section
+_section_accessories = ("leading_accessory", "accessory", "trailing_accessory")
+
 
 def _walk_tree(items: list) -> Iterator[_TreeNode]:
     """
@@ -3017,9 +3081,10 @@ def _walk_tree(items: list) -> Iterator[_TreeNode]:
                 if isinstance(child, Item | OverflowMenuGroup | CollapsibleItem):
                     yield from visit(child, children, inner)
 
-        accessory = getattr(node, "accessory", None)
-        if isinstance(accessory, Item):
-            yield from visit(accessory, None, inner)
+        for attr in _section_accessories:
+            accessory = getattr(node, attr, None)
+            if isinstance(accessory, Item):
+                yield from visit(accessory, None, inner)
 
     for item in list(items):
         yield from visit(item, items, [])
@@ -3179,7 +3244,10 @@ class View(InteractionStorage):
                 continue
 
             if owner is None:
-                ancestors[-1][0].accessory = item  # type: ignore[attr-defined]
+                # Put it back on the same side of the section it was found on
+                section = ancestors[-1][0]
+                attr = next(a for a in _section_accessories if getattr(section, a, None) is node)
+                setattr(section, attr, item)
             else:
                 owner[owner.index(node)] = item
 
@@ -3370,6 +3438,7 @@ class View(InteractionStorage):
                 18: LabelComponent,
                 20: CheckpointComponent,
                 24: CollapsibleComponent,
+                29: SectionComponent,
             }
         return cls._cls_table_cache
 
@@ -3399,7 +3468,7 @@ class View(InteractionStorage):
                         spoiler=c.get("spoiler", False)
                     )
 
-                case int(ComponentType.section):
+                case int(ComponentType.section) | int(ComponentType.section_v2):
                     def _accessory(data: dict | None) -> Item | None:
                         if not data:
                             return None
@@ -3426,7 +3495,9 @@ class View(InteractionStorage):
 
                     return SectionComponent(
                         *texts,
-                        accessory=_accessory(c.get("accessory"))  # type: ignore[arg-type]
+                        accessory=_accessory(c.get("accessory")),  # type: ignore[arg-type]
+                        leading_accessory=_accessory(c.get("leading_accessory")),  # type: ignore[arg-type]
+                        trailing_accessory=_accessory(c.get("trailing_accessory"))  # type: ignore[arg-type]
                     )
 
                 case int(ComponentType.media_gallery):
