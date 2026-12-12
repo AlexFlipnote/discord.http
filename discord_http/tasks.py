@@ -120,7 +120,7 @@ class Loop:
         self._next_loop: datetime | None = None
         self._loop_count: int = 0
 
-    async def __call__(self, *args, **kwargs) -> Callable:  # ruff: ignore[missing-type-args]
+    async def __call__(self, *args, **kwargs) -> Callable:  # ruff: ignore[unannotated-args]
         """ Calls the loop. """
         if self._injected is not None:
             args = (self._injected, *args)
@@ -167,7 +167,7 @@ class Loop:
     async def _default_after_loop(self) -> None:
         """ The default after_loop handler for the loop. """
 
-    async def _looper(self, *args, **kwargs) -> None:  # ruff: ignore[missing-type-args]
+    async def _looper(self, *args, **kwargs) -> None:  # ruff: ignore[unannotated-args]
         """ Internal looper that handles the behaviour of the loop. """
         try:
             await self._before_loop()
@@ -242,7 +242,7 @@ class Loop:
             self._loop_count = 0
             self._should_stop = False
 
-    def start(self, *args, **kwargs) -> asyncio.Task:  # ruff: ignore[missing-type-args]
+    def start(self, *args, **kwargs) -> asyncio.Task:  # ruff: ignore[unannotated-args]
         """ Starts the loop. """
         if self._task and not self._task.done():
             raise RuntimeError("The loop is already running")

@@ -38,7 +38,7 @@ class PartialWebhook(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         token: str | None = None
     ):
         super().__init__(id=int(id))
@@ -125,7 +125,7 @@ class PartialWebhook(PartialBase):
         files: list[File] | None = MISSING,
         ephemeral: bool | None = False,
         view: View | None = MISSING,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         allowed_mentions: AllowedMentions | None = MISSING,
         wait: bool = True,
         flags: MessageFlags | None = MISSING,

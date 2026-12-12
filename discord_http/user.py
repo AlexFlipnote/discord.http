@@ -257,7 +257,7 @@ class PartialUser(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int  # ruff: ignore[builtin-argument-shadowing]
+        id: int  # ruff: ignore[builtin-parameter-shadowing]
     ):
         super().__init__(id=int(id))
         self._state = state
@@ -297,7 +297,7 @@ class PartialUser(PartialBase):
         files: list[File] | None = MISSING,
         view: View | None = MISSING,
         tts: bool | None = False,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         flags: MessageFlags | None = MISSING,
         allowed_mentions: AllowedMentions | None = MISSING,
         poll: "Poll | None" = MISSING,
@@ -822,7 +822,7 @@ class ApplicationRoleConnectionMetadata:
     def __init__(
         self,
         *,
-        type: ApplicationRoleConnectionMetadataType | int,  # ruff: ignore[builtin-argument-shadowing]
+        type: ApplicationRoleConnectionMetadataType | int,  # ruff: ignore[builtin-parameter-shadowing]
         key: str,
         name: str,
         description: str,

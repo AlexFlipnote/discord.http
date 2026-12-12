@@ -7,7 +7,7 @@ it was later expanded to also handle the gateway events.
 It starts when `intents` are passed to the Client(), or when the application has no interactions endpoint URL.
 """
 
-# ruff: file-ignore[undefined-local-with-import-star]
+# ruff: file-ignore[star-import]
 from .activity import *
 from .cache import *
 from .client import *

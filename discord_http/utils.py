@@ -192,7 +192,7 @@ class BenchmarkEntry:
         self._start_perf = perf_counter()
         return self
 
-    def __exit__(self, *args) -> None:  # ruff: ignore[missing-type-args]
+    def __exit__(self, *args) -> None:  # ruff: ignore[unannotated-args]
         self._end_perf = perf_counter()
 
     def __repr__(self) -> str:
@@ -536,7 +536,7 @@ def unwrap_optional(annotation: type) -> type:
 
 
 def snowflake_time(
-    id: "Snowflake | int"  # ruff: ignore[builtin-argument-shadowing]
+    id: "Snowflake | int"  # ruff: ignore[builtin-parameter-shadowing]
 ) -> datetime:
     """
     Get the datetime from a discord snowflak.
@@ -1476,7 +1476,7 @@ class _MissingType:
     def __bytes__(self) -> bytes:
         return b""
 
-    def __eq__(self, other) -> bool:  # ruff: ignore[missing-type-function-argument]
+    def __eq__(self, other) -> bool:  # ruff: ignore[unannotated-parameter]
         return isinstance(other, _MissingType)
 
     def __bool__(self) -> bool:

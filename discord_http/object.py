@@ -14,7 +14,7 @@ class Snowflake:
 
     def __init__(
         self,
-        id: int | str  # ruff: ignore[builtin-argument-shadowing]
+        id: int | str  # ruff: ignore[builtin-parameter-shadowing]
     ):
         try:
             id = int(id)  # ruff: ignore[builtin-variable-shadowing]
@@ -91,7 +91,7 @@ class PartialBase(Snowflake):
     """
     __slots__ = ()
 
-    def __init__(self, *, id: int):  # ruff: ignore[builtin-argument-shadowing]
+    def __init__(self, *, id: int):  # ruff: ignore[builtin-parameter-shadowing]
         super().__init__(id=int(id))
 
     def __repr__(self) -> str:

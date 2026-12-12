@@ -362,7 +362,7 @@ class Item:
     def __init__(
         self,
         *,
-        type: ComponentType  # ruff: ignore[builtin-argument-shadowing]
+        type: ComponentType  # ruff: ignore[builtin-parameter-shadowing]
     ):
         self.type: ComponentType = type
         """ The type of the component. """
@@ -380,7 +380,7 @@ class LockedItem(Item):
 
     __slots__ = ("_data",)
 
-    def __init__(self, *, type: ComponentType, **kwargs: dict):  # ruff: ignore[builtin-argument-shadowing]
+    def __init__(self, *, type: ComponentType, **kwargs: dict):  # ruff: ignore[builtin-parameter-shadowing]
         self.type: ComponentType = type
         """ The type of the component. """
 

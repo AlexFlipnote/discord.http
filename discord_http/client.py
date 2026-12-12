@@ -386,7 +386,7 @@ class Client:
         self,
         listener: "Listener",
         event_name: str,
-        *args, **kwargs,  # ruff: ignore[missing-type-args]
+        *args, **kwargs,  # ruff: ignore[unannotated-args]
     ) -> None:
         try:
             if listener.cog is not None:
@@ -546,7 +546,7 @@ class Client:
         self,
         listener: "Listener",
         event_name: str,
-        *args, **kwargs  # ruff: ignore[missing-type-args]
+        *args, **kwargs  # ruff: ignore[unannotated-args]
     ) -> asyncio.Task:
         """ Schedules an event to be dispatched. """
         wrapped = self._run_event(
@@ -999,7 +999,7 @@ class Client:
         self,
         event_name: str,
         /,
-        *args, **kwargs  # ruff: ignore[missing-type-args]
+        *args, **kwargs  # ruff: ignore[unannotated-args]
     ) -> None:
         """
         Dispatches an event to all listeners of that event.
@@ -1226,7 +1226,7 @@ class Client:
         future = self.loop.create_future()
 
         if check is None:
-            def _check(*_) -> bool:  # ruff: ignore[missing-type-args]
+            def _check(*_) -> bool:  # ruff: ignore[unannotated-args]
                 return True
             check = _check
 

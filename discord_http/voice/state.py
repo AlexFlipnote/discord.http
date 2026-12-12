@@ -32,7 +32,7 @@ class PartialVoiceState(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         channel_id: int | None = None,
         guild_id: int | None = None,
     ):

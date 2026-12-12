@@ -117,7 +117,7 @@ class Asset:
         self,
         *,
         size: int = MISSING,
-        format: AssetFormatTypes = MISSING  # ruff: ignore[builtin-argument-shadowing]
+        format: AssetFormatTypes = MISSING  # ruff: ignore[builtin-parameter-shadowing]
     ) -> Self:
         """
         Replace the asset with new values.
@@ -158,7 +158,7 @@ class Asset:
 
     def with_static_format(
         self,
-        format: StaticFormatTypes  # ruff: ignore[builtin-argument-shadowing]
+        format: StaticFormatTypes  # ruff: ignore[builtin-parameter-shadowing]
     ) -> Self:
         """
         Replace the asset with a static format.

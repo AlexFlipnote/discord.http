@@ -30,7 +30,7 @@ __all__ = (
 )
 
 
-class DiscordException(Exception):  # ruff: ignore[error-suffix-on-exception-name]
+class DiscordException(Exception):  # ruff: ignore[exception-class-without-error-suffix]
     """ Base exception for discord_http. """
 
 

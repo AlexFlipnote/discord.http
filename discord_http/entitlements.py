@@ -30,7 +30,7 @@ class PartialSKU(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int  # ruff: ignore[builtin-argument-shadowing]
+        id: int  # ruff: ignore[builtin-parameter-shadowing]
     ):
         super().__init__(id=int(id))
         self._state = state
@@ -224,7 +224,7 @@ class PartialEntitlements(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int  # ruff: ignore[builtin-argument-shadowing]
+        id: int  # ruff: ignore[builtin-parameter-shadowing]
     ):
         super().__init__(id=int(id))
         self._state = state
@@ -382,7 +382,7 @@ class PartialSubscription(PartialBase):
         *,
         state: "DiscordAPI",
         sku_id: int,
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
     ):
         super().__init__(id=int(id))
         self._state = state

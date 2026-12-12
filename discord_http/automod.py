@@ -138,7 +138,7 @@ class AutoModRuleAction:
     def __init__(
         self,
         *,
-        type: AutoModRuleActionType,  # ruff: ignore[builtin-argument-shadowing]
+        type: AutoModRuleActionType,  # ruff: ignore[builtin-parameter-shadowing]
         channel_id: Snowflake | int | None = None,
         duration_seconds: int | None = None,
         custom_message: str | None = None,
@@ -280,7 +280,7 @@ class PartialAutoModRule(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         guild_id: int
     ):
         super().__init__(id=int(id))

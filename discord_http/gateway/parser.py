@@ -2170,7 +2170,7 @@ class Parser:
     def _message_poll_vote(
         self,
         data: dict,
-        type: PollVoteActionType  # ruff: ignore[builtin-argument-shadowing]
+        type: PollVoteActionType  # ruff: ignore[builtin-parameter-shadowing]
     ) -> PollVoteEvent:
         guild = None
         user = self.bot.get_partial_user(int(data["user_id"]))

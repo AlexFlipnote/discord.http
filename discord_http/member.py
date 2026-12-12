@@ -50,7 +50,7 @@ class PartialMember(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         guild_id: int,
     ):
         super().__init__(id=int(id))
@@ -151,7 +151,7 @@ class PartialMember(PartialBase):
         files: list[File] | None = MISSING,
         view: View | None = MISSING,
         tts: bool | None = False,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         flags: MessageFlags | None = MISSING,
         allowed_mentions: AllowedMentions | None = MISSING,
         poll: "Poll | None" = MISSING,

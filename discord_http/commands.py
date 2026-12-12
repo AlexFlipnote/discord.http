@@ -91,7 +91,7 @@ __all__ = (
 
 class Cog:
     """ Represents a cog, a collection of commands, listeners, and interactions. """
-    def __new__(cls, *args, **kwargs):  # ruff: ignore[missing-type-args, unused-static-method-argument]
+    def __new__(cls, *args, **kwargs):  # ruff: ignore[unannotated-args, unused-static-method-parameter]
         """ Create a new cog. """
         commands = {}
         listeners = {}
@@ -732,7 +732,7 @@ class Command:
     async def run(
         self,
         context: "Context",
-        *args,  # ruff: ignore[missing-type-args]
+        *args,  # ruff: ignore[unannotated-args]
         **kwargs
     ) -> BaseResponse:
         """
@@ -1251,7 +1251,7 @@ class Listener:
     def __repr__(self) -> str:
         return f"<Listener name='{self.name}'>"
 
-    async def run(self, *args, **kwargs) -> None:  # ruff: ignore[missing-type-args]
+    async def run(self, *args, **kwargs) -> None:  # ruff: ignore[unannotated-args]
         """ Runs the listener. """
         if self.cog is not None:
             await self.coro(self.cog, *args, **kwargs)
@@ -1446,7 +1446,7 @@ def cooldown(
     rate: int,
     per: float,
     *,
-    type: BucketType | None = None  # ruff: ignore[builtin-argument-shadowing]
+    type: BucketType | None = None  # ruff: ignore[builtin-parameter-shadowing]
 ) -> Callable[[Callable], Callable]:
     """
     Decorator to set a cooldown for a command.

@@ -28,7 +28,7 @@ class IntegrationAccount:
     def __init__(
         self,
         *,
-        state: "DiscordAPI",  # ruff: ignore[unused-method-argument]
+        state: "DiscordAPI",  # ruff: ignore[unused-method-parameter]
         data: dict,
     ) -> None:
         self.name: str = data.get("name", "")
@@ -69,7 +69,7 @@ class PartialIntegration(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         guild_id: int,
         application_id: int | None = None,
     ) -> None:

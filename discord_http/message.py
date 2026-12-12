@@ -259,7 +259,7 @@ class MessageReaction:
     async def fetch_users(
         self,
         *,
-        type: ReactionType | int = ReactionType.normal,  # ruff: ignore[builtin-argument-shadowing]
+        type: ReactionType | int = ReactionType.normal,  # ruff: ignore[builtin-parameter-shadowing]
         after: Snowflake | int | None = None,
         limit: int | None = 100
     ) -> AsyncIterator[User]:
@@ -474,7 +474,7 @@ class PollAnswer:
     def __init__(
         self,
         *,
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         text: str | None = None,
         emoji: EmojiParser | str | None = None
     ):
@@ -1165,7 +1165,7 @@ class PartialMessage(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         channel_id: int,
         guild_id: int | None = None
     ):

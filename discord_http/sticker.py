@@ -32,7 +32,7 @@ class PartialSticker(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         name: str | None = None,
         guild_id: int | None = None,
         format_type: int | None = 1

@@ -261,7 +261,7 @@ class MessageResponse(BaseResponse):
         allowed_mentions: AllowedMentions | None = MISSING,
         message_reference: "MessageReference | None" = MISSING,
         poll: "Poll | None" = MISSING,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         ephemeral: bool | None = False,
         flags: MessageFlags | None = MISSING,
         stickers: "list[PartialSticker | Snowflake | int] | None" = MISSING,

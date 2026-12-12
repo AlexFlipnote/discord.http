@@ -105,7 +105,7 @@ class Typing:
         )
         self.task.add_done_callback(_typing_done_callback)
 
-    async def __aexit__(self, *args) -> None:  # ruff: ignore[missing-type-args]
+    async def __aexit__(self, *args) -> None:  # ruff: ignore[unannotated-args]
         if self.task:
             self.task.cancel()
 
@@ -140,7 +140,7 @@ class PartialChannel(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         guild_id: int | None = None,
         parent_id: int | None = None
     ):
@@ -227,7 +227,7 @@ class PartialChannel(PartialBase):
 
         return self._state.bot.get_partial_channel(self.parent_id, guild_id=self.guild_id)
 
-    def permissions_for(self, member: "Member") -> Permissions:  # ruff: ignore[unused-method-argument]
+    def permissions_for(self, member: "Member") -> Permissions:  # ruff: ignore[unused-method-parameter]
         """
         Returns the permissions for a member in the channel.
 
@@ -651,7 +651,7 @@ class PartialChannel(PartialBase):
         files: list[File] | None = MISSING,
         view: View | None = MISSING,
         tts: bool | None = False,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         poll: "Poll | None" = MISSING,
         flags: MessageFlags | None = MISSING,
         allowed_mentions: AllowedMentions | None = MISSING,
@@ -805,7 +805,7 @@ class PartialChannel(PartialBase):
         self,
         *,
         name: str | None = MISSING,
-        type: ChannelType | int | None = MISSING,  # ruff: ignore[builtin-argument-shadowing]
+        type: ChannelType | int | None = MISSING,  # ruff: ignore[builtin-parameter-shadowing]
         position: int | None = MISSING,
         topic: str | None = MISSING,
         nsfw: bool | None = MISSING,
@@ -1064,7 +1064,7 @@ class PartialChannel(PartialBase):
 
     async def delete_permission(
         self,
-        id: Snowflake | int,  # ruff: ignore[builtin-argument-shadowing]
+        id: Snowflake | int,  # ruff: ignore[builtin-parameter-shadowing]
         *,
         reason: str | None = None
     ) -> None:
@@ -1335,7 +1335,7 @@ class PartialChannel(PartialBase):
         self,
         name: str,
         *,
-        type: ChannelType | int = ChannelType.guild_private_thread,  # ruff: ignore[builtin-argument-shadowing]
+        type: ChannelType | int = ChannelType.guild_private_thread,  # ruff: ignore[builtin-parameter-shadowing]
         auto_archive_duration: int | None = 4320,
         invitable: bool = True,
         rate_limit_per_user: timedelta | int | None = None,
@@ -2092,7 +2092,7 @@ class DMChannel(BaseChannel):
         """ The channel's mention. """
         return f"<@{self.id}>"
 
-    async def edit(self, *args, **kwargs) -> None:  # ruff: ignore[missing-type-args, unused-method-argument]
+    async def edit(self, *args, **kwargs) -> None:  # ruff: ignore[unannotated-args, unused-method-parameter]
         """
         Only here to prevent errors.
 
@@ -2350,10 +2350,10 @@ class PartialThread(PartialChannel):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         guild_id: int,
         parent_id: int,
-        type: ChannelType | int  # ruff: ignore[builtin-argument-shadowing]
+        type: ChannelType | int  # ruff: ignore[builtin-parameter-shadowing]
     ):
         super().__init__(state=state, id=int(id), guild_id=int(guild_id))
 

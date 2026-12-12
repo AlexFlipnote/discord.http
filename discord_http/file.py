@@ -53,7 +53,7 @@ class File:
 
         if isinstance(data, (str, Path)):
             self._filename = filename or Path(data).name
-            self.data = open(data, "rb")  # ruff: ignore[open-file-with-context-handler]
+            self.data = open(data, "rb")  # ruff: ignore[open-file-without-context-manager]
             """ The file data as a file-like object. """
 
             self._owner = True
@@ -79,7 +79,7 @@ class File:
     def __enter__(self) -> "File":
         return self
 
-    def __exit__(self, *args) -> None:  # ruff: ignore[missing-type-args]
+    def __exit__(self, *args) -> None:  # ruff: ignore[unannotated-args]
         self.close()
 
     def __del__(self) -> None:

@@ -105,7 +105,7 @@ class _ResolveParser:
                 self._parse_resolved(ctx, key, resolved, guild)
 
     @classmethod
-    def none(cls, ctx: "Context") -> Self:  # ruff: ignore[unused-class-method-argument]
+    def none(cls, ctx: "Context") -> Self:  # ruff: ignore[unused-class-method-parameter]
         """ With no values. """
         return cls._empty()
 
@@ -367,7 +367,7 @@ class InteractionResponse:
         ephemeral: bool | None = False,
         view: View | None = MISSING,
         tts: bool | None = False,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         allowed_mentions: AllowedMentions | None = MISSING,
         poll: Poll | None = MISSING,
         flags: MessageFlags | None = MISSING,
@@ -1016,7 +1016,7 @@ class Context:
         ephemeral: bool | None = False,
         view: View | None = MISSING,
         tts: bool | None = False,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         allowed_mentions: AllowedMentions | None = MISSING,
         poll: Poll | None = MISSING,
         flags: MessageFlags | None = MISSING,
@@ -1151,7 +1151,7 @@ class Context:
         ephemeral: bool | None = False,
         view: View | None = MISSING,
         tts: bool | None = False,
-        type: ResponseType | int = 4,  # ruff: ignore[builtin-argument-shadowing]
+        type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         allowed_mentions: AllowedMentions | None = MISSING,
         poll: Poll | None = MISSING,
         flags: MessageFlags | None = MISSING,

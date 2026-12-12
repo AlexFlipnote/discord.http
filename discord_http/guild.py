@@ -892,7 +892,7 @@ class PartialScheduledEvent(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         guild_id: int
     ):
         super().__init__(id=int(id))
@@ -1249,7 +1249,7 @@ class PartialGuild(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int  # ruff: ignore[builtin-argument-shadowing]
+        id: int  # ruff: ignore[builtin-parameter-shadowing]
     ):
         super().__init__(id=int(id))
         self._state = state
@@ -3319,7 +3319,7 @@ class PartialGuild(PartialBase):
 
     def get_partial_scheduled_event(
         self,
-        id: int  # ruff: ignore[builtin-argument-shadowing]
+        id: int  # ruff: ignore[builtin-parameter-shadowing]
     ) -> PartialScheduledEvent:
         """
         Creates a partial scheduled event object.
@@ -3337,7 +3337,7 @@ class PartialGuild(PartialBase):
 
     async def fetch_scheduled_event(
         self,
-        id: int  # ruff: ignore[builtin-argument-shadowing]
+        id: int  # ruff: ignore[builtin-parameter-shadowing]
     ) -> ScheduledEvent:
         """
         Fetches a scheduled event object.

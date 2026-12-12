@@ -29,7 +29,7 @@ class PartialSoundboardSound(PartialBase):
         self,
         *,
         state: "DiscordAPI",
-        id: int,  # ruff: ignore[builtin-argument-shadowing]
+        id: int,  # ruff: ignore[builtin-parameter-shadowing]
         guild_id: int | None = None
     ):
         super().__init__(id=int(id))

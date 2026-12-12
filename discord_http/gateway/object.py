@@ -59,7 +59,7 @@ class PlayingStatus:
         *,
         name: str | None = None,
         status: StatusType | str | int | None = None,
-        type: ActivityType | str | int | None = None,  # ruff: ignore[builtin-argument-shadowing]
+        type: ActivityType | str | int | None = None,  # ruff: ignore[builtin-parameter-shadowing]
         url: str | None = None,
     ):
         self.since: int | None = None
@@ -436,7 +436,7 @@ class PollVoteEvent:
         user: "Member | PartialMember | PartialUser",
         channel: "PartialChannel",
         guild: "PartialGuild | None",
-        type: PollVoteActionType,  # ruff: ignore[builtin-argument-shadowing]
+        type: PollVoteActionType,  # ruff: ignore[builtin-parameter-shadowing]
         data: dict
     ):
         self._state = state

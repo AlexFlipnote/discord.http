@@ -77,7 +77,7 @@ class HTTPSession(aiohttp.ClientSession):
 
     __slots__ = ()
 
-    async def __aexit__(self, *args) -> None:  # ruff: ignore[missing-type-args]
+    async def __aexit__(self, *args) -> None:  # ruff: ignore[unannotated-args]
         if not self.closed:
             await self.close()
 
@@ -355,7 +355,7 @@ class HTTPClient:
         try:
             async for chunk in self.stream_request("GET", url, chunk_size=chunk_size):
                 if f is None:
-                    f = open(path, "wb")  # ruff: ignore[open-file-with-context-handler]
+                    f = open(path, "wb")  # ruff: ignore[open-file-without-context-manager]
 
                 future = loop.run_in_executor(None, f.write, chunk)
                 try:
@@ -366,7 +366,7 @@ class HTTPClient:
                 total_bytes += len(chunk)
 
             if f is None:
-                f = open(path, "wb")  # ruff: ignore[open-file-with-context-handler]
+                f = open(path, "wb")  # ruff: ignore[open-file-without-context-manager]
         finally:
             if f is not None:
                 f.close()
@@ -529,7 +529,7 @@ class Ratelimit:
             # Sleep outside the lock so others can at least check the state
             await asyncio.sleep(max(wait_time, 0.1) + 0.1)
 
-    async def __aexit__(self, *args) -> None:  # ruff: ignore[missing-type-args]
+    async def __aexit__(self, *args) -> None:  # ruff: ignore[unannotated-args]
         """ When a request is done, decrease the in-flight count. """
         async with self._lock:
             self.in_flight -= 1
