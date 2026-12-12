@@ -457,49 +457,117 @@ class TestSmallShortcuts(unittest.TestCase):
 class TestSectionComponent(unittest.TestCase):
     URL = "https://cdn.example/a.png"
 
-    def test_accessory_is_sent(self) -> None:
+    def test_accessory_is_sent_as_v1(self) -> None:
         section = SectionComponent("hi", accessory=Button(custom_id="b"))
         self.assertIs(section.type, ComponentType.section)
         payload = section.to_dict()
         self.assertEqual(payload["type"], 9)
         self.assertEqual(payload["accessory"]["custom_id"], "b")
+        self.assertNotIn("trailing_accessory", payload)
 
-    def test_media_shortcut_is_sent_as_thumbnail(self) -> None:
-        payload = SectionComponent("hi", accessory=self.URL).to_dict()
-        self.assertEqual(payload["accessory"], {"type": 11, "media": {"url": self.URL}})
+    def test_trailing_accessory_alone_is_sent_as_v2(self) -> None:
+        section = SectionComponent("hi", trailing_accessory=Button(custom_id="b"))
+        self.assertIs(section.type, ComponentType.section_v2)
+        payload = section.to_dict()
+        self.assertEqual(payload["type"], 29)
+        self.assertEqual(payload["trailing_accessory"]["custom_id"], "b")
+        self.assertNotIn("accessory", payload)
+
+    def test_leading_and_trailing_are_sent_as_v2(self) -> None:
+        payload = SectionComponent(
+            "Pikachu",
+            leading_accessory=self.URL,
+            trailing_accessory=Button(custom_id="catch"),
+        ).to_dict()
+        self.assertEqual(payload["type"], 29)
+        self.assertEqual(payload["leading_accessory"], {"type": 11, "media": {"url": self.URL}})
+        self.assertEqual(payload["trailing_accessory"]["custom_id"], "catch")
+
+    def test_leading_accessory_alone(self) -> None:
+        payload = SectionComponent("hi", leading_accessory=ThumbnailComponent(self.URL, size=4)).to_dict()
+        self.assertEqual(payload["type"], 29)
+        self.assertEqual(payload["leading_accessory"]["size"], 4)
+        self.assertNotIn("trailing_accessory", payload)
+
+    def test_accessory_cannot_be_mixed_with_v2_accessories(self) -> None:
+        with self.assertRaises(TypeError):
+            SectionComponent("hi", accessory=self.URL, trailing_accessory=self.URL)
+        with self.assertRaises(TypeError):
+            SectionComponent("hi", accessory=self.URL, leading_accessory=self.URL)
+
+        # Also caught when the attributes are changed afterwards
+        section = SectionComponent("hi", accessory=self.URL)
+        section.leading_accessory = self.URL
+        with self.assertRaises(TypeError):
+            section.to_dict()
 
     def test_no_accessory_raises(self) -> None:
+        # Discord: "Either leading_accessory or trailing_accessory is required"
         with self.assertRaises(ValueError):
-            SectionComponent("Just text", accessory=None).to_dict()  # type: ignore[arg-type]
+            SectionComponent("Just text").to_dict()
 
-    def test_view_helpers_see_the_accessory(self) -> None:
+    def test_leading_accessory_must_be_a_thumbnail(self) -> None:
+        with self.assertRaises(TypeError):
+            SectionComponent("hi", leading_accessory=Button(custom_id="b")).to_dict()  # type: ignore[arg-type]
+
+    def test_v2_allowed_in_view_container_and_collapsible(self) -> None:
+        section = SectionComponent("hi", leading_accessory=self.URL)
+        View(section).to_dict()
+        ContainerComponent(section).to_dict()
+        CollapsibleComponent(CollapsibleItem("x", section)).to_dict()
+
+    def test_view_helpers_see_every_accessory(self) -> None:
+        thumb = ThumbnailComponent(self.URL)
         button = Button(custom_id="b")
-        view = View(SectionComponent("hi", accessory=button))
-        self.assertIn(button, list(view.walk()))
+        view = View(SectionComponent("hi", leading_accessory=thumb, trailing_accessory=button))
+        self.assertIn(thumb, list(view.walk()))
         self.assertIs(view.find_custom_id("b"), button)
 
-    def test_replace_accessory(self) -> None:
+    def test_replace_keeps_the_accessory_on_its_side(self) -> None:
         old, new = Button(custom_id="old"), Button(custom_id="new")
-        section = SectionComponent("hi", accessory=old)
-        self.assertIs(View(section).replace_custom_id("old", new), old)
-        self.assertIs(section.accessory, new)
-        self.assertEqual(section.to_dict()["accessory"]["custom_id"], "new")
+        section = SectionComponent("hi", leading_accessory=self.URL, trailing_accessory=old)
+        view = View(section)
+        self.assertIs(view.replace_custom_id("old", new), old)
+        self.assertIs(section.trailing_accessory, new)
+        self.assertIsNone(section.accessory)
+        self.assertEqual(section.to_dict()["trailing_accessory"]["custom_id"], "new")
+
+        v1 = SectionComponent("hi", accessory=Button(custom_id="a"))
+        View(v1).replace_custom_id("a", new)
+        self.assertIs(v1.accessory, new)
+        self.assertIsNone(v1.trailing_accessory)
 
 
 class TestSectionFromDict(unittest.IsolatedAsyncioTestCase):
+    URL = "https://cdn.example/a.png"
+
     def _parse(self, raw: dict) -> SectionComponent:
         return View.from_dict(state=None, data={"components": [raw]}).items[0]  # type: ignore[arg-type,return-value]
 
-    async def test_button_round_trip(self) -> None:
-        section = self._parse({"type": 9, "id": 1, "components": [{"type": 10, "content": "hi"}], "accessory": {
-            "type": 2, "id": 2, "style": 1, "label": "Catch", "custom_id": "catch",
-        }})
-        self.assertIsInstance(section.accessory, Button)
+    async def test_v2_round_trip(self) -> None:
+        section = self._parse({
+            "type": 29, "id": 1, "components": [{"type": 10, "content": "Pikachu"}],
+            "leading_accessory": {"type": 11, "media": {"url": self.URL}, "size": 3},
+            "trailing_accessory": {"type": 2, "style": 1, "label": "Catch", "custom_id": "catch"},
+        })
+        self.assertIsInstance(section.leading_accessory, ThumbnailComponent)
+        self.assertIsInstance(section.trailing_accessory, Button)
+        self.assertIsNone(section.accessory)
         payload = section.to_dict()
-        self.assertEqual(payload["type"], 9)
-        self.assertEqual(payload["accessory"]["custom_id"], "catch")
+        self.assertEqual(payload["type"], 29)
+        self.assertEqual(payload["leading_accessory"]["size"], 3)
+        self.assertEqual(payload["trailing_accessory"]["custom_id"], "catch")
 
-    async def test_overflow_menu_accessory(self) -> None:
+    async def test_v2_with_only_trailing_accessory_stays_v2(self) -> None:
+        section = self._parse({
+            "type": 29, "components": [{"type": 10, "content": "hi"}],
+            "trailing_accessory": {"type": 11, "media": {"url": self.URL}},
+        })
+        payload = section.to_dict()
+        self.assertEqual(payload["type"], 29)
+        self.assertEqual(payload["trailing_accessory"]["media"]["url"], self.URL)
+
+    async def test_v1_with_overflow_menu_stays_v1(self) -> None:
         section = self._parse({"type": 9, "components": [{"type": 10, "content": "hi"}], "accessory": {
             "type": 25, "groups": [{"components": [{"type": 26, "style": 1, "label": "x", "custom_id": "m"}]}],
         }})
