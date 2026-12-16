@@ -180,7 +180,7 @@ class Client:
         self._background_tasks: set[asyncio.Task] = set()
         self._voice_clients: dict[int, "VoiceClient"] = {}
 
-        self._global_cmd_checks: list[tuple[Callable, bool]] = []
+        self._global_cmd_checks: list[tuple[utils.NamedCallable, bool]] = []
         self._gateway_cache: "GatewayCacheFlags | None" = gateway_cache
         self._ready: asyncio.Event | None = asyncio.Event()
         self._shards_ready: asyncio.Event | None = asyncio.Event()
@@ -377,7 +377,7 @@ class Client:
                 result = g(ctx)
 
             if result is not True:
-                raise CheckFailed(f"Check {g.__name__} failed.")  # ty: ignore[missing-attribute]
+                raise CheckFailed(f"Check {g.__name__} failed.")
 
         return True
 
@@ -1275,10 +1275,10 @@ class Client:
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: Callable) -> Command:
+        def decorator(func: utils.NamedCallable) -> Command:
             command = Command(
                 func,
-                name=name or func.__name__,  # ty: ignore[missing-attribute]
+                name=name or func.__name__,
                 description=description,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1319,10 +1319,10 @@ class Client:
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: Callable) -> Command:
+        def decorator(func: utils.NamedCallable) -> Command:
             command = Command(
                 func,
-                name=name or func.__name__,  # ty: ignore[missing-attribute]
+                name=name or func.__name__,
                 cmd_type=ApplicationCommandType.user,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1363,10 +1363,10 @@ class Client:
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: Callable) -> Command:
+        def decorator(func: utils.NamedCallable) -> Command:
             command = Command(
                 func,
-                name=name or func.__name__,  # ty: ignore[missing-attribute]
+                name=name or func.__name__,
                 cmd_type=ApplicationCommandType.message,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1428,9 +1428,9 @@ class Client:
         description
             Description of the group, if not provided, it will use the function docstring
         """
-        def decorator(func: Callable) -> SubGroup:
+        def decorator(func: utils.NamedCallable) -> SubGroup:
             subgroup = SubGroup(
-                name=name or func.__name__,  # ty: ignore[missing-attribute]
+                name=name or func.__name__,
                 description=description
             )
             subgroup._adopt_meta(func)
@@ -1504,14 +1504,14 @@ class Client:
         if not isinstance(name, str | type(None)):
             raise TypeError(f"Listener name must be a string, not {type(name)}")
 
-        def decorator(func: Callable) -> None:
+        def decorator(func: utils.NamedCallable) -> None:
             actual = func
             if isinstance(actual, staticmethod):
                 actual = actual.__func__
             if not inspect.iscoroutinefunction(actual):
                 raise TypeError("Listeners has to be coroutine functions")
             self.add_listener(Listener(
-                name=name or actual.__name__,  # ty: ignore[missing-attribute]
+                name=name or func.__name__,
                 coro=func
             ))
 
@@ -3160,8 +3160,8 @@ class Client:
 
     def add_global_cmd_check(
         self,
-        func: Callable
-    ) -> Callable:
+        func: utils.NamedCallable
+    ) -> utils.NamedCallable:
         """
         Add a check that will be run before every command.
 

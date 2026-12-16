@@ -21,7 +21,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, UTC
 from time import perf_counter
 from types import TracebackType, UnionType
-from typing import Any, Self, TYPE_CHECKING, get_origin, get_args, Union
+from typing import Any, Protocol, Self, TYPE_CHECKING, get_origin, get_args, Union
 from urllib.parse import (
     urlparse, parse_qs, urlencode, urlunparse,
     ParseResult, unquote, urljoin,
@@ -1524,6 +1524,19 @@ Marks an argument that was not given, to tell it apart from `None`.
 
 Use it in type hints as well, e.g. `name: str | MISSING | None = MISSING`.
 """
+
+
+class NamedCallable(Protocol):
+    """
+    Any callable that has a `__name__`, such as a function, coroutine function or bound method.
+
+    Used where the library reads the name, so things like `functools.partial` are rejected.
+    """
+
+    @property
+    def __name__(self) -> str: ...  # noqa: PLW3201, the attribute every function has
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any: ...  # noqa: ANN401, D102
 
 
 if sys.version_info >= (3, 13):

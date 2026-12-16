@@ -11,7 +11,7 @@ import shutil
 from array import array
 from collections import deque
 from collections.abc import AsyncIterable, Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, BinaryIO
 
 from ..errors import FFmpegError
 from .oggparse import _HEADER_STRUCT, _OGG_MAGIC, OggPage
@@ -75,7 +75,7 @@ class AudioSource(abc.ABC):
 class PCMAudio(AudioSource):
     """ An audio source that reads raw s16le 48kHz stereo PCM frames from a binary stream. """
 
-    def __init__(self, stream: io.IOBase) -> None:
+    def __init__(self, stream: BinaryIO) -> None:
         self.stream = stream
 
     async def read(self) -> bytes:
@@ -84,7 +84,7 @@ class PCMAudio(AudioSource):
             ret = self.stream.read(FRAME_SIZE)
         else:
             # Off the loop, a real file or slow stream would stall pacing and heartbeats
-            ret = await asyncio.to_thread(self.stream.read, FRAME_SIZE)  # ty: ignore[too-many-positional-arguments]
+            ret = await asyncio.to_thread(self.stream.read, FRAME_SIZE)
 
         if len(ret) != FRAME_SIZE:
             return b""
@@ -142,7 +142,7 @@ class _FFmpegAudio(AudioSource):
 
     def __init__(
         self,
-        source: str | io.IOBase | AsyncIterable[bytes],
+        source: str | BinaryIO | AsyncIterable[bytes],
         *,
         args: list[str],
         before_args: list[str] | None = None,
@@ -255,7 +255,7 @@ class _FFmpegAudio(AudioSource):
             elif isinstance(self._source, io.IOBase):
                 while True:
                     # Off the loop, a real file or slow stream would stall pacing and heartbeats
-                    chunk = await asyncio.to_thread(self._source.read, _OGG_READ_CHUNK)  # ty: ignore[too-many-positional-arguments]
+                    chunk = await asyncio.to_thread(self._source.read, _OGG_READ_CHUNK)
                     if not chunk:
                         break
                     stdin.write(chunk)
@@ -339,7 +339,7 @@ class FFmpegPCMAudio(_FFmpegAudio):
 
     def __init__(
         self,
-        source: str | io.IOBase | AsyncIterable[bytes],
+        source: str | BinaryIO | AsyncIterable[bytes],
         *,
         before_options: str | None = None,
         options: str | None = None,
@@ -382,7 +382,7 @@ class FFmpegOpusAudio(_FFmpegAudio):
 
     def __init__(
         self,
-        source: str | io.IOBase | AsyncIterable[bytes],
+        source: str | BinaryIO | AsyncIterable[bytes],
         *,
         bitrate: int = 128,
         before_options: str | None = None,
@@ -673,11 +673,11 @@ class AudioPlayer:
         old.cleanup()
 
 
-AudioSourceInput = AudioSource | str | os.PathLike | bytes | bytearray | memoryview | io.IOBase | AsyncIterable[bytes]
+AudioSourceInput = AudioSource | str | os.PathLike | bytes | bytearray | memoryview | BinaryIO | AsyncIterable[bytes]
 """ The set of inputs accepted as audio sources by :meth:`VoiceClient.play`. """
 
 
-def _resolve_source(audio: object) -> AudioSource:
+def _resolve_source(audio: AudioSourceInput) -> AudioSource:
     """
     Coerce arbitrary audio input into an :class:`AudioSource`.
 

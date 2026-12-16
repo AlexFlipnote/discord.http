@@ -566,6 +566,7 @@ class Context:
         "_raw_resolved",
         "_raw_type",
         "_response_sent_event",
+        "application_id",
         "attachment_size_limit",
         "author",
         "benchmark",
@@ -601,6 +602,9 @@ class Context:
 
         self.id: int = int(data["id"])
         """ The ID of the interaction. """
+
+        self.application_id: int = int(data["application_id"])
+        """ The ID of the application the interaction is for. """
 
         self._raw_type: int = data["type"]
 
@@ -999,7 +1003,7 @@ class Context:
 
         return self.bot.create_webhook_message_from_data(
             r.response["resource"]["message"],
-            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
+            application_id=self.application_id,
             token=self._followup_token
         )
 
@@ -1101,7 +1105,7 @@ class Context:
 
         msg = self.bot.create_webhook_message_from_data(
             r.response["resource"]["message"],
-            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
+            application_id=self.application_id,
             token=self._followup_token
         )
 
@@ -1219,13 +1223,13 @@ class Context:
         self._warn_if_expired()
         r = await self.bot.state.query(
             "POST",
-            f"/webhooks/{self.bot.application_id}/{self._followup_token}",
+            f"/webhooks/{self.application_id}/{self._followup_token}",
             **payload.to_request()
         )
 
         msg = self.bot.create_webhook_message_from_data(
             r.response,
-            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
+            application_id=self.application_id,
             token=self._followup_token
         )
 
@@ -1241,12 +1245,12 @@ class Context:
         self._warn_if_expired()
         r = await self.bot.state.query(
             "GET",
-            f"/webhooks/{self.bot.application_id}/{self._followup_token}/messages/@original"
+            f"/webhooks/{self.application_id}/{self._followup_token}/messages/@original"
         )
 
         msg = self.bot.create_webhook_message_from_data(
             r.response,
-            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
+            application_id=self.application_id,
             token=self._followup_token
         )
 
@@ -1283,13 +1287,13 @@ class Context:
         self._warn_if_expired()
         r = await self.bot.state.query(
             "PATCH",
-            f"/webhooks/{self.bot.application_id}/{self._followup_token}/messages/@original",
+            f"/webhooks/{self.application_id}/{self._followup_token}/messages/@original",
             **payload.to_request()
         )
 
         msg = self.bot.create_webhook_message_from_data(
             r.response,
-            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
+            application_id=self.application_id,
             token=self._followup_token
         )
 
@@ -1301,7 +1305,7 @@ class Context:
         self._warn_if_expired()
         await self.bot.state.query(
             "DELETE",
-            f"/webhooks/{self.bot.application_id}/{self._followup_token}/messages/@original",
+            f"/webhooks/{self.application_id}/{self._followup_token}/messages/@original",
             res_method="text"
         )
 
@@ -1452,10 +1456,11 @@ class Context:
         )
 
     def _parse_user(self, data: dict, guild: "Guild | PartialGuild | None") -> Member | User:
-        if data.get("member"):
+        # Discord only sends `member` for interactions inside a guild
+        if data.get("member") and guild is not None:
             return self.bot.create_member_from_data(
                 data["member"],
-                guild=guild  # ty: ignore[invalid-argument-type]
+                guild=guild
             )
         if data.get("user"):
             return self.bot.create_user_from_data(data["user"])

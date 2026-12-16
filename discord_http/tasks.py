@@ -75,7 +75,7 @@ class Loop:
     def __init__(
         self,
         *,
-        func: Callable,
+        func: utils.NamedCallable,
         seconds: float | None,
         minutes: float | None,
         hours: float | None,
@@ -83,7 +83,7 @@ class Loop:
         count: int | None = None,
         reconnect: bool = True
     ):
-        self.func: Callable = func
+        self.func: utils.NamedCallable = func
         """ The function to loop. """
 
         self.reconnect: bool = reconnect
@@ -146,7 +146,7 @@ class Loop:
         copy._after_loop = self._after_loop
         copy._error = self._error
         copy._whitelist_exceptions = self._whitelist_exceptions
-        setattr(obj, self.func.__name__, copy)  # ty: ignore[missing-attribute]
+        setattr(obj, self.func.__name__, copy)
         return copy
 
     async def _try_sleep_until(self, dt: datetime) -> None:
@@ -157,7 +157,7 @@ class Loop:
     async def _default_error(self, e: Exception) -> None:
         """ The default error handler for the loop. """
         _log.error(
-            f"Unhandled exception in background loop {self.func.__name__}",  # ty: ignore[missing-attribute]
+            f"Unhandled exception in background loop {self.func.__name__}",
             exc_info=e
         )
 
@@ -209,7 +209,7 @@ class Loop:
                     if not self.reconnect:
                         raise
                     _log.debug(
-                        f"task:{self.func.__name__} hit {e!r}, "  # ty: ignore[missing-attribute]
+                        f"task:{self.func.__name__} hit {e!r}, "
                         "retrying in 5s..."
                     )
                     await asyncio.sleep(5)
@@ -253,7 +253,7 @@ class Loop:
         self._last_loop_failed = False
         self._task = asyncio.create_task(
             self._looper(*args, **kwargs),
-            name=f"discord.http/loop:{self.func.__name__}"  # ty: ignore[missing-attribute]
+            name=f"discord.http/loop:{self.func.__name__}"
         )
         self._task.add_done_callback(self._on_task_done)
         return self._task
@@ -265,7 +265,7 @@ class Loop:
 
         if (exc := task.exception()) is not None:
             _log.error(
-                f"Unhandled exception escaped background loop {self.func.__name__}",  # ty: ignore[missing-attribute]
+                f"Unhandled exception escaped background loop {self.func.__name__}",
                 exc_info=exc
             )
             exc.__traceback__ = None
@@ -513,7 +513,7 @@ def loop(
     time: dtime | list[dtime] | None = None,
     count: int | None = None,
     reconnect: bool = True
-) -> Callable[[Callable], Loop]:
+) -> Callable[[utils.NamedCallable], Loop]:
     """
     Decorator that registers a function as a loop.
 
@@ -532,7 +532,7 @@ def loop(
     reconnect
         Whether the loop should reconnect if it fails or not.
     """
-    def decorator(func: Callable) -> Loop:
+    def decorator(func: utils.NamedCallable) -> Loop:
         return Loop(
             func=func,
             seconds=seconds,

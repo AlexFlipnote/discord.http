@@ -255,8 +255,9 @@ class Sticker(PartialSticker):
         name: str | MISSING | None = MISSING,
         description: str | MISSING | None = MISSING,
         tags: str | MISSING | None = MISSING,
+        guild_id: int | None = None,
         reason: str | None = None
-    ) -> "Sticker":  # ty: ignore[incompatible-method-override]
+    ) -> "Sticker":
         """
         Edits the sticker.
 
@@ -268,18 +269,27 @@ class Sticker(PartialSticker):
             Description of the sticker
         tags
             Tags of the sticker
+        guild_id
+            Guild ID to use instead of the sticker's own, defaults to the sticker's guild
         reason
             The reason for editing the sticker
 
         Returns
         -------
             The edited sticker
+
+        Raises
+        ------
+        ValueError
+            Guild is not defined
         """
-        if not self.guild:
-            raise ValueError("Sticker is not in a guild")
+        if guild_id is None:
+            if not self.guild:
+                raise ValueError("Sticker is not in a guild")
+            guild_id = self.guild.id
 
         return await super().edit(
-            guild_id=self.guild.id,
+            guild_id=guild_id,
             name=name,
             description=description,
             tags=tags,
@@ -289,13 +299,16 @@ class Sticker(PartialSticker):
     async def delete(
         self,
         *,
+        guild_id: int | None = None,
         reason: str | None = None
-    ) -> None:  # ty: ignore[incompatible-method-override]
+    ) -> None:
         """
         Deletes the sticker.
 
         Parameters
         ----------
+        guild_id
+            Guild ID to use instead of the sticker's own, defaults to the sticker's guild
         reason
             The reason for deleting the sticker
 
@@ -304,10 +317,12 @@ class Sticker(PartialSticker):
         ValueError
             Guild is not defined
         """
-        if not self.guild:
-            raise ValueError("Sticker is not in a guild")
+        if guild_id is None:
+            if not self.guild:
+                raise ValueError("Sticker is not in a guild")
+            guild_id = self.guild.id
 
-        await super().delete(guild_id=self.guild.id, reason=reason)
+        await super().delete(guild_id=guild_id, reason=reason)
 
 
 class StickerPack(PartialBase):

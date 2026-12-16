@@ -261,7 +261,7 @@ class _CommandMeta:
     so this class only exists to give decorators one common, typed place to write to instead
     of inventing a new `func.__whatever__` string attribute per decorator.
     """
-    checks: list[tuple[Callable, bool]] = field(default_factory=list)
+    checks: list[tuple[utils.NamedCallable, bool]] = field(default_factory=list)
     before_invoke: tuple[Callable, bool] | None = None
     after_invoke: tuple[Callable, bool] | None = None
     cooldown: "CooldownCache | None" = None
@@ -678,7 +678,7 @@ class Command:
                     result = g(ctx)
 
                 if result is not True:
-                    raise CheckFailed(f"Check {g.__name__} failed.")  # ty: ignore[missing-attribute]
+                    raise CheckFailed(f"Check {g.__name__} failed.")
 
         return True
 
@@ -1046,7 +1046,7 @@ class SubGroup(Command):
         guild_ids: list[Snowflake | int] | None = None,
         guild_install: bool = True,
         user_install: bool = False,
-    ) -> Callable[[Callable], SubCommand]:
+    ) -> Callable[[utils.NamedCallable], SubCommand]:
         """
         Decorator to add a subcommand to a subcommand group.
 
@@ -1063,10 +1063,10 @@ class SubGroup(Command):
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: Callable) -> SubCommand:
+        def decorator(func: utils.NamedCallable) -> SubCommand:
             subcommand = SubCommand(
                 func,
-                name=name or func.__name__,  # ty: ignore[missing-attribute]
+                name=name or func.__name__,
                 description=description,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1083,7 +1083,7 @@ class SubGroup(Command):
         name: str | None = None,
         *,
         description: str | None = None
-    ) -> Callable[[Callable], "SubGroup"]:
+    ) -> Callable[[utils.NamedCallable], "SubGroup"]:
         """
         Decorator to add a subcommand group to a subcommand group.
 
@@ -1094,9 +1094,9 @@ class SubGroup(Command):
         description
             Description of the subcommand group (defaults to the function docstring)
         """
-        def decorator(func: Callable) -> "SubGroup":
+        def decorator(func: utils.NamedCallable) -> "SubGroup":
             subgroup = SubGroup(
-                name=name or func.__name__,  # ty: ignore[missing-attribute]
+                name=name or func.__name__,
                 description=description,
                 parent=self
             )
@@ -1370,7 +1370,7 @@ def command(
     guild_ids: list[Snowflake | int] | None = None,
     guild_install: bool = True,
     user_install: bool = False,
-) -> Callable[[Callable], Command]:
+) -> Callable[[utils.NamedCallable], Command]:
     """
     Decorator to register a command.
 
@@ -1387,10 +1387,10 @@ def command(
     guild_install
         Whether the command can be installed by guilds or not
     """
-    def decorator(func: Callable) -> Command:
+    def decorator(func: utils.NamedCallable) -> Command:
         return Command(
             func,
-            name=name or func.__name__,  # ty: ignore[missing-attribute]
+            name=name or func.__name__,
             description=description,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1406,7 +1406,7 @@ def user_command(
     guild_ids: list[Snowflake | int] | None = None,
     guild_install: bool = True,
     user_install: bool = False,
-) -> Callable[[Callable], Command]:
+) -> Callable[[utils.NamedCallable], Command]:
     """
     Decorator to register a user command.
 
@@ -1429,10 +1429,10 @@ def user_command(
     guild_install
         Whether the command can be installed by guilds or not
     """
-    def decorator(func: Callable) -> Command:
+    def decorator(func: utils.NamedCallable) -> Command:
         return Command(
             func,
-            name=name or func.__name__,  # ty: ignore[missing-attribute]
+            name=name or func.__name__,
             cmd_type=ApplicationCommandType.user,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1491,7 +1491,7 @@ def message_command(
     guild_ids: list[Snowflake | int] | None = None,
     guild_install: bool = True,
     user_install: bool = False,
-) -> Callable[[Callable], Command]:
+) -> Callable[[utils.NamedCallable], Command]:
     """
     Decorator to register a message command.
 
@@ -1514,10 +1514,10 @@ def message_command(
     guild_install
         Whether the command can be installed by guilds or not
     """
-    def decorator(func: Callable) -> Command:
+    def decorator(func: utils.NamedCallable) -> Command:
         return Command(
             func,
-            name=name or func.__name__,  # ty: ignore[missing-attribute]
+            name=name or func.__name__,
             cmd_type=ApplicationCommandType.message,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1572,7 +1572,7 @@ def locales(
             list[str] | tuple[str] | tuple[str, str]
         ]
     ]
-) -> Callable[[Callable], Callable]:
+) -> Callable[[utils.NamedCallable], Callable]:
     """
     Decorator to set translations for a command.
 
@@ -1598,8 +1598,8 @@ def locales(
     translations
         The translations for the command name, description, and options.
     """
-    def decorator(func: Callable) -> Callable:
-        name = func.__name__  # ty: ignore[missing-attribute]
+    def decorator(func: utils.NamedCallable) -> Callable:
+        name = func.__name__
         container = {}
 
         for key, value in translations.items():
@@ -1656,7 +1656,7 @@ def group(
     guild_ids: list[Snowflake | int] | None = None,
     guild_install: bool = True,
     user_install: bool = False,
-) -> Callable[[Callable], SubGroup]:
+) -> Callable[[utils.NamedCallable], SubGroup]:
     """
     Decorator to register a command group.
 
@@ -1673,9 +1673,9 @@ def group(
     guild_install
         Whether the command group can be installed by guilds or not
     """
-    def decorator(func: Callable) -> SubGroup:
+    def decorator(func: utils.NamedCallable) -> SubGroup:
         subgroup = SubGroup(
-            name=name or func.__name__,  # ty: ignore[missing-attribute]
+            name=name or func.__name__,
             description=description,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1924,7 +1924,7 @@ def bot_has_permissions(*args: Permissions | str) -> Callable:
     return decorator
 
 
-def check(predicate: Callable) -> Callable:
+def check(predicate: utils.NamedCallable) -> Callable:
     """
     Decorator to set a check for a command.
 
@@ -1992,14 +1992,14 @@ def listener(name: str | None = None) -> Callable:
     if name is not None and not isinstance(name, str):
         raise TypeError(f"Listener name must be a string, not {type(name)}")
 
-    def decorator(func: Callable) -> Listener:
+    def decorator(func: utils.NamedCallable) -> Listener:
         actual = func
         if isinstance(actual, staticmethod):
             actual = actual.__func__
         if not inspect.iscoroutinefunction(actual):
             raise TypeError("Listeners has to be coroutine functions")
         return Listener(
-            name=name or actual.__name__,  # ty: ignore[missing-attribute]
+            name=name or func.__name__,
             coro=func
         )
 

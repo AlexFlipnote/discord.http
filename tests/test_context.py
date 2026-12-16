@@ -47,7 +47,7 @@ def _message(id_: str = "500", *, interaction_id: str | None = None) -> dict:
 
 def _payload(type_: int, data: dict | None = None, **extra) -> dict:
     payload = {
-        "id": "1000", "type": type_, "token": "tok", "channel_id": "200", "guild_id": "100",
+        "id": "1000", "type": type_, "application_id": "900", "token": "tok", "channel_id": "200", "guild_id": "100",
         "member": _member("42"), "data": data or {},
     }
     payload.update(extra)

@@ -1618,30 +1618,38 @@ class PartialGuild(PartialBase):
     @property
     def text_channels(self) -> list["TextChannel"]:
         """ A list of all the text channels in the guild if they are cached. """
+        from .channel import TextChannel  # Circular import
+
         return [
             channel
             for channel in self._cache_channels.values()
-            if channel.type == ChannelType.guild_text or
-            channel.type == ChannelType.guild_news
-        ]  # ty: ignore[invalid-explicit-return]
+            if isinstance(channel, TextChannel) and (
+                channel.type == ChannelType.guild_text or
+                channel.type == ChannelType.guild_news
+            )
+        ]
 
     @property
     def voice_channels(self) -> list["VoiceChannel"]:
         """ A list of all the voice channels in the guild if they are cached. """
+        from .channel import VoiceChannel  # Circular import
+
         return [
             channel
             for channel in self._cache_channels.values()
-            if channel.type == ChannelType.guild_voice
-        ]  # ty: ignore[invalid-explicit-return]
+            if isinstance(channel, VoiceChannel) and channel.type == ChannelType.guild_voice
+        ]
 
     @property
     def categories(self) -> list["CategoryChannel"]:
         """ A list of all the category channels in the guild if they are cached. """
+        from .channel import CategoryChannel  # Circular import
+
         return [
             channel
             for channel in self._cache_channels.values()
-            if channel.type == ChannelType.guild_category
-        ]  # ty: ignore[invalid-explicit-return]
+            if isinstance(channel, CategoryChannel) and channel.type == ChannelType.guild_category
+        ]
 
     @property
     def default_role(self) -> PartialRole:

@@ -1,13 +1,13 @@
 import abc
 import asyncio
 import inspect
-import io
 import logging
 import os
 import wave
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import BinaryIO
 
 __all__ = (
     "AudioSink",
@@ -154,7 +154,7 @@ class WaveSink(AudioSink):
     ``user`` to its own file) and mix the results afterwards.
     """
 
-    def __init__(self, destination: str | os.PathLike | io.IOBase) -> None:
+    def __init__(self, destination: str | os.PathLike | BinaryIO) -> None:
         """
         Create a sink that writes received PCM to a WAV file.
 
@@ -179,7 +179,7 @@ class WaveSink(AudioSink):
         file = self._file
         if file is None:
             destination = os.fspath(self.destination) if isinstance(self.destination, os.PathLike) else self.destination
-            file = wave.open(destination, "wb")  # noqa: SIM115  # ty: ignore[no-matching-overload]
+            file = wave.open(destination, "wb")  # noqa: SIM115
             file.setnchannels(2)
             file.setsampwidth(2)
             file.setframerate(48000)

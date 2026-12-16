@@ -45,18 +45,18 @@ class BaseFlag:
 
     __slots__ = ("_name", "value")
 
-    _name2member_: dict[str, "BaseFlag"]
-    _value2member_: dict[int, "BaseFlag"]
-    _members_: tuple["BaseFlag", ...]
+    _name2member_: dict[str, Self]
+    _value2member_: dict[int, Self]
+    _members_: tuple[Self, ...]
     _all_value_: int
-    __members__: dict[str, "BaseFlag"]
+    __members__: dict[str, Self]
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
 
-        name2member: dict[str, BaseFlag] = {}
-        value2member: dict[int, BaseFlag] = {}
-        members: list[BaseFlag] = []
+        name2member: dict[str, Self] = {}
+        value2member: dict[int, Self] = {}
+        members: list[Self] = []
         all_value = 0
 
         for name, value in list(vars(cls).items()):
@@ -90,7 +90,7 @@ class BaseFlag:
         value = int(value) & cls._all_value_
 
         if (cached := cls._value2member_.get(value)) is not None:
-            return cached  # ty: ignore[invalid-explicit-return]
+            return cached
 
         self = object.__new__(cls)
         self.value = value
@@ -151,7 +151,7 @@ class BaseFlag:
         value = self.value
         for member in self.__class__._members_:
             if member.value & value:
-                yield member  # ty: ignore[invalid-yield]
+                yield member
 
     def __contains__(self, other: Self | int) -> bool:
         if isinstance(other, self.__class__):
@@ -257,7 +257,7 @@ class BaseFlag:
                     f"{self.__class__.__name__} flag value"
                 )
 
-        return self  # ty: ignore[invalid-explicit-return]
+        return self
 
     def remove_flags(
         self,
@@ -296,7 +296,7 @@ class BaseFlag:
                     f"{self.__class__.__name__} flag value"
                 )
 
-        return self  # ty: ignore[invalid-explicit-return]
+        return self
 
     def copy(self) -> Self:
         """ Returns a copy of the flag. """
@@ -337,7 +337,7 @@ class BaseFlag:
     @classmethod
     def __class_getitem__(cls, name: str) -> Self:
         try:
-            return cls._name2member_[name]  # ty: ignore[invalid-explicit-return]
+            return cls._name2member_[name]
         except KeyError:
             raise KeyError(name)
 

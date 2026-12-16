@@ -119,7 +119,8 @@ class GuildMembersChunk:
         However if cache is enabled, try to add them to the cache
         """
         if self.collect:
-            self.members.extend(members)  # ty: ignore[invalid-argument-type]
+            # Partial members only arrive when `collect` is off, this just makes that explicit
+            self.members.extend(m for m in members if isinstance(m, Member))
 
         if self.cache:
             if not self._cache_level:
