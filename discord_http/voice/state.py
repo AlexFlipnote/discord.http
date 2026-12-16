@@ -116,9 +116,9 @@ class PartialVoiceState(PartialBase):
     async def edit(
         self,
         *,
-        channel_id: Snowflake | int = MISSING,
-        suppress: bool = MISSING,
-        request_to_speak_timestamp: datetime | None = MISSING,
+        channel_id: Snowflake | int | MISSING = MISSING,
+        suppress: bool | MISSING = MISSING,
+        request_to_speak_timestamp: datetime | MISSING | None = MISSING,
     ) -> None:
         """
         Updates the voice state of the member.

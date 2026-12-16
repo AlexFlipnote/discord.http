@@ -822,7 +822,7 @@ class DiscordHTTP(web.Application):
             Whether the response is sent as multipart data
         """
         return (
-            (isinstance(body, MessageResponse) and bool(body.files)) or
+            (isinstance(body, MessageResponse) and body.files is not utils.MISSING and bool(body.files)) or
             type(body).to_dict is BaseResponse.to_dict
         )
 

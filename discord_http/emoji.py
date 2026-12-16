@@ -248,8 +248,8 @@ class PartialEmoji(PartialBase):
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        roles: list[PartialRole | int] | None = MISSING,
+        name: str | MISSING | None = MISSING,
+        roles: list[PartialRole | int] | MISSING | None = MISSING,
         reason: str | None = None
     ) -> "Emoji":
         """

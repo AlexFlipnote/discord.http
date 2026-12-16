@@ -30,7 +30,7 @@ from .role import *
 from .soundboard import *
 from .sticker import *
 from .user import *
-from .utils import MISSING, DISCORD_EPOCH, _MissingType, DiscordTimestamp
+from .utils import MISSING, DISCORD_EPOCH, DiscordTimestamp, sentinel
 from .view import *
 from .voice import PartialVoiceState, VoiceState
 from .webhook import *

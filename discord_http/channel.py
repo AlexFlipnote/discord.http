@@ -643,22 +643,22 @@ class PartialChannel(PartialBase):
 
     async def send(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
-        view: View | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
         tts: bool | None = False,
         type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
-        poll: "Poll | None" = MISSING,
-        flags: MessageFlags | None = MISSING,
-        allowed_mentions: AllowedMentions | None = MISSING,
-        stickers: list["PartialSticker | Snowflake | int"] | None = MISSING,
-        nonce: int | str | None = MISSING,
+        poll: "Poll | MISSING | None" = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        stickers: list["PartialSticker | Snowflake | int"] | MISSING | None = MISSING,
+        nonce: int | str | MISSING | None = MISSING,
         enforce_nonce: bool = False,
-        shared_client_theme: "SharedClientTheme | None" = MISSING,
+        shared_client_theme: "SharedClientTheme | MISSING | None" = MISSING,
         delete_after: float | None = None
     ) -> "Message":
         """
@@ -804,30 +804,30 @@ class PartialChannel(PartialBase):
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        type: ChannelType | int | None = MISSING,  # ruff: ignore[builtin-parameter-shadowing]
-        position: int | None = MISSING,
-        topic: str | None = MISSING,
-        nsfw: bool | None = MISSING,
-        rate_limit_per_user: int | None = MISSING,
-        bitrate: int | None = MISSING,
-        user_limit: int | None = MISSING,
-        overwrites: list[PermissionOverwrite] | None = MISSING,
-        parent_id: Snowflake | int | None = MISSING,
-        rtc_region: str | None = MISSING,
-        video_quality_mode: VideoQualityType | int | None = MISSING,
-        default_auto_archive_duration: int | None = MISSING,
-        flags: ChannelFlags | None = MISSING,
-        available_tags: list["ForumTag"] | None = MISSING,
-        default_reaction_emoji: str | None = MISSING,
-        default_thread_rate_limit_per_user: int | None = MISSING,
-        default_sort_order: SortOrderType | int | None = MISSING,
-        default_forum_layout: ForumLayoutType | int | None = MISSING,
-        archived: bool | None = MISSING,
-        auto_archive_duration: int | None = MISSING,
-        locked: bool | None = MISSING,
-        invitable: bool | None = MISSING,
-        applied_tags: list["ForumTag | int"] | None = MISSING,
+        name: str | MISSING | None = MISSING,
+        type: ChannelType | int | MISSING | None = MISSING,  # ruff: ignore[builtin-parameter-shadowing]
+        position: int | MISSING | None = MISSING,
+        topic: str | MISSING | None = MISSING,
+        nsfw: bool | MISSING | None = MISSING,
+        rate_limit_per_user: int | MISSING | None = MISSING,
+        bitrate: int | MISSING | None = MISSING,
+        user_limit: int | MISSING | None = MISSING,
+        overwrites: list[PermissionOverwrite] | MISSING | None = MISSING,
+        parent_id: Snowflake | int | MISSING | None = MISSING,
+        rtc_region: str | MISSING | None = MISSING,
+        video_quality_mode: VideoQualityType | int | MISSING | None = MISSING,
+        default_auto_archive_duration: int | MISSING | None = MISSING,
+        flags: ChannelFlags | MISSING | None = MISSING,
+        available_tags: list["ForumTag"] | MISSING | None = MISSING,
+        default_reaction_emoji: str | MISSING | None = MISSING,
+        default_thread_rate_limit_per_user: int | MISSING | None = MISSING,
+        default_sort_order: SortOrderType | int | MISSING | None = MISSING,
+        default_forum_layout: ForumLayoutType | int | MISSING | None = MISSING,
+        archived: bool | MISSING | None = MISSING,
+        auto_archive_duration: int | MISSING | None = MISSING,
+        locked: bool | MISSING | None = MISSING,
+        invitable: bool | MISSING | None = MISSING,
+        applied_tags: list["ForumTag | int"] | MISSING | None = MISSING,
         reason: str | None = None,
     ) -> "BaseChannel":
         """
@@ -1297,12 +1297,12 @@ class PartialChannel(PartialBase):
                 str(int(g)) for g in stickers
             ]
 
-        if temp_msg.embeds is not None:
+        if temp_msg.embeds is not MISSING:
             payload["message"]["embeds"] = [
                 e.to_dict() for e in temp_msg.embeds
             ]
 
-        if temp_msg.files is not None:
+        if temp_msg.files is not None and temp_msg.files is not MISSING:
             multidata = utils.MultipartData()
 
             for i, file in enumerate(temp_msg.files):
@@ -2949,8 +2949,8 @@ class StageInstance(PartialBase):
     async def edit(
         self,
         *,
-        topic: str = MISSING,
-        privacy_level: PrivacyLevelType = MISSING,
+        topic: str | MISSING = MISSING,
+        privacy_level: PrivacyLevelType | MISSING = MISSING,
         reason: str | None = None
     ) -> Self:
         """
@@ -3045,9 +3045,9 @@ class StageChannel(VoiceChannel):
         self,
         *,
         topic: str,
-        privacy_level: PrivacyLevelType = MISSING,
-        send_start_notification: bool = MISSING,
-        guild_scheduled_event: Snowflake | int = MISSING,
+        privacy_level: PrivacyLevelType | MISSING = MISSING,
+        send_start_notification: bool | MISSING = MISSING,
+        guild_scheduled_event: Snowflake | int | MISSING = MISSING,
         reason: str | None = None
     ) -> StageInstance:
         """

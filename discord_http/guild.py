@@ -147,7 +147,7 @@ class GuildChannelPosition(NamedTuple):
     """ Represents a channel position change, used by `PartialGuild.edit_channel_positions`. """
     channel: Snowflake | int
     position: int | None = None
-    parent_id: Snowflake | int | None = MISSING
+    parent_id: Snowflake | int | MISSING | None = MISSING
     lock_permissions: bool | None = None
 
     def to_dict(self) -> dict:
@@ -766,8 +766,8 @@ class PartialGuildTemplate:
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        description: str | None = MISSING,
+        name: str | MISSING | None = MISSING,
+        description: str | MISSING | None = MISSING,
     ) -> "GuildTemplate":
         """
         Edits the template's metadata.
@@ -944,17 +944,17 @@ class PartialScheduledEvent(PartialBase):
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        description: str | None = MISSING,
-        channel: "PartialChannel | int | None" = MISSING,
-        external_location: str | None = MISSING,
-        privacy_level: PrivacyLevelType | None = MISSING,
-        entity_type: ScheduledEventEntityType | None = MISSING,
-        status: ScheduledEventStatusType | None = MISSING,
-        start_time: datetime | timedelta | int | None = MISSING,
-        end_time: datetime | timedelta | int | None = MISSING,
-        image: File | bytes | None = MISSING,
-        recurrence_rule: "ScheduledEventRecurrenceRule | None" = MISSING,
+        name: str | MISSING | None = MISSING,
+        description: str | MISSING | None = MISSING,
+        channel: "PartialChannel | int | MISSING | None" = MISSING,
+        external_location: str | MISSING | None = MISSING,
+        privacy_level: PrivacyLevelType | MISSING | None = MISSING,
+        entity_type: ScheduledEventEntityType | MISSING | None = MISSING,
+        status: ScheduledEventStatusType | MISSING | None = MISSING,
+        start_time: datetime | timedelta | int | MISSING | None = MISSING,
+        end_time: datetime | timedelta | int | MISSING | None = MISSING,
+        image: File | bytes | MISSING | None = MISSING,
+        recurrence_rule: "ScheduledEventRecurrenceRule | MISSING | None" = MISSING,
         reason: str | None = None
     ) -> "ScheduledEvent":
         """
@@ -1693,8 +1693,8 @@ class PartialGuild(PartialBase):
     async def edit_incident_actions(
         self,
         *,
-        invites_disabled_until: datetime | timedelta | int | None = MISSING,
-        dms_disabled_until: datetime | timedelta | int | None = MISSING,
+        invites_disabled_until: datetime | timedelta | int | MISSING | None = MISSING,
+        dms_disabled_until: datetime | timedelta | int | MISSING | None = MISSING,
     ) -> "GuildIncidentsData":
         """
         Edits the guild's security incident actions.
@@ -1802,9 +1802,9 @@ class PartialGuild(PartialBase):
     async def edit_welcome_screen(
         self,
         *,
-        enabled: bool | None = MISSING,
-        description: str | None = MISSING,
-        welcome_channels: list["WelcomeScreenChannel"] | None = MISSING,
+        enabled: bool | MISSING | None = MISSING,
+        description: str | MISSING | None = MISSING,
+        welcome_channels: list["WelcomeScreenChannel"] | MISSING | None = MISSING,
         reason: str | None = None
     ) -> "WelcomeScreen":
         """
@@ -1859,8 +1859,8 @@ class PartialGuild(PartialBase):
     async def edit_widget(
         self,
         *,
-        enabled: bool | None = MISSING,
-        channel: "BaseChannel | PartialChannel | int | None" = MISSING,
+        enabled: bool | MISSING | None = MISSING,
+        channel: "BaseChannel | PartialChannel | int | MISSING | None" = MISSING,
         reason: str | None = None
     ) -> "GuildWidgetSettings":
         """
@@ -1935,10 +1935,10 @@ class PartialGuild(PartialBase):
     async def edit_onboarding(
         self,
         *,
-        prompts: list["OnboardingPrompt"] | None = MISSING,
-        default_channel_ids: list[Snowflake | int] | None = MISSING,
-        enabled: bool | None = MISSING,
-        mode: OnboardingMode | int | None = MISSING,
+        prompts: list["OnboardingPrompt"] | MISSING | None = MISSING,
+        default_channel_ids: list[Snowflake | int] | MISSING | None = MISSING,
+        enabled: bool | MISSING | None = MISSING,
+        mode: OnboardingMode | int | MISSING | None = MISSING,
         reason: str | None = None
     ) -> "GuildOnboarding":
         """
@@ -4017,26 +4017,26 @@ class PartialGuild(PartialBase):
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        verification_level: VerificationLevel | None = MISSING,
-        default_message_notifications: DefaultNotificationLevel | None = MISSING,
-        explicit_content_filter: ContentFilterLevel | None = MISSING,
-        afk_channel_id: "VoiceChannel | PartialChannel | int | None" = MISSING,
-        afk_timeout: int | None = MISSING,
-        icon: File | bytes | None = MISSING,
-        owner_id: "Member | PartialMember | int | None" = MISSING,
-        splash: File | bytes | None = MISSING,
-        discovery_splash: File | None = MISSING,
-        banner: File | bytes | None = MISSING,
-        system_channel_id: "TextChannel | PartialChannel | int | None" = MISSING,
-        system_channel_flags: SystemChannelFlags | None = MISSING,
-        rules_channel_id: "TextChannel | PartialChannel | int | None" = MISSING,
-        public_updates_channel_id: "TextChannel | PartialChannel | int | None" = MISSING,
-        preferred_locale: str | None = MISSING,
-        description: str | None = MISSING,
-        features: list[str] | None = MISSING,
-        premium_progress_bar_enabled: bool | None = MISSING,
-        safety_alerts_channel_id: "TextChannel | PartialChannel | int | None" = MISSING,
+        name: str | MISSING | None = MISSING,
+        verification_level: VerificationLevel | MISSING | None = MISSING,
+        default_message_notifications: DefaultNotificationLevel | MISSING | None = MISSING,
+        explicit_content_filter: ContentFilterLevel | MISSING | None = MISSING,
+        afk_channel_id: "VoiceChannel | PartialChannel | int | MISSING | None" = MISSING,
+        afk_timeout: int | MISSING | None = MISSING,
+        icon: File | bytes | MISSING | None = MISSING,
+        owner_id: "Member | PartialMember | int | MISSING | None" = MISSING,
+        splash: File | bytes | MISSING | None = MISSING,
+        discovery_splash: File | MISSING | None = MISSING,
+        banner: File | bytes | MISSING | None = MISSING,
+        system_channel_id: "TextChannel | PartialChannel | int | MISSING | None" = MISSING,
+        system_channel_flags: SystemChannelFlags | MISSING | None = MISSING,
+        rules_channel_id: "TextChannel | PartialChannel | int | MISSING | None" = MISSING,
+        public_updates_channel_id: "TextChannel | PartialChannel | int | MISSING | None" = MISSING,
+        preferred_locale: str | MISSING | None = MISSING,
+        description: str | MISSING | None = MISSING,
+        features: list[str] | MISSING | None = MISSING,
+        premium_progress_bar_enabled: bool | MISSING | None = MISSING,
+        safety_alerts_channel_id: "TextChannel | PartialChannel | int | MISSING | None" = MISSING,
         reason: str | None = None
     ) -> "PartialGuild":
         """

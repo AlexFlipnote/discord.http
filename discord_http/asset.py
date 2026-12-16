@@ -116,8 +116,8 @@ class Asset:
     def replace(
         self,
         *,
-        size: int = MISSING,
-        format: AssetFormatTypes = MISSING  # ruff: ignore[builtin-parameter-shadowing]
+        size: int | MISSING = MISSING,
+        format: AssetFormatTypes | MISSING = MISSING  # ruff: ignore[builtin-parameter-shadowing]
     ) -> Self:
         """
         Replace the asset with new values.

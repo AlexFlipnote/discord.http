@@ -288,23 +288,23 @@ class PartialUser(PartialBase):
 
     async def send(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        channel_id: int | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
-        view: View | None = MISSING,
+        channel_id: int | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
         tts: bool | None = False,
         type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
-        flags: MessageFlags | None = MISSING,
-        allowed_mentions: AllowedMentions | None = MISSING,
-        poll: "Poll | None" = MISSING,
-        stickers: list["PartialSticker | Snowflake | int"] | None = MISSING,
-        nonce: int | str | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        poll: "Poll | MISSING | None" = MISSING,
+        stickers: list["PartialSticker | Snowflake | int"] | MISSING | None = MISSING,
+        nonce: int | str | MISSING | None = MISSING,
         enforce_nonce: bool = False,
-        shared_client_theme: "SharedClientTheme | None" = MISSING,
+        shared_client_theme: "SharedClientTheme | MISSING | None" = MISSING,
         delete_after: float | None = None
     ) -> "Message":
         """
@@ -414,9 +414,9 @@ class PartialUser(PartialBase):
     async def edit(
         self,
         *,
-        username: str | None = MISSING,
-        avatar: bytes | None = MISSING,
-        banner: bytes | None = MISSING,
+        username: str | MISSING | None = MISSING,
+        avatar: bytes | MISSING | None = MISSING,
+        banner: bytes | MISSING | None = MISSING,
     ) -> "User":
         """
         Edit the user (only works for the current bot).
@@ -1093,19 +1093,19 @@ class Application(PartialBase):
     async def edit(
         self,
         *,
-        custom_install_url: str | None = MISSING,
-        description: str | None = MISSING,
-        role_connections_verification_url: str | None = MISSING,
-        install_params: dict | None = MISSING,
-        integration_types_config: dict | None = MISSING,
-        flags: ApplicationFlags | int | None = MISSING,
-        icon: File | bytes | None = MISSING,
-        cover_image: File | bytes | None = MISSING,
-        interactions_endpoint_url: str | None = MISSING,
-        tags: list[str] | None = MISSING,
-        event_webhooks_url: str | None = MISSING,
-        event_webhooks_status: ApplicationEventWebhookStatus | int | None = MISSING,
-        event_webhooks_types: list[str] | None = MISSING,
+        custom_install_url: str | MISSING | None = MISSING,
+        description: str | MISSING | None = MISSING,
+        role_connections_verification_url: str | MISSING | None = MISSING,
+        install_params: dict | MISSING | None = MISSING,
+        integration_types_config: dict | MISSING | None = MISSING,
+        flags: ApplicationFlags | int | MISSING | None = MISSING,
+        icon: File | bytes | MISSING | None = MISSING,
+        cover_image: File | bytes | MISSING | None = MISSING,
+        interactions_endpoint_url: str | MISSING | None = MISSING,
+        tags: list[str] | MISSING | None = MISSING,
+        event_webhooks_url: str | MISSING | None = MISSING,
+        event_webhooks_status: ApplicationEventWebhookStatus | int | MISSING | None = MISSING,
+        event_webhooks_types: list[str] | MISSING | None = MISSING,
     ) -> "Application":
         """
         Edit the current application.

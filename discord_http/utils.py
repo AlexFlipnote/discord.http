@@ -1,4 +1,5 @@
 import binascii
+import builtins
 import io
 import logging
 import orjson
@@ -13,11 +14,10 @@ import zlib
 
 from aiohttp import MultipartWriter
 from base64 import b64encode
-from collections.abc import Iterator
 from datetime import datetime, timedelta, UTC
 from time import perf_counter
 from types import TracebackType, UnionType
-from typing import Any, TYPE_CHECKING, get_origin, get_args, Union
+from typing import Any, Self, TYPE_CHECKING, get_origin, get_args, Union
 from urllib.parse import (
     urlparse, parse_qs, urlencode, urlunparse,
     ParseResult, unquote, urljoin,
@@ -1471,57 +1471,55 @@ class DiscordTimestamp:
         return self._fmt("R")
 
 
-class _MissingType:
-    """
-    A class to represent a missing value in a dictionary.
+if TYPE_CHECKING:
+    # Type checkers only understand sentinels from here (pyright only knows the capitalised name)
+    from typing_extensions import Sentinel as sentinel  # noqa: N813
+elif hasattr(builtins, "sentinel"):  # 3.15+
+    sentinel = builtins.sentinel
+else:
+    class sentinel:  # noqa: N801
+        """
+        A unique marker value, a small runtime version of PEP 661's `sentinel`.
 
-    This is used in favour of accepting None as a value
+        Python 3.15 has this built-in, and type checkers read the
+        `typing_extensions` version above, so only the runtime part lives here.
+        """
 
-    It is also filled with a bunch of methods to make it
-    more compatible with other types and keep type checkers happy
-    """
+        __slots__ = ("_name", "_repr")
 
-    __slots__ = ("id",)
+        def __init__(self, name: str, /, *, repr: str | None = None) -> None:  # noqa: A002
+            self._name = name
+            self._repr = repr if repr is not None else name
 
-    def __init__(self) -> None:
-        self.id: int = -1
-        """ The id of the missing value, defaults to -1. """
+        def __init_subclass__(cls) -> None:
+            raise TypeError("sentinel cannot be subclassed")
 
-    def __hash__(self) -> int:
-        return 0
+        def __repr__(self) -> str:
+            return self._repr
 
-    def __str__(self) -> str:
-        return ""
+        def __reduce__(self) -> str:
+            # Pickles as a reference to the module level name, keeping it a singleton
+            return self._name
 
-    def __int__(self) -> int:
-        return -1
+        def __copy__(self) -> Self:
+            return self
 
-    def __next__(self) -> None:
-        return None
+        def __deepcopy__(self, memo: dict) -> Self:
+            return self
 
-    def __iter__(self) -> Iterator:
-        return self
+        def __or__(self, other: Any) -> Any:  # noqa: ANN401
+            return Union[self, other]  # noqa: UP007, `self | other` would call this again
 
-    def __dict__(self) -> dict:
-        return {}
-
-    def items(self) -> dict:
-        return {}
-
-    def __bytes__(self) -> bytes:
-        return b""
-
-    def __eq__(self, other) -> bool:  # ruff: ignore[unannotated-parameter]
-        return isinstance(other, _MissingType)
-
-    def __bool__(self) -> bool:
-        return False
-
-    def __repr__(self) -> str:
-        return "<MISSING>"
+        def __ror__(self, other: Any) -> Any:  # noqa: ANN401
+            return Union[other, self]  # noqa: UP007
 
 
-MISSING: Any = _MissingType()
+MISSING = sentinel("MISSING", repr="<MISSING>")
+"""
+Marks an argument that was not given, to tell it apart from `None`.
+
+Use it in type hints as well, e.g. `name: str | MISSING | None = MISSING`.
+"""
 
 
 class CustomFormatter(logging.Formatter):

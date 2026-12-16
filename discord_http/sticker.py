@@ -89,9 +89,9 @@ class PartialSticker(PartialBase):
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        description: str | None = MISSING,
-        tags: str | None = MISSING,
+        name: str | MISSING | None = MISSING,
+        description: str | MISSING | None = MISSING,
+        tags: str | MISSING | None = MISSING,
         guild_id: int | None = None,
         reason: str | None = None
     ) -> "Sticker":
@@ -252,9 +252,9 @@ class Sticker(PartialSticker):
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        description: str | None = MISSING,
-        tags: str | None = MISSING,
+        name: str | MISSING | None = MISSING,
+        description: str | MISSING | None = MISSING,
+        tags: str | MISSING | None = MISSING,
         reason: str | None = None
     ) -> "Sticker":  # ty: ignore[incompatible-method-override]
         """

@@ -3,7 +3,7 @@ import time
 import unittest
 
 from datetime import datetime, timedelta, UTC
-from typing import Optional
+from typing import Optional, get_args
 
 from discord_http import utils, Snowflake, MISSING
 
@@ -222,12 +222,20 @@ class TestDiscordTimestampAndMissing(unittest.TestCase):
             utils.DiscordTimestamp("bad")  # type: ignore[arg-type]
 
     def test_missing_behaves_like_sentinel(self) -> None:
-        self.assertFalse(bool(MISSING))
-        self.assertEqual(str(MISSING), "")
-        self.assertEqual(int(MISSING), -1)
-        self.assertEqual(bytes(MISSING), b"")
+        import copy
+        import pickle
+
         self.assertEqual(repr(MISSING), "<MISSING>")
-        self.assertIsNone(next(iter(MISSING)))
+        self.assertIs(copy.copy(MISSING), MISSING)
+        self.assertIs(copy.deepcopy(MISSING), MISSING)
+        self.assertIs(pickle.loads(pickle.dumps(MISSING)), MISSING)
+        self.assertIsInstance(MISSING, utils.sentinel)
+
+        # Usable in runtime-evaluated type hints
+        self.assertIn(MISSING, get_args(str | MISSING | None))
+
+        with self.assertRaises(TypeError):
+            type("Sub", (utils.sentinel,), {})
 
 
 class TestBenchmarkEntry(unittest.TestCase):

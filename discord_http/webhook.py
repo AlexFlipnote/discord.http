@@ -68,71 +68,71 @@ class PartialWebhook(PartialBase):
     @overload
     async def send(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        username: str | None = MISSING,
-        avatar_url: str | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
+        username: str | MISSING | None = MISSING,
+        avatar_url: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
         ephemeral: bool | None = False,
-        view: View | None = MISSING,
+        view: View | MISSING | None = MISSING,
         type: ResponseType | int = 4,
-        allowed_mentions: AllowedMentions | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
         wait: Literal[False],
-        flags: MessageFlags | None = MISSING,
-        thread_id: int | None = MISSING,
-        thread_name: str | None = MISSING,
-        applied_tags: list[Snowflake | int] | None = MISSING,
-        poll: "Poll | None" = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        thread_id: int | MISSING | None = MISSING,
+        thread_name: str | MISSING | None = MISSING,
+        applied_tags: list[Snowflake | int] | MISSING | None = MISSING,
+        poll: "Poll | MISSING | None" = MISSING,
     ) -> None:
         ...
 
     @overload
     async def send(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        username: str | None = MISSING,
-        avatar_url: str | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
+        username: str | MISSING | None = MISSING,
+        avatar_url: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
         ephemeral: bool | None = False,
-        view: View | None = MISSING,
+        view: View | MISSING | None = MISSING,
         type: ResponseType | int = 4,
-        allowed_mentions: AllowedMentions | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
         wait: bool = True,
-        flags: MessageFlags | None = MISSING,
-        thread_id: int | None = MISSING,
-        thread_name: str | None = MISSING,
-        applied_tags: list[Snowflake | int] | None = MISSING,
-        poll: "Poll | None" = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        thread_id: int | MISSING | None = MISSING,
+        thread_name: str | MISSING | None = MISSING,
+        applied_tags: list[Snowflake | int] | MISSING | None = MISSING,
+        poll: "Poll | MISSING | None" = MISSING,
     ) -> "WebhookMessage":
         ...
 
     async def send(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        username: str | None = MISSING,
-        avatar_url: str | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
+        username: str | MISSING | None = MISSING,
+        avatar_url: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
         ephemeral: bool | None = False,
-        view: View | None = MISSING,
+        view: View | MISSING | None = MISSING,
         type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
-        allowed_mentions: AllowedMentions | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
         wait: bool = True,
-        flags: MessageFlags | None = MISSING,
-        thread_id: int | None = MISSING,
-        thread_name: str | None = MISSING,
-        applied_tags: list[Snowflake | int] | None = MISSING,
-        poll: "Poll | None" = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        thread_id: int | MISSING | None = MISSING,
+        thread_name: str | MISSING | None = MISSING,
+        applied_tags: list[Snowflake | int] | MISSING | None = MISSING,
+        poll: "Poll | MISSING | None" = MISSING,
     ) -> "WebhookMessage | None":
         """
         Send a message with the webhook.
@@ -261,7 +261,7 @@ class PartialWebhook(PartialBase):
         payload: dict,
         *,
         wait: bool = True,
-        thread_id: int | None = MISSING,
+        thread_id: int | MISSING | None = MISSING,
     ) -> None:
         """
         Send a Slack-compatible webhook.
@@ -303,7 +303,7 @@ class PartialWebhook(PartialBase):
         payload: dict,
         *,
         wait: bool = True,
-        thread_id: int | None = MISSING,
+        thread_id: int | MISSING | None = MISSING,
     ) -> None:
         """
         Send a GitHub-compatible webhook.
@@ -373,9 +373,9 @@ class PartialWebhook(PartialBase):
     async def edit(
         self,
         *,
-        name: str | None = MISSING,
-        avatar: File | bytes | None = MISSING,
-        channel_id: int | None = MISSING,
+        name: str | MISSING | None = MISSING,
+        avatar: File | bytes | MISSING | None = MISSING,
+        channel_id: int | MISSING | None = MISSING,
         reason: str | None = None
     ) -> "Webhook":
         """

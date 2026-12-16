@@ -34,7 +34,7 @@ Implementation Order
     from datetime import datetime
     from typing import TYPE_CHECKING
 
-    from .utils import MISSING
+    from . import utils
 
     if TYPE_CHECKING:
         from .client import Client
@@ -100,7 +100,7 @@ When the same exception can be raised for several reasons, list each reason as a
 
 .. code-block:: python
 
-    async def edit(self, *, request_to_speak_timestamp: datetime | None = MISSING) -> None:
+    async def edit(self, *, request_to_speak_timestamp: datetime | MISSING | None = MISSING) -> None:
         """
         Updates the voice state of the member.
 
@@ -364,9 +364,15 @@ This only applies to methods that send data to Discord.
 Objects that users build before sending, such as components, embeds and modals, use ``None`` as the default instead,
 since an unset field there always means *"leave it out of the payload"* and there is nothing to clear.
 
+``MISSING`` is a sentinel (`PEP 661 <https://peps.python.org/pep-0661/>`_), so it is also its own type.
+Add it to the type hint of every parameter that defaults to it, before ``None``, and compare it with ``is`` / ``is not``.
+It is truthy, so never test it with ``if value:``.
+In each module, bind it with ``MISSING = utils.MISSING`` rather than ``from .utils import MISSING``,
+as some type checkers only recognise the sentinel that way.
+
 .. code-block:: python
 
-    async def edit(self, *, name: str | None = MISSING, reason: str | None = None) -> "Role":
+    async def edit(self, *, name: str | MISSING | None = MISSING, reason: str | None = None) -> "Role":
         """ ... """
         payload = {}
 

@@ -248,43 +248,43 @@ class MessageResponse(BaseResponse):
 
     def __init__(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        attachment: File | None = MISSING,
-        attachments: list[File] | None = MISSING,
-        view: View | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        attachment: File | MISSING | None = MISSING,
+        attachments: list[File] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
         tts: bool | None = False,
-        allowed_mentions: AllowedMentions | None = MISSING,
-        message_reference: "MessageReference | None" = MISSING,
-        poll: "Poll | None" = MISSING,
+        allowed_mentions: AllowedMentions | MISSING | None = MISSING,
+        message_reference: "MessageReference | MISSING | None" = MISSING,
+        poll: "Poll | MISSING | None" = MISSING,
         type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
         ephemeral: bool | None = False,
-        flags: MessageFlags | None = MISSING,
-        stickers: "list[PartialSticker | Snowflake | int] | None" = MISSING,
-        nonce: int | str | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        stickers: "list[PartialSticker | Snowflake | int] | MISSING | None" = MISSING,
+        nonce: int | str | MISSING | None = MISSING,
         enforce_nonce: bool = False,
-        shared_client_theme: "SharedClientTheme | None" = MISSING,
+        shared_client_theme: "SharedClientTheme | MISSING | None" = MISSING,
     ):
-        self.content: str | None = content
+        self.content: str | MISSING | None = content
         """ The content of the message. """
 
-        self.files: list[File] | None = files
+        self.files: list[File] | MISSING | None = files
         """ The files to be sent with the message. A single file may be passed via `file` instead. """
 
-        self.embeds: list[Embed] = embeds if embeds is not None else []
+        self.embeds: list[Embed] | MISSING = embeds if embeds is not None else []
         """ The embeds to be sent with the message. A single embed may be passed via `embed` instead. """
 
-        self.attachments: list[File] | None = attachments
+        self.attachments: list[File] | MISSING | None = attachments
         """ The attachments to be sent with the message. A single attachment may be passed via `attachment` instead. """
 
         self.ephemeral: bool | None = ephemeral
         """ Whether the message should be ephemeral or not. """
 
-        self.view: View | None = view
+        self.view: View | MISSING | None = view
         """ A view to be sent with the message. """
 
         self.tts: bool | None = tts
@@ -293,28 +293,28 @@ class MessageResponse(BaseResponse):
         self.type: ResponseType | int = type
         """ The type of the response. Defaults to `ResponseType.message`. """
 
-        self.allowed_mentions: AllowedMentions | None = allowed_mentions
+        self.allowed_mentions: AllowedMentions | MISSING | None = allowed_mentions
         """ Allowed mentions for the message. """
 
-        self.message_reference: "MessageReference | None" = message_reference
+        self.message_reference: "MessageReference | MISSING | None" = message_reference
         """ A reference to another message, if applicable. """
 
-        self.poll: "Poll | None" = poll
+        self.poll: "Poll | MISSING | None" = poll
         """ A poll to be sent with the message. """
 
-        self.flags: MessageFlags = flags or MessageFlags(0)
+        self.flags: MessageFlags = MessageFlags(0) if flags is None or flags is MISSING else flags
         """ Flags for the message response. """
 
-        self.stickers: "list[PartialSticker | Snowflake | int] | None" = stickers
+        self.stickers: "list[PartialSticker | Snowflake | int] | MISSING | None" = stickers
         """ Stickers from the guild to be sent with the message. """
 
-        self.nonce: int | str | None = nonce
+        self.nonce: int | str | MISSING | None = nonce
         """ A nonce to verify the message was sent. """
 
         self.enforce_nonce: bool = enforce_nonce
         """ Whether the nonce should be checked for uniqueness. """
 
-        self.shared_client_theme: "SharedClientTheme | None" = shared_client_theme
+        self.shared_client_theme: "SharedClientTheme | MISSING | None" = shared_client_theme
         """ A client theme to be shared with the message. """
 
         if file is not MISSING and files is not MISSING:

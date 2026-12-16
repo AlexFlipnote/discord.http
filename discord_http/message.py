@@ -1092,7 +1092,7 @@ class Attachment:
     async def to_file(
         self,
         *,
-        filename: str | None = MISSING,
+        filename: str | MISSING | None = MISSING,
         spoiler: bool = False
     ) -> File:
         """
@@ -1361,14 +1361,14 @@ class PartialMessage(PartialBase):
     async def edit(
         self,
         *,
-        content: str | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        view: View | None = MISSING,
-        attachment: File | None = MISSING,
-        attachments: list[File] | None = MISSING,
-        allowed_mentions: AllowedMentions | None = MISSING,
-        flags: MessageFlags | None = MISSING
+        content: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
+        attachment: File | MISSING | None = MISSING,
+        attachments: list[File] | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | MISSING | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING
     ) -> "Message":
         """
         Edit the message.
@@ -1471,20 +1471,20 @@ class PartialMessage(PartialBase):
 
     async def reply(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
-        view: View | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
         tts: bool | None = False,
-        flags: MessageFlags | None = MISSING,
-        allowed_mentions: AllowedMentions | None = MISSING,
-        stickers: list[PartialSticker | Snowflake | int] | None = MISSING,
-        nonce: int | str | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        stickers: list[PartialSticker | Snowflake | int] | MISSING | None = MISSING,
+        nonce: int | str | MISSING | None = MISSING,
         enforce_nonce: bool = False,
-        shared_client_theme: SharedClientTheme | None = MISSING,
+        shared_client_theme: SharedClientTheme | MISSING | None = MISSING,
         delete_after: float | None = None
     ) -> "Message":
         """
@@ -2292,14 +2292,14 @@ class WebhookMessage(Message):
     async def edit(
         self,
         *,
-        content: str | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        attachment: File | None = MISSING,
-        attachments: list[File] | None = MISSING,
-        view: View | None = MISSING,
-        flags: MessageFlags | None = MISSING,
-        allowed_mentions: AllowedMentions | None = MISSING
+        content: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        attachment: File | MISSING | None = MISSING,
+        attachments: list[File] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | MISSING | None = MISSING
     ) -> "WebhookMessage":
         """
         Edit the webhook message.

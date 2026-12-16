@@ -274,7 +274,7 @@ class InteractionResponse:
         self,
         thinking: bool = False,
         ephemeral: bool = False,
-        flags: MessageFlags | None = MISSING,
+        flags: MessageFlags | None = None,
         call_after: Callable | None = None
     ) -> DeferResponse:
         """
@@ -357,19 +357,19 @@ class InteractionResponse:
 
     def send_message(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
         ephemeral: bool | None = False,
-        view: View | None = MISSING,
+        view: View | MISSING | None = MISSING,
         tts: bool | None = False,
         type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
-        allowed_mentions: AllowedMentions | None = MISSING,
-        poll: Poll | None = MISSING,
-        flags: MessageFlags | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        poll: Poll | MISSING | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
         call_after: Callable | None = None
     ) -> MessageResponse:
         """
@@ -439,14 +439,14 @@ class InteractionResponse:
     def edit_message(
         self,
         *,
-        content: str | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        view: View | None = MISSING,
-        attachment: File | None = MISSING,
-        attachments: list[File] | None = MISSING,
-        allowed_mentions: AllowedMentions | None = MISSING,
-        flags: MessageFlags | None = MISSING,
+        content: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
+        attachment: File | MISSING | None = MISSING,
+        attachments: list[File] | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        flags: MessageFlags | MISSING | None = MISSING,
         call_after: Callable | None = None
     ) -> MessageResponse:
         """
@@ -1005,19 +1005,19 @@ class Context:
 
     async def send(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
         ephemeral: bool | None = False,
-        view: View | None = MISSING,
+        view: View | MISSING | None = MISSING,
         tts: bool | None = False,
         type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
-        allowed_mentions: AllowedMentions | None = MISSING,
-        poll: Poll | None = MISSING,
-        flags: MessageFlags | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        poll: Poll | MISSING | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
         delete_after: float | None = None
     ) -> WebhookMessage:
         """
@@ -1140,19 +1140,19 @@ class Context:
 
     async def create_followup_response(
         self,
-        content: str | None = MISSING,
+        content: str | MISSING | None = MISSING,
         *,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        file: File | None = MISSING,
-        files: list[File] | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        file: File | MISSING | None = MISSING,
+        files: list[File] | MISSING | None = MISSING,
         ephemeral: bool | None = False,
-        view: View | None = MISSING,
+        view: View | MISSING | None = MISSING,
         tts: bool | None = False,
         type: ResponseType | int = 4,  # ruff: ignore[builtin-parameter-shadowing]
-        allowed_mentions: AllowedMentions | None = MISSING,
-        poll: Poll | None = MISSING,
-        flags: MessageFlags | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        poll: Poll | MISSING | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
         delete_after: float | None = None
     ) -> WebhookMessage:
         """
@@ -1256,14 +1256,14 @@ class Context:
     async def edit_original_response(
         self,
         *,
-        content: str | None = MISSING,
-        embed: Embed | None = MISSING,
-        embeds: list[Embed] | None = MISSING,
-        view: View | None = MISSING,
-        attachment: File | None = MISSING,
-        attachments: list[File] | None = MISSING,
-        allowed_mentions: AllowedMentions | None = MISSING,
-        flags: MessageFlags | None = MISSING,
+        content: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        view: View | MISSING | None = MISSING,
+        attachment: File | MISSING | None = MISSING,
+        attachments: list[File] | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | None = None,
+        flags: MessageFlags | MISSING | None = MISSING,
     ) -> WebhookMessage:
         """ Edit the original response to the interaction. """
         payload = MessageResponse(
