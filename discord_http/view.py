@@ -41,17 +41,6 @@ _components_action_row = (
     ComponentType.overflow_menu,
 )
 
-# Components that can be put loose in a view
-_components_loose = (
-    ComponentType.button,
-    ComponentType.string_select,
-    ComponentType.user_select,
-    ComponentType.role_select,
-    ComponentType.mentionable_select,
-    ComponentType.channel_select,
-    ComponentType.overflow_menu,
-)
-
 _components_v2 = (
     ComponentType.action_row,
     ComponentType.section,
@@ -2508,19 +2497,19 @@ def _build_items(items: "Iterable[Item | str]") -> list[Item]:
     for g in items:
         g = _as_item(g)
 
-        if g.type not in _components_loose:
-            built.append(g)
+        if isinstance(g, Select):
+            built.append(ActionRow(g))
             row = None
 
-        elif g.type in _select_types:
-            built.append(ActionRow(g))  # ty: ignore[invalid-argument-type]
-            row = None
-
-        else:
+        elif isinstance(g, Button | OverflowMenuComponent):
             if row is None or len(row.components) >= 5:
                 row = ActionRow()
                 built.append(row)
-            row.components.append(g)  # ty: ignore[invalid-argument-type]
+            row.components.append(g)
+
+        else:
+            built.append(g)
+            row = None
 
     return built
 
@@ -3227,8 +3216,9 @@ class View(InteractionStorage):
                 return ctx.response.edit_message(view=view.disable_all())
         """
         for node in self.walk():
-            if hasattr(node, "disabled"):
-                node.disabled = disabled  # ty: ignore[invalid-assignment]
+            # The only components that can be disabled
+            if isinstance(node, Button | Select | MenuActionItem):
+                node.disabled = disabled
 
         return self
 

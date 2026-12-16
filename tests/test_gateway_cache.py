@@ -5,9 +5,11 @@ from types import SimpleNamespace
 from discord_http.gateway.activity import ActivityAssets
 from discord_http.gateway.cache import Cache
 from discord_http.gateway.flags import GatewayCacheFlags
+from discord_http.guild import Guild
 
 
-class FakeGuild:
+class FakeGuild(Guild):
+    # A real Guild subclass, so the cache treats it as a full guild, but without the payload parsing
     def __init__(self, id=1):
         self.id = id
         self.member_count = 10

@@ -5,7 +5,7 @@ import weakref
 from typing import TYPE_CHECKING
 
 from ..channel import BaseChannel
-from ..guild import PartialGuild
+from ..guild import Guild, PartialGuild
 from ..member import Member, PartialMember
 from ..user import User
 from ..voice import VoiceState, PartialVoiceState
@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from ..channel import PartialChannel
     from ..client import Client
     from ..emoji import Emoji
-    from ..guild import Guild
     from ..role import PartialRole, Role
     from ..sticker import Sticker
 
@@ -510,7 +509,9 @@ class Cache:
             # Guild is not cached, nothing to update
             return
 
-        guild._update(data)  # ty: ignore[missing-attribute]
+        # With the guilds flag the cache holds full guilds, partials only exist without it
+        if isinstance(guild, Guild):
+            guild._update(data)
 
     def update_voice_state(self, voice_state: "VoiceState") -> None:
         """

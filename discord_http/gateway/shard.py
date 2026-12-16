@@ -328,8 +328,11 @@ class Shard:
         self.ws: ClientWebSocketResponse | None = None
         """ The websocket connection for the shard, if any. """
 
-        # Session was already made before, the type checker is wrong
-        self.session: ClientSession = self.bot.state.http.session  # ty: ignore[invalid-assignment]
+        session = self.bot.state.http.session
+        if session is None:
+            raise RuntimeError("The HTTP session has to be created before any shard is made")
+
+        self.session: ClientSession = session
         """ The HTTP session for the shard. """
 
         self.parser: Parser = Parser(bot)

@@ -56,6 +56,10 @@ class _Session:
 
 
 def _shard(session: object = None, *, debug_events: bool = False) -> tuple[Shard, list]:
+    # A shard needs the HTTP session to exist, like it always does once the bot has started
+    if session is None:
+        session = _Session([])
+
     dispatched: list[tuple[str, tuple]] = []
     bot = SimpleNamespace(
         state=SimpleNamespace(
