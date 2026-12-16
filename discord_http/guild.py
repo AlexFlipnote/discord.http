@@ -2632,7 +2632,7 @@ class PartialGuild(PartialBase):
             "mentionable": mentionable
         }
 
-        colour = color or colour
+        colour = color if color is not None else colour
         if colour is not None:
             if isinstance(colour, tuple):
                 payload["colors"] = {}

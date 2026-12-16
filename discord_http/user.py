@@ -603,7 +603,7 @@ class User(PartialUser):
     def accent_colour(self) -> Colour | None:
         """ The accent colour of the user, if any. """
         accent_colour = self._extra.accent_colour if self._extra else None
-        if not accent_colour:
+        if accent_colour is None:
             return None
         return Colour(accent_colour)
 

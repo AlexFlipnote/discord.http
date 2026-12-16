@@ -223,7 +223,7 @@ class PartialRole(PartialBase):
         if name is not MISSING:
             payload["name"] = name
 
-        colour = color or colour
+        colour = color if color is not MISSING else colour
         if colour is not MISSING:
             if isinstance(colour, tuple):
                 payload["colors"] = {}

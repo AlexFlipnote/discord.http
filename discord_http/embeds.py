@@ -264,7 +264,7 @@ class Embed:
         -------
             Returns the embed you are editing
         """
-        self.colour = Colour(int(value)) if value else None
+        self.colour = Colour(int(value)) if value is not None else None
         return self
 
     def remove_colour(self) -> Self:
@@ -605,7 +605,7 @@ class Embed:
             embed["url"] = self.url
         if self.author:
             embed["author"] = self.author.to_dict()
-        if self.colour:
+        if self.colour is not None:
             embed["color"] = int(self.colour)
         if self.footer:
             embed["footer"] = self.footer.to_dict()

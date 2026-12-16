@@ -4,6 +4,7 @@ import random
 
 from collections.abc import Callable
 from enum import Enum as _Enum
+from types import NotImplementedType
 from typing import Any, Self
 
 __all__ = (
@@ -239,7 +240,7 @@ class BaseEnum(_Enum):
         """ Return a dictionary mapping names to values. """
         return {m.name: m.value for m in cls}
 
-    def _dispatch(self, other: object, op_name: str) -> bool:
+    def _dispatch(self, other: object, op_name: str) -> bool | NotImplementedType:
         """
         Internal helper to handle comparisons.
 

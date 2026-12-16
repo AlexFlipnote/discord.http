@@ -55,6 +55,9 @@ packages = [
   "discord_http.voice",
 ]
 
+[tool.setuptools.package-data]
+discord_http = ["py.typed"]
+
 [tool.setuptools.dynamic]
 version = {attr = "discord_http.__version__"}
 readme = {file = ["README.md"]}

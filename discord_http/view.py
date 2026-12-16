@@ -3468,7 +3468,7 @@ class View(InteractionStorage):
                 for c in comp.get("components", []):
                     sect_comps.append(_v2_resolver(c))
                 kwargs: dict[str, Any] = {}
-                if comp.get("accent_color", None):
+                if comp.get("accent_color", None) is not None:
                     kwargs["colour"] = Colour(comp["accent_color"])
                 if comp.get("spoiler", None):
                     kwargs["spoiler"] = bool(comp["spoiler"])
