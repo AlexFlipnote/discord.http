@@ -124,7 +124,7 @@ async def test_benchmark(ctx: Context):
 
         benchmark_summary = ctx.benchmark.create_summary()
         await ctx.edit_original_response(
-            content=f"## Benchmark results:\n{benchmark_summary}"
+            content=f"## Benchmark results:\n```\n{benchmark_summary}\n```"
         )
 
     return ctx.response.defer(

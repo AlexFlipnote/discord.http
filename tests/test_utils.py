@@ -1,4 +1,5 @@
 import base64
+import time
 import unittest
 
 from datetime import datetime, timedelta, UTC
@@ -231,202 +232,149 @@ class TestDiscordTimestampAndMissing(unittest.TestCase):
 
 class TestBenchmarkEntry(unittest.TestCase):
     def test_initial_state(self):
-        entry = utils.BenchmarkEntry()
-        self.assertFalse(entry.internal)
+        entry = utils.Benchmark().measure("step")
+        self.assertEqual(entry.name, "step")
+        self.assertIsNone(entry.detail)
         self.assertIsNone(entry.created_at)
         self.assertIsNone(entry.finished_at)
-        self.assertIsNone(entry._start_perf)
-        self.assertIsNone(entry._end_perf)
-
-    def test_internal_flag(self):
-        entry = utils.BenchmarkEntry(internal=True)
-        self.assertTrue(entry.internal)
-
-    def test_elapsed_before_start_returns_zero(self):
-        entry = utils.BenchmarkEntry()
         self.assertEqual(entry.elapsed, 0.0)
+        self.assertEqual(entry.offset, 0.0)
+        self.assertFalse(entry.is_complete())
 
-    def test_elapsed_after_start_is_positive(self):
-        entry = utils.BenchmarkEntry()
+    def test_elapsed_counts_up_while_running(self):
+        entry = utils.Benchmark().measure("step")
         entry.start()
         self.assertGreater(entry.elapsed, 0.0)
-        self.assertIsNone(entry._end_perf)
-
-    def test_elapsed_after_stop_is_fixed(self):
-        entry = utils.BenchmarkEntry()
-        entry.start()
-        entry.stop()
-        first = entry.elapsed
-        second = entry.elapsed
-        self.assertEqual(first, second)
-        self.assertGreater(first, 0.0)
-
-    def test_is_complete(self):
-        entry = utils.BenchmarkEntry()
         self.assertFalse(entry.is_complete())
+
+    def test_elapsed_is_fixed_after_stop(self):
+        entry = utils.Benchmark().measure("step")
         entry.start()
-        self.assertFalse(entry.is_complete())
         entry.stop()
         self.assertTrue(entry.is_complete())
+        self.assertEqual(entry.elapsed, entry.elapsed)
 
-    def test_start_sets_created_at(self):
-        entry = utils.BenchmarkEntry()
-        entry.start()
-        self.assertIsNotNone(entry.created_at)
-
-    def test_stop_sets_finished_at(self):
-        entry = utils.BenchmarkEntry()
-        entry.start()
-        entry.stop()
-        self.assertIsNotNone(entry.finished_at)
-
-    def test_context_manager_completes_entry(self):
-        entry = utils.BenchmarkEntry()
-        with entry:
-            pass
-        self.assertTrue(entry.is_complete())
-
-    def test_context_manager_returns_self(self):
-        entry = utils.BenchmarkEntry()
+    def test_context_manager_completes_and_returns_entry(self):
+        entry = utils.Benchmark().measure("step")
         with entry as e:
             self.assertIs(e, entry)
+        self.assertTrue(entry.is_complete())
+        self.assertIsNotNone(entry.created_at)
+        self.assertIsNotNone(entry.finished_at)
 
-    def test_repr_contains_internal_and_elapsed(self):
-        entry = utils.BenchmarkEntry(internal=True)
-        r = repr(entry)
-        self.assertIn("internal=True", r)
-        self.assertIn("elapsed=", r)
-
-    def test_format_returns_string(self):
-        entry = utils.BenchmarkEntry()
-        with entry:
-            pass
-        self.assertIsInstance(entry.format(), str)
-
-    def test_to_dict_before_start(self):
-        entry = utils.BenchmarkEntry()
-        d = entry.to_dict()
-        self.assertEqual(d["elapsed"], 0.0)
-        self.assertIsNone(d["start_iso"])
-        self.assertIsNone(d["end_iso"])
-        self.assertIsInstance(d["human"], str)
-
-    def test_to_dict_after_complete(self):
-        entry = utils.BenchmarkEntry()
-        with entry:
-            pass
-        d = entry.to_dict()
-        # An empty block can measure 0.0 on clocks with coarse resolution, like on Windows
-        self.assertGreaterEqual(d["elapsed"], 0.0)
-        self.assertIsNotNone(d["start_iso"])
-        self.assertIsNotNone(d["end_iso"])
-
-    def test_stop_called_even_when_exception_propagates(self):
-        entry = utils.BenchmarkEntry()
+    def test_exception_is_recorded_and_propagates(self):
+        entry = utils.Benchmark().measure("step")
         with self.assertRaises(RuntimeError):
             with entry:
                 raise RuntimeError("boom")
         self.assertTrue(entry.is_complete())
-        self.assertGreater(entry.elapsed, 0.0)
+        self.assertEqual(entry.detail, "raised RuntimeError")
+
+    def test_exception_keeps_existing_detail(self):
+        entry = utils.Benchmark().measure("step")
+        with self.assertRaises(RuntimeError):
+            with entry:
+                entry.detail = "custom"
+                raise RuntimeError("boom")
+        self.assertEqual(entry.detail, "custom")
+
+    def test_repr_contains_name_and_elapsed(self):
+        r = repr(utils.Benchmark().measure("step"))
+        self.assertIn("name='step'", r)
+        self.assertIn("elapsed=", r)
+
+    def test_to_dict(self):
+        entry = utils.Benchmark().measure("step")
+        self.assertIsNone(entry.to_dict()["start_iso"])
+
+        with entry:
+            pass
+        d = entry.to_dict()
+        self.assertEqual(d["name"], "step")
+        # An empty block can measure 0.0 on clocks with coarse resolution, like on Windows
+        self.assertGreaterEqual(d["elapsed"], 0.0)
+        self.assertGreaterEqual(d["offset"], 0.0)
+        self.assertIsNone(d["detail"])
+        self.assertIsNotNone(d["start_iso"])
+        self.assertIsNotNone(d["end_iso"])
 
 
 class TestBenchmark(unittest.TestCase):
-    def test_measure_stores_entry(self):
+    def test_measure_appends_entries_in_order(self):
         bm = utils.Benchmark()
-        entry = bm.measure("step")
-        self.assertIn("step", bm.results)
-        self.assertIs(bm.results["step"], entry)
+        a = bm.measure("a")
+        b = bm.measure("b")
+        self.assertEqual(bm.entries, [a, b])
 
-    def test_measure_internal_flag(self):
-        bm = utils.Benchmark()
-        entry = bm.measure("internal_step", internal=True)
-        self.assertTrue(entry.internal)
-
-    def test_measure_external_flag(self):
-        bm = utils.Benchmark()
-        entry = bm.measure("external_step")
-        self.assertFalse(entry.internal)
-
-    def test_measure_as_context_manager(self):
-        bm = utils.Benchmark()
-        with bm.measure("step"):
-            pass
-        self.assertTrue(bm.results["step"].is_complete())
-
-    def test_multiple_entries(self):
-        bm = utils.Benchmark()
-        with bm.measure("a"):
-            pass
-        with bm.measure("b"):
-            pass
-        self.assertIn("a", bm.results)
-        self.assertIn("b", bm.results)
-        self.assertTrue(bm.results["a"].is_complete())
-        self.assertTrue(bm.results["b"].is_complete())
-
-    def test_to_dict_returns_elapsed_values(self):
-        bm = utils.Benchmark()
-        with bm.measure("x"):
-            pass
-        d = bm.to_dict()
-        self.assertIn("x", d)
-        self.assertIsInstance(d["x"], float)
-        self.assertGreater(d["x"], 0.0)
-
-    def test_to_dict_empty(self):
-        bm = utils.Benchmark()
-        self.assertEqual(bm.to_dict(), {})
-
-    def test_create_summary_contains_entry_name(self):
-        bm = utils.Benchmark()
-        with bm.measure("my_step"):
-            pass
-        summary = bm.create_summary()
-        self.assertIn("my_step", summary)
-        self.assertIn("Total internal:", summary)
-
-    def test_create_summary_internal_bold(self):
-        bm = utils.Benchmark()
-        with bm.measure("inner", internal=True):
-            pass
-        summary = bm.create_summary()
-        self.assertIn("**inner**", summary)
-
-    def test_create_summary_custom_prefix(self):
-        bm = utils.Benchmark()
-        with bm.measure("step"):
-            pass
-        summary = bm.create_summary(prefix=">>")
-        self.assertTrue(any(line.startswith(">>") for line in summary.splitlines()))
-
-    def test_create_summary_default_prefix(self):
-        bm = utils.Benchmark()
-        with bm.measure("step"):
-            pass
-        summary = bm.create_summary()
-        self.assertTrue(any(line.startswith("➜") for line in summary.splitlines()))
-
-    def test_create_summary_internal_total_only_counts_internal(self):
-        bm = utils.Benchmark()
-        with bm.measure("ext"):
-            pass
-        with bm.measure("inn", internal=True):
-            pass
-        summary = bm.create_summary()
-        # external elapsed must NOT appear in "Total internal" value
-        self.assertIn("Total internal:", summary)
-
-    def test_create_summary_empty(self):
-        bm = utils.Benchmark()
-        summary = bm.create_summary()
-        self.assertIn("Total internal:", summary)
-
-    def test_measure_overwrites_same_name(self):
+    def test_same_name_keeps_every_entry(self):
         bm = utils.Benchmark()
         first = bm.measure("dup")
         second = bm.measure("dup")
-        self.assertIsNot(first, second)
-        self.assertIs(bm.results["dup"], second)
+        self.assertEqual(bm.entries, [first, second])
+        self.assertIs(bm.get("dup"), second)
+
+    def test_get_missing_returns_none(self):
+        self.assertIsNone(utils.Benchmark().get("nope"))
+
+    def test_mark_is_a_single_point(self):
+        bm = utils.Benchmark()
+        point = bm.mark("response_sent")
+        self.assertTrue(point.is_complete())
+        self.assertEqual(point.elapsed, 0.0)
+        self.assertEqual(point.created_at, point.finished_at)
+
+    def test_received_becomes_the_anchor(self):
+        bm = utils.Benchmark()
+        wall_before = bm._wall_anchor
+        arrived = time.perf_counter() - 0.5
+        bm._received(arrived)
+
+        received = bm.entries[0]
+        self.assertEqual(received.name, "received")
+        self.assertEqual(received.offset, 0.0)
+        self.assertGreaterEqual(received.elapsed, 0.5)
+        # The wall clock anchor moves back by as much as the arrival was before the Benchmark was made
+        self.assertAlmostEqual((wall_before - received.created_at).total_seconds(), 0.5, delta=0.05)
+
+        with bm.measure("command") as command:
+            pass
+        self.assertGreaterEqual(command.offset, 0.5)
+
+    def test_received_is_always_first(self):
+        bm = utils.Benchmark()
+        bm.measure("command")
+        bm._received(time.perf_counter())
+        self.assertEqual([e.name for e in bm.entries], ["received", "command"])
+
+    def test_create_summary_empty(self):
+        self.assertEqual(utils.Benchmark().create_summary(), "")
+
+    def test_create_summary_lists_every_step(self):
+        bm = utils.Benchmark()
+        bm._received(time.perf_counter())
+        with bm.measure("command"):
+            pass
+        bm.mark("response_sent")
+        call_after = bm.measure("call_after")
+        with call_after:
+            pass
+        call_after.detail = "raised NotFound"
+
+        lines = bm.create_summary().splitlines()
+        self.assertEqual(len(lines), 4)
+        self.assertIn("received", lines[0])
+        self.assertTrue(lines[0].lstrip().startswith("+"))
+        self.assertTrue(lines[2].endswith("response_sent"))
+        self.assertTrue(lines[3].endswith("raised NotFound"))
+
+    def test_to_dict_is_a_list_of_steps(self):
+        bm = utils.Benchmark()
+        self.assertEqual(bm.to_dict(), [])
+        with bm.measure("x"):
+            pass
+        d = bm.to_dict()
+        self.assertEqual(len(d), 1)
+        self.assertEqual(d[0]["name"], "x")
 
 
 class TestPackedTimestamps(unittest.TestCase):

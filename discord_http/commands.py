@@ -571,8 +571,7 @@ class Command:
         self,
         context: "Context"
     ) -> BaseResponse:
-        with context.benchmark.measure("command:create_args", internal=True):
-            args, kwargs = await context._create_args()
+        args, kwargs = await context._create_args()
 
         for name, values in self._meta.choices_params.items():
             if name not in kwargs:
@@ -668,11 +667,10 @@ class Command:
     async def _command_checks(self, ctx: "Context") -> bool:
         for cmd in self._guard_chain():
             for g, is_coro in cmd._meta.checks:
-                with ctx.benchmark.measure(f"check:{g.__name__}", internal=True):
-                    if is_coro:
-                        result = await g(ctx)
-                    else:
-                        result = g(ctx)
+                if is_coro:
+                    result = await g(ctx)
+                else:
+                    result = g(ctx)
 
                 if result is not True:
                     raise CheckFailed(f"Check {g.__name__} failed.")
@@ -686,11 +684,10 @@ class Command:
 
             func, is_coro = cmd._meta.before_invoke
 
-            with ctx.benchmark.measure("before_invoke", internal=True):
-                if is_coro:
-                    result = await func(ctx)
-                else:
-                    result = func(ctx)
+            if is_coro:
+                result = await func(ctx)
+            else:
+                result = func(ctx)
 
             if result is not True:
                 raise CheckFailed("Before invoke failed.")
@@ -705,29 +702,27 @@ class Command:
 
             func, is_coro = cmd._meta.after_invoke
 
-            with ctx.benchmark.measure("after_invoke"):
-                if is_coro:
-                    await func(ctx)
-                else:
-                    func(ctx)
+            if is_coro:
+                await func(ctx)
+            else:
+                func(ctx)
 
     def _cooldown_checker(self, ctx: "Context") -> None:
-        with ctx.benchmark.measure("cooldown_check", internal=True):
-            current = ctx.created_at.timestamp()
-            buckets = [
-                cmd.cooldown.get_bucket(ctx, current)
-                for cmd in self._guard_chain()
-                if cmd.cooldown is not None
-            ]
+        current = ctx.created_at.timestamp()
+        buckets = [
+            cmd.cooldown.get_bucket(ctx, current)
+            for cmd in self._guard_chain()
+            if cmd.cooldown is not None
+        ]
 
-            # Check every bucket before taking a token from any, so a blocked
-            # subcommand does not use up its group's cooldown for its siblings
-            for bucket in buckets:
-                if bucket.get_tokens(current) == 0:
-                    raise CommandOnCooldown(bucket, bucket.get_retry_after(current))
+        # Check every bucket before taking a token from any, so a blocked
+        # subcommand does not use up its group's cooldown for its siblings
+        for bucket in buckets:
+            if bucket.get_tokens(current) == 0:
+                raise CommandOnCooldown(bucket, bucket.get_retry_after(current))
 
-            for bucket in buckets:
-                bucket.update_rate_limit(current)
+        for bucket in buckets:
+            bucket.update_rate_limit(current)
 
     async def run(
         self,
@@ -775,7 +770,7 @@ class Command:
         # Check cooldown
         self._cooldown_checker(context)
 
-        with context.benchmark.measure("command", internal=True):
+        with context.benchmark.measure("command"):
             if self.cog is not None:
                 response = await self.command(self.cog, context, *args, **kwargs)
             else:
@@ -819,7 +814,7 @@ class Command:
         TypeError
             Autocomplete must return an AutocompleteResponse object
         """
-        with context.benchmark.measure("autocomplete", internal=True):
+        with context.benchmark.measure("autocomplete"):
             if self.cog is not None:
                 result = await self.list_autocompletes[name](self.cog, context, current)
             else:
@@ -1216,7 +1211,7 @@ class Interaction:
         TypeError
             Interaction must be a Response object
         """
-        with context.benchmark.measure("interaction", internal=True):
+        with context.benchmark.measure("interaction"):
             if self.cog is not None:
                 result = await self.func(self.cog, context)
             else:

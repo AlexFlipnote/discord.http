@@ -371,11 +371,10 @@ class Client:
 
     async def _run_global_checks(self, ctx: Context) -> bool:
         for g, is_coro in self._global_cmd_checks:
-            with ctx.benchmark.measure(f"global:check:{g.__name__}", internal=True):
-                if is_coro:
-                    result = await g(ctx)
-                else:
-                    result = g(ctx)
+            if is_coro:
+                result = await g(ctx)
+            else:
+                result = g(ctx)
 
             if result is not True:
                 raise CheckFailed(f"Check {g.__name__} failed.")

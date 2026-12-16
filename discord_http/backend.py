@@ -1,4 +1,3 @@
-import asyncio
 import copy
 import logging
 import orjson
@@ -263,8 +262,7 @@ class DiscordHTTP(web.Application):
                 return  # This was added only to make linter happy
 
             func, is_coro = self.bot._after_invoke
-            with ctx.benchmark.measure("global:after_invoke"):
-                await func(ctx) if is_coro else func(ctx)
+            await func(ctx) if is_coro else func(ctx)
 
         task = self.bot.loop.create_task(
             _run_background(),
@@ -279,22 +277,19 @@ class DiscordHTTP(web.Application):
         data: dict
     ) -> "InteractionResult":
         """ Used to handle application commands. """
-        with ctx.benchmark.measure("backend:before_invoke", internal=True):
-            await self._run_before_invoke(ctx)
+        await self._run_before_invoke(ctx)
 
         _log.debug("Received slash command, processing...")
 
-        with ctx.benchmark.measure("backend:find_command", internal=True):
-            command_name = data["data"]["name"]
-            cmd = self.bot.commands.get(command_name, None)
+        command_name = data["data"]["name"]
+        cmd = self.bot.commands.get(command_name, None)
 
         if not cmd:
             _log.warning(f"Unhandled command: {command_name}")
             return self.jsonify({"error": "command not found"}, status=404)
 
-        with ctx.benchmark.measure("backend:dig_subcommand", internal=True):
-            cmd, _ = self._dig_subcommand(cmd, data)
-            ctx.command = cmd
+        cmd, _ = self._dig_subcommand(cmd, data)
+        ctx.command = cmd
 
         try:
             await self.bot._run_global_checks(ctx)
@@ -348,21 +343,20 @@ class DiscordHTTP(web.Application):
                     local_view = None
 
             if local_view:
-                with ctx.benchmark.measure("view:callback", internal=True):
+                with ctx.benchmark.measure("view"):
                     payload = await local_view.callback(ctx)
 
-                    if payload is None:
-                        if local_view.is_timeout() and ctx.type == InteractionType.message_component:
-                            # Nobody is waiting on this view anymore, silently acknowledge the click
-                            payload = ctx.response.defer()
-                        else:
-                            # The waiting code got the Context back and will respond via the callback endpoint
-                            payload = EmptyResponse()
+                if payload is None:
+                    if local_view.is_timeout() and ctx.type == InteractionType.message_component:
+                        # Nobody is waiting on this view anymore, silently acknowledge the click
+                        payload = ctx.response.defer()
+                    else:
+                        # The waiting code got the Context back and will respond via the callback endpoint
+                        payload = EmptyResponse()
 
-                    return payload
+                return payload
 
-            with ctx.benchmark.measure("backend:find_interaction"):
-                intreact = self.bot.find_interaction(custom_id)
+            intreact = self.bot.find_interaction(custom_id)
 
             if not intreact:
                 _log.debug(f"Unhandled interaction received (custom_id: {custom_id})")
@@ -418,6 +412,8 @@ class DiscordHTTP(web.Application):
 
         Please do not touch this function, unless you know what you're doing
         """
+        received_at = time.perf_counter()
+
         # Validate signature
         await self._validate_request(request, check_age=True)
 
@@ -435,6 +431,7 @@ class DiscordHTTP(web.Application):
             self.bot.dispatch("raw_interaction", copy.deepcopy(data))
 
         context = self.bot._context(self.bot, data)
+        context.benchmark._received(received_at)
 
         if data.get("type") == _PING_TYPE:
             return self._handle_ack_ping(context, data)
@@ -444,10 +441,7 @@ class DiscordHTTP(web.Application):
             return self.jsonify({"error": "invalid request body"}, status=400)
 
         response: web.Response = self._to_http_response(result)
-
-        # Only track the flush when a `call_after` is actually waiting on it
-        if context._response_sent_event is not None:
-            self._attach_tracking(response, context._response_sent_event)
+        self._attach_tracking(response, context)
         return response
 
     async def _run_interaction(
@@ -474,16 +468,13 @@ class DiscordHTTP(web.Application):
 
         match data_type:
             case InteractionType.application_command:
-                with context.benchmark.measure("start_end:application_command"):
-                    return await self._handle_application_command(context, data)
+                return await self._handle_application_command(context, data)
 
             case InteractionType.message_component | InteractionType.modal_submit:
-                with context.benchmark.measure(f"start_end:{data_type.name}"):
-                    return await self._handle_interaction(context, data)
+                return await self._handle_interaction(context, data)
 
             case InteractionType.application_command_autocomplete:
-                with context.benchmark.measure("start_end:autocomplete"):
-                    return await self._handle_autocomplete(context, data)
+                return await self._handle_autocomplete(context, data)
 
             case _:
                 _log.debug(f"Unhandled interaction received (type: {raw_type})")
@@ -524,6 +515,8 @@ class DiscordHTTP(web.Application):
             Whether the interaction was replayed by Discord after a resume,
             expired ones are skipped instead of running the command
         """
+        received_at = time.perf_counter()
+
         if self.debug_events and self.bot.has_any_dispatch("raw_interaction"):
             self.bot.dispatch("raw_interaction", copy.deepcopy(data))
 
@@ -540,6 +533,7 @@ class DiscordHTTP(web.Application):
 
         _log.debug(f"Received gateway interaction, {age:.2f}s after Discord created it")
         context: "Context" = self.bot._context(self.bot, data)
+        context.benchmark._received(received_at)
 
         try:
             result: "InteractionResult | None" = await self._run_interaction(context, data)
@@ -630,6 +624,9 @@ class DiscordHTTP(web.Application):
         else:
             # Error responses meant for the HTTP transport, nothing to send Discord here
             _log.debug(f"Gateway interaction was not responded to (status: {result.status})")
+            return
+
+        context.benchmark.mark("response_sent")
 
     async def _index_webhook_events_endpoint(self, request: web.Request) -> web.Response:
         """
@@ -701,27 +698,30 @@ class DiscordHTTP(web.Application):
 
         return web.Response(status=204, content_type="application/json")
 
-    def _attach_tracking(self, response: web.Response, event: asyncio.Event) -> None:
+    def _attach_tracking(self, response: web.Response, context: "Context") -> None:
         """
-        Patches `write_eof` on a response to set an event once the bytes are flushed.
+        Patches `write_eof` on a response to know when its bytes are flushed.
 
-        This lets `call_after` wait on the event rather than sleeping a fixed delay,
-        so it runs as soon as the HTTP response is actually sent to Discord.
+        Marks `response_sent` on the benchmark, and lets a waiting `call_after`
+        run as soon as the HTTP response is actually sent to Discord.
 
         Parameters
         ----------
         response
             The aiohttp response to patch
-        event
-            The event to set when `write_eof` completes
+        context
+            The context of the interaction the response belongs to
         """
         original_write_eof = response.write_eof
 
         async def _tracked(data: bytes = b"") -> None:
             try:
                 await original_write_eof(data)
+                context.benchmark.mark("response_sent")
             finally:
-                event.set()
+                # Set even if the write failed, so `call_after` is never left waiting
+                if context._response_sent_event is not None:
+                    context._response_sent_event.set()
                 # Drops the closure that keeps `response` alive through its own patched method.
                 response.__dict__.pop("write_eof", None)
 

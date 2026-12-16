@@ -16,7 +16,7 @@ from base64 import b64encode
 from collections.abc import Iterator
 from datetime import datetime, timedelta, UTC
 from time import perf_counter
-from types import UnionType
+from types import TracebackType, UnionType
 from typing import Any, TYPE_CHECKING, get_origin, get_args, Union
 from urllib.parse import (
     urlparse, parse_qs, urlencode, urlunparse,
@@ -154,189 +154,224 @@ class MultipartData(MultipartWriter):
 
 class BenchmarkEntry:
     """
-    A simple, high-precision benchmarking class.
+    One step of an interaction's timeline.
 
-    All times are assumed to be in UTC.
+    Either a span with a start and an end, or a single point in time where both are the same.
     """
 
-    __slots__ = (
-        "_end_perf",
-        "_perf_anchor",
-        "_start_perf",
-        "_wall_anchor",
-        "internal",
-    )
+    __slots__ = ("_benchmark", "_end", "_start", "detail", "name")
 
     def __init__(
         self,
-        internal: bool = False,
-        wall_anchor: "datetime | None" = None,
-        perf_anchor: float | None = None
+        benchmark: "Benchmark",
+        name: str,
+        start: float | None = None,
+        end: float | None = None
     ) -> None:
-        self.internal: bool = internal
-        """
-        Whether this benchmark entry is for internal use (default: False).
-        Mostly used to differentiate between user and internal benchmarks.
-        """
+        self._benchmark: Benchmark = benchmark
+        self._start: float | None = start
+        self._end: float | None = end
 
-        self._wall_anchor: datetime = wall_anchor or utcnow()
-        self._perf_anchor: float = (
-            perf_anchor if perf_anchor is not None else perf_counter()
-        )
+        self.name: str = name
+        """ The name of the step. """
 
-        self._start_perf: float | None = None
-        self._end_perf: float | None = None
+        self.detail: str | None = None
+        """ Extra information about the step, like the error it raised. """
 
-    # Inlined instead of calling start() and stop(), as several run on every interaction
     def __enter__(self) -> "BenchmarkEntry":
-        self._start_perf = perf_counter()
+        self._start = perf_counter()
         return self
 
-    def __exit__(self, *args) -> None:  # ruff: ignore[unannotated-args]
-        self._end_perf = perf_counter()
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None
+    ) -> None:
+        self._end = perf_counter()
+        if exc_type is not None and self.detail is None:
+            self.detail = f"raised {exc_type.__name__}"
 
     def __repr__(self) -> str:
-        return f"<BenchmarkEntry internal={self.internal} elapsed={self.format()}>"
-
-    def is_complete(self) -> bool:
-        """ Check if the benchmark has been started and stopped. """
-        return self._start_perf is not None and self._end_perf is not None
+        return f"<BenchmarkEntry name={self.name!r} elapsed={self.format()}>"
 
     def start(self) -> None:
-        """ Start the benchmark timer. """
-        self._start_perf = perf_counter()
+        """ Start the timer, for steps that can't be wrapped in a `with` block. """
+        self._start = perf_counter()
 
     def stop(self) -> None:
-        """ Stop the benchmark timer. """
-        self._end_perf = perf_counter()
+        """ Stop the timer. """
+        self._end = perf_counter()
+
+    def is_complete(self) -> bool:
+        """ Whether the step has both started and stopped. """
+        return self._start is not None and self._end is not None
 
     @property
-    def created_at(self) -> "datetime | None":
-        """ The time the benchmark was created. """
-        if self._start_perf is None:
-            return None
-        return self._wall_anchor + timedelta(seconds=self._start_perf - self._perf_anchor)
-
-    @property
-    def finished_at(self) -> "datetime | None":
-        """ The time the benchmark was finished. """
-        if self._end_perf is None:
-            return None
-        return self._wall_anchor + timedelta(seconds=self._end_perf - self._perf_anchor)
+    def offset(self) -> float:
+        """ How many seconds after the interaction arrived the step started, `0.0` if it has not started. """
+        if self._start is None:
+            return 0.0
+        return self._start - self._benchmark._perf_anchor
 
     @property
     def elapsed(self) -> float:
-        """ The elapsed time in seconds. """
-        if self._start_perf is None:
+        """ How many seconds the step took, counting up while it is still running. """
+        if self._start is None:
             return 0.0
-        if self._end_perf is None:
-            return perf_counter() - self._start_perf
-        return self._end_perf - self._start_perf
+        if self._end is None:
+            return perf_counter() - self._start
+        return self._end - self._start
+
+    @property
+    def created_at(self) -> "datetime | None":
+        """ When the step started. """
+        if self._start is None:
+            return None
+        return self._benchmark._wall_anchor + timedelta(seconds=self._start - self._benchmark._perf_anchor)
+
+    @property
+    def finished_at(self) -> "datetime | None":
+        """ When the step stopped. """
+        if self._end is None:
+            return None
+        return self._benchmark._wall_anchor + timedelta(seconds=self._end - self._benchmark._perf_anchor)
 
     def format(self) -> str:
-        """ Get the elapsed time as a human-readable string. """
+        """ The elapsed time as a human-readable string. """
         return format_small_unit(self.elapsed)
 
     def to_dict(self) -> dict[str, Any]:
-        """ Converts the data into a dictionary. """
+        """ Converts the step into a dictionary. """
+        created_at, finished_at = self.created_at, self.finished_at
         return {
+            "name": self.name,
+            "offset": self.offset,
             "elapsed": self.elapsed,
-            "human": self.format(),
-            "start_iso": self.created_at.isoformat() if self.created_at else None,
-            "end_iso": self.finished_at.isoformat() if self.finished_at else None,
+            "detail": self.detail,
+            "start_iso": created_at.isoformat() if created_at else None,
+            "end_iso": finished_at.isoformat() if finished_at else None,
         }
 
 
 class Benchmark:
     """
-    A simple benchmarking context manager.
+    The timeline of a single interaction, freed together with its Context.
 
-    Used to benchmark code execution time.
+    The library records these steps:
+
+    - `received`: from the request arriving to its Context being ready
+    - `command`, `interaction`, `view` or `autocomplete`: the function that handled it
+    - `response_sent`: the moment the response was handed to Discord
+    - `call_after`: the background function given to the response, if any
+
+    Gaps between steps are the library's own work, like checks and building arguments.
+    Measure your own code with `measure()`.
     """
 
-    __slots__ = ("_overall_start", "_wall_anchor", "results",)
+    __slots__ = ("_perf_anchor", "_wall_anchor", "entries")
 
     def __init__(self):
-        self.results: dict[str, BenchmarkEntry] = {}
-        """ A dictionary of benchmark entries, keyed by benchmark name. """
+        self.entries: list[BenchmarkEntry] = []
+        """ The steps in the order they were recorded. """
 
-        self._overall_start = perf_counter()
-        self._wall_anchor = utcnow()
+        self._perf_anchor: float = perf_counter()
+        self._wall_anchor: datetime = utcnow()
 
-    def measure(self, name: str, *, internal: bool = False) -> BenchmarkEntry:
+    def _received(self, start: float) -> None:
         """
-        Creates an entry for 'name' and returns the context manager.
+        Records the `received` step and makes its start the moment the interaction arrived.
 
-        Internal should only be used by library code, to measure internal benchmarks step-by-step.
+        Parameters
+        ----------
+        start
+            The `perf_counter()` value from when the request arrived
+        """
+        self._wall_anchor -= timedelta(seconds=self._perf_anchor - start)
+        self._perf_anchor = start
+        self.entries.insert(0, BenchmarkEntry(self, "received", start, perf_counter()))
+
+    def measure(self, name: str) -> BenchmarkEntry:
+        """
+        Adds a step, use it as a context manager to time a block of code.
 
         Parameters
         ----------
         name
-            The name of the benchmark entry
-        internal
-            Whether this benchmark entry is for internal use (default: False)
-            Mostly used to differentiate between user and internal benchmarks
+            The name of the step, the same name can be used more than once
 
         Returns
         -------
-            A BenchmarkEntry context manager
+            The step, started once the `with` block is entered
         """
-        # Positional, keyword arguments are noticeably slower and this runs several times per interaction
-        entry: BenchmarkEntry = BenchmarkEntry(internal, self._wall_anchor, self._overall_start)
-        self.results[name] = entry
+        entry = BenchmarkEntry(self, name)
+        self.entries.append(entry)
         return entry
 
-    def create_summary(self, *, prefix: str | None = None) -> str:
+    def mark(self, name: str) -> BenchmarkEntry:
         """
-        Returns a pretty multiline string of all benchmarks.
-
-        Internal are the ones that show everything step-by-step.
-        External are the ones that are more high-level or summary-like.
+        Adds a single point in time, for moments rather than spans.
 
         Parameters
         ----------
-        prefix
-            The prefix to use for each line, defaults to "➜"
+        name
+            The name of the point
 
         Returns
         -------
-            The benchmark summary as a string
+            The point that was added
         """
-        container: dict[str, list[tuple[str, str]]] = {
-            "internal": [],
-            "external": []
-        }
-        total = 0.0
+        now = perf_counter()
+        entry = BenchmarkEntry(self, name, now, now)
+        self.entries.append(entry)
+        return entry
 
-        for name, entry in self.results.items():
-            display_name = name
-            if entry.internal:
-                display_name = f"**{name}**"
-                total += entry.elapsed
-            container["internal" if entry.internal else "external"].append((display_name, entry.format()))
+    def get(self, name: str) -> BenchmarkEntry | None:
+        """
+        Returns the most recent step with that name.
 
-        prefix = prefix or "➜"
+        Parameters
+        ----------
+        name
+            The name of the step
 
-        longest_time = (
-            max(len(time) for _, time in container["internal"] + container["external"])
-            if container["internal"] or container["external"] else 0
+        Returns
+        -------
+            The step, `None` if there is none with that name
+        """
+        for entry in reversed(self.entries):
+            if entry.name == name:
+                return entry
+        return None
+
+    def create_summary(self) -> str:
+        """
+        Returns the timeline as plain text, one step per line.
+
+        Each line shows when the step started after the interaction arrived,
+        its name, how long it took (blank for single points) and any detail.
+        """
+        rows = [
+            (
+                f"+{format_small_unit(e.offset)}",
+                e.name,
+                "" if e._start == e._end else e.format(),
+                e.detail or ""
+            )
+            for e in self.entries
+        ]
+        if not rows:
+            return ""
+
+        widths = [max(len(row[i]) for row in rows) for i in range(3)]
+        return "\n".join(
+            f"{offset.rjust(widths[0])}  {name.ljust(widths[1])}  {took.rjust(widths[2])}  {detail}".rstrip()
+            for offset, name, took, detail in rows
         )
 
-        formatted_lines = [
-            f"{prefix} ` {time.rjust(longest_time)} ` {name}"
-            for name, time in container["external"] + container["internal"]
-        ]
-
-        formatted_lines.append(f"Total internal: ` {format_small_unit(total)} `")
-
-        return "\n".join(formatted_lines)
-
-    def to_dict(self) -> dict[str, float]:
-        """ Convert the benchmark results to a dictionary. """
-        return {
-            name: entry.elapsed
-            for name, entry in self.results.items()
-        }
+    def to_dict(self) -> list[dict[str, Any]]:
+        """ Converts the timeline into a list of dictionaries, one per step. """
+        return [entry.to_dict() for entry in self.entries]
 
 
 class ExponentialBackoff:

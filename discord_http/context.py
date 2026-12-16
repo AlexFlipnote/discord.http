@@ -611,7 +611,7 @@ class Context:
 
         # Default utilities
         self.benchmark: utils.Benchmark = utils.Benchmark()
-        """ A utility for benchmarking the time taken to execute code after responding to the interaction. """
+        """ The timeline of this interaction, from arriving to its `call_after` finishing. """
 
         # Arguments that gets parsed on runtime
         self.command: "Command | None" = None
@@ -797,8 +797,7 @@ class Context:
         try:
             try:
                 # Give Discord enough time to close their connection
-                with self.benchmark.measure("call_after:ack_flush_wait", internal=True):
-                    await asyncio.wait_for(self._ensure_response_sent_event().wait(), timeout=5.0)
+                await asyncio.wait_for(self._ensure_response_sent_event().wait(), timeout=5.0)
             except TimeoutError:
                 self._ensure_response_sent_event().set()
                 _log.error(
@@ -807,7 +806,7 @@ class Context:
                 )
                 return
 
-            with self.benchmark.measure("call_after:execution"):
+            with self.benchmark.measure("call_after"):
                 await call_after()
         except Exception as e:
             if self.bot.has_any_dispatch("interaction_error"):
