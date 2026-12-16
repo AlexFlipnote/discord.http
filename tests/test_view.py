@@ -1158,6 +1158,13 @@ class TestViewFindRemoveCustomId(unittest.TestCase):
         self.assertIs(view.items[1].items[1].accessory, new)  # type: ignore[attr-defined]
         self.assertIsNone(view.replace_custom_id("missing", new))
 
+    def test_replace_accessory_rejects_invalid_type(self) -> None:
+        view = self._view()
+        with self.assertRaises(TypeError):
+            view.replace_custom_id("accessory", TextDisplayComponent("not an accessory"))
+        # The original accessory is left in place
+        self.assertIsNotNone(view.find_custom_id("accessory"))
+
     def test_walk_yields_components_only(self) -> None:
         from discord_http import MenuActionItem
         from discord_http.view import OverflowMenuGroup

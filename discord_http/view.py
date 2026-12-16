@@ -3162,6 +3162,12 @@ class View(InteractionStorage):
         Returns
         -------
             Returns the replaced component if found, otherwise `None`
+
+        Raises
+        ------
+        TypeError
+            If the component is a section accessory and `item` cannot be one,
+            only buttons, overflow menus and thumbnails can.
         """
         for node, owner, ancestors in _walk_tree(self.items):
             if not isinstance(node, Item) or getattr(node, "custom_id", None) != str(custom_id):
@@ -3171,7 +3177,12 @@ class View(InteractionStorage):
                 # Only a section holds a component outside of a list
                 section = ancestors[-1][0]
                 if isinstance(section, SectionComponent):
-                    section.accessory = item  # ty: ignore[invalid-assignment]
+                    if not isinstance(item, Button | OverflowMenuComponent | ThumbnailComponent):
+                        raise TypeError(
+                            f"Component with custom_id '{custom_id}' is a section accessory, "
+                            f"which cannot be a {type(item).__name__}"
+                        )
+                    section.accessory = item
             else:
                 owner[owner.index(node)] = item
 
