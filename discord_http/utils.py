@@ -1478,7 +1478,7 @@ class DiscordTimestamp:
 if TYPE_CHECKING:
     # Type checkers only understand sentinels from here (pyright only knows the capitalised name)
     from typing_extensions import Sentinel as sentinel  # noqa: N813
-elif hasattr(builtins, "sentinel"):  # 3.15+
+elif sys.version_info >= (3, 15):
     sentinel = builtins.sentinel
 else:
     class sentinel:  # noqa: N801
