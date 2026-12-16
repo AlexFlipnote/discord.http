@@ -1,5 +1,7 @@
 import binascii
 import builtins
+import functools
+import inspect
 import io
 import logging
 import orjson
@@ -10,10 +12,12 @@ import struct
 import sys
 import traceback
 import unicodedata
+import warnings
 import zlib
 
 from aiohttp import MultipartWriter
 from base64 import b64encode
+from collections.abc import Callable
 from datetime import datetime, timedelta, UTC
 from time import perf_counter
 from types import TracebackType, UnionType
@@ -1520,6 +1524,49 @@ Marks an argument that was not given, to tell it apart from `None`.
 
 Use it in type hints as well, e.g. `name: str | MISSING | None = MISSING`.
 """
+
+
+if sys.version_info >= (3, 13):
+    from warnings import deprecated
+elif TYPE_CHECKING:
+    from typing_extensions import deprecated
+else:
+    def deprecated(
+        message: str,
+        /,
+        *,
+        category: type[Warning] | None = DeprecationWarning,
+        stacklevel: int = 1
+    ) -> Callable[[Callable], Callable]:
+        """
+        A small runtime version of `warnings.deprecated` (PEP 702), which is built-in from 3.13.
+
+        Type checkers read the `typing_extensions` version above,
+        so only the runtime warning lives here.
+        """
+        def decorator(func: Callable) -> Callable:
+            if category is None:
+                func.__deprecated__ = message
+                return func
+
+            if inspect.iscoroutinefunction(func):
+                @functools.wraps(func)
+                async def async_wrapper(*args: object, **kwargs: object) -> Any:  # noqa: ANN401
+                    warnings.warn(message, category=category, stacklevel=stacklevel + 1)
+                    return await func(*args, **kwargs)
+
+                async_wrapper.__deprecated__ = message
+                return async_wrapper
+
+            @functools.wraps(func)
+            def wrapper(*args: object, **kwargs: object) -> Any:  # noqa: ANN401
+                warnings.warn(message, category=category, stacklevel=stacklevel + 1)
+                return func(*args, **kwargs)
+
+            wrapper.__deprecated__ = message
+            return wrapper
+
+        return decorator
 
 
 class CustomFormatter(logging.Formatter):
