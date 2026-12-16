@@ -91,6 +91,11 @@ __all__ = (
 
 class Cog:
     """ Represents a cog, a collection of commands, listeners, and interactions. """
+    _cog_commands: dict[str, "Command"]
+    _cog_interactions: dict[str, "Interaction"]
+    _cog_listeners: dict[str, "Listener"]
+    _cog_loops: dict[str, Loop]
+
     def __new__(cls, *args, **kwargs):  # ruff: ignore[unannotated-args, unused-static-method-parameter]
         """ Create a new cog. """
         commands = {}
@@ -119,10 +124,10 @@ class Cog:
                     case x if isinstance(x, Loop):
                         loops[value.func.__name__] = value
 
-        cls._cog_commands: dict[str, "Command"] = commands
-        cls._cog_interactions: dict[str, "Interaction"] = interactions
-        cls._cog_listeners: dict[str, "Listener"] = listeners
-        cls._cog_loops: dict[str, Loop] = loops
+        cls._cog_commands = commands
+        cls._cog_interactions = interactions
+        cls._cog_listeners = listeners
+        cls._cog_loops = loops
 
         return super().__new__(cls)
 
@@ -480,9 +485,9 @@ class Command:
                         str(g): str(g) for g in parameter.annotation.__args__
                     }
 
-                # PyRight may not recognize 'Range' due to dynamic typing.
+                # Type checkers may not recognize 'Range' due to dynamic typing.
                 # Assuming 'origin' is a Range object.
-                elif isinstance(annotation, type) and issubclass(annotation, Range):  # type: ignore[arg-type]
+                elif isinstance(annotation, type) and issubclass(annotation, Range):  # ty: ignore[invalid-argument-type]
                     typ = getattr(annotation, "__range_type__", str)
                     min_val = getattr(annotation, "__range_min__", None)
                     max_val = getattr(annotation, "__range_max__", None)
@@ -519,10 +524,10 @@ class Command:
                     ptype = CommandOptionType.string
 
                 elif isinstance(origin, Converter):
-                    self._converters[parameter.name] = (  # type: ignore
+                    self._converters[parameter.name] = (
                         origin,
                         inspect.iscoroutinefunction(origin.convert)
-                    )
+                    )  # ty: ignore[invalid-assignment]
                     ptype = CommandOptionType.string
 
                 else:
@@ -673,7 +678,7 @@ class Command:
                     result = g(ctx)
 
                 if result is not True:
-                    raise CheckFailed(f"Check {g.__name__} failed.")
+                    raise CheckFailed(f"Check {g.__name__} failed.")  # ty: ignore[missing-attribute]
 
         return True
 
@@ -986,7 +991,7 @@ class SubGroup(Command):
         self.name: str = name
         """ The name of the subcommand group. """
 
-        self.description: str = description or "..."  # Only used to make Discord happy
+        self.description: str = description or "..."  # Only used to make Discord happy  # ty: ignore[incompatible-mutable-override]
         """ The description of the subcommand group. """
 
         self.guild_ids: list[Snowflake | int] = guild_ids or []
@@ -1061,7 +1066,7 @@ class SubGroup(Command):
         def decorator(func: Callable) -> SubCommand:
             subcommand = SubCommand(
                 func,
-                name=name or func.__name__,
+                name=name or func.__name__,  # ty: ignore[missing-attribute]
                 description=description,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1091,7 +1096,7 @@ class SubGroup(Command):
         """
         def decorator(func: Callable) -> "SubGroup":
             subgroup = SubGroup(
-                name=name or func.__name__,
+                name=name or func.__name__,  # ty: ignore[missing-attribute]
                 description=description,
                 parent=self
             )
@@ -1119,7 +1124,7 @@ class SubGroup(Command):
         return subgroup
 
     @property
-    def options(self) -> list[dict]:
+    def options(self) -> list[dict]:  # ty: ignore[incompatible-property-override]
         """ The options of the subcommand group. """
         def build_options(subcommands: dict) -> list[dict]:
             options = []
@@ -1259,7 +1264,7 @@ class ChoiceMeta(type):
         if item_type not in (str, int, float):
             raise TypeError("Choice type must be str, int, or float")
 
-        class _Choice(cls, metaclass=ChoiceMeta):
+        class _Choice(cls, metaclass=ChoiceMeta):  # ty: ignore[unsupported-base]
             __choice_type__ = item_type
             __origin__ = Choice
 
@@ -1306,7 +1311,7 @@ class Choice(Generic[ChoiceT], metaclass=ChoiceMeta):
         return str(self.key)
 
 
-# Making it so pyright understands that the range type is a normal type
+# Making it so type checkers understand that the range type is a normal type
 if TYPE_CHECKING:
     from typing import Annotated as Range
 
@@ -1385,7 +1390,7 @@ def command(
     def decorator(func: Callable) -> Command:
         return Command(
             func,
-            name=name or func.__name__,
+            name=name or func.__name__,  # ty: ignore[missing-attribute]
             description=description,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1427,7 +1432,7 @@ def user_command(
     def decorator(func: Callable) -> Command:
         return Command(
             func,
-            name=name or func.__name__,
+            name=name or func.__name__,  # ty: ignore[missing-attribute]
             cmd_type=ApplicationCommandType.user,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1475,7 +1480,7 @@ def cooldown(
         _get_meta(func).cooldown = cache
         if isinstance(func, Command):
             func.cooldown = cache
-        return func  # type: ignore[return-value]
+        return func
 
     return decorator
 
@@ -1512,7 +1517,7 @@ def message_command(
     def decorator(func: Callable) -> Command:
         return Command(
             func,
-            name=name or func.__name__,
+            name=name or func.__name__,  # ty: ignore[missing-attribute]
             cmd_type=ApplicationCommandType.message,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1594,7 +1599,7 @@ def locales(
         The translations for the command name, description, and options.
     """
     def decorator(func: Callable) -> Callable:
-        name = func.__name__
+        name = func.__name__  # ty: ignore[missing-attribute]
         container = {}
 
         for key, value in translations.items():
@@ -1670,7 +1675,7 @@ def group(
     """
     def decorator(func: Callable) -> SubGroup:
         subgroup = SubGroup(
-            name=name or func.__name__,
+            name=name or func.__name__,  # ty: ignore[missing-attribute]
             description=description,
             guild_ids=guild_ids,
             guild_install=guild_install,
@@ -1837,15 +1842,14 @@ def default_permissions(*args: Permissions | str) -> Callable:
         if isinstance(args[0], Permissions):
             _get_meta(func).default_permissions = args[0]
         else:
-            if any(not isinstance(arg, str) for arg in args):
+            names = [arg for arg in args if isinstance(arg, str)]
+            if len(names) != len(args):
                 raise TypeError(
                     "All permissions must be strings "
                     "or only 1 Permissions object"
                 )
 
-            _get_meta(func).default_permissions = Permissions.from_names(
-                *args  # type: ignore
-            )
+            _get_meta(func).default_permissions = Permissions.from_names(*names)
 
         return func
 
@@ -1872,15 +1876,14 @@ def has_permissions(*args: Permissions | str) -> Callable:
         if isinstance(args[0], Permissions):
             _get_meta(func).has_permissions = args[0]
         else:
-            if any(not isinstance(arg, str) for arg in args):
+            names = [arg for arg in args if isinstance(arg, str)]
+            if len(names) != len(args):
                 raise TypeError(
                     "All permissions must be strings "
                     "or only 1 Permissions object"
                 )
 
-            _get_meta(func).has_permissions = Permissions.from_names(
-                *args  # type: ignore
-            )
+            _get_meta(func).has_permissions = Permissions.from_names(*names)
 
         return func
 
@@ -1907,15 +1910,14 @@ def bot_has_permissions(*args: Permissions | str) -> Callable:
         if isinstance(args[0], Permissions):
             _get_meta(func).bot_has_permissions = args[0]
         else:
-            if any(not isinstance(arg, str) for arg in args):
+            names = [arg for arg in args if isinstance(arg, str)]
+            if len(names) != len(args):
                 raise TypeError(
                     "All permissions must be strings "
                     "or only 1 Permissions object"
                 )
 
-            _get_meta(func).bot_has_permissions = Permissions.from_names(
-                *args  # type: ignore
-            )
+            _get_meta(func).bot_has_permissions = Permissions.from_names(*names)
 
         return func
 
@@ -1997,7 +1999,7 @@ def listener(name: str | None = None) -> Callable:
         if not inspect.iscoroutinefunction(actual):
             raise TypeError("Listeners has to be coroutine functions")
         return Listener(
-            name=name or actual.__name__,
+            name=name or actual.__name__,  # ty: ignore[missing-attribute]
             coro=func
         )
 

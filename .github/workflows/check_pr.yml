@@ -26,8 +26,8 @@ jobs:
       - name: Run Ruff
         run: make lint
 
-  pyright:
-    name: Pyright
+  ty:
+    name: ty
     runs-on: ubuntu-latest
     steps:
       - name: Fetch PR
@@ -41,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: make install_dev
 
-      - name: Run Pyright
+      - name: Run ty
         run: make type
 
   tests:

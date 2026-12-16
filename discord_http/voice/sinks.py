@@ -179,7 +179,7 @@ class WaveSink(AudioSink):
         file = self._file
         if file is None:
             destination = os.fspath(self.destination) if isinstance(self.destination, os.PathLike) else self.destination
-            file = wave.open(destination, "wb")  # type: ignore[arg-type]  # noqa: SIM115
+            file = wave.open(destination, "wb")  # noqa: SIM115  # ty: ignore[no-matching-overload]
             file.setnchannels(2)
             file.setsampwidth(2)
             file.setframerate(48000)

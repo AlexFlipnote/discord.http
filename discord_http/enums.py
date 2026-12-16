@@ -164,7 +164,7 @@ class BaseEnum(_Enum):
             return self._value_ <= other._value_
         return self._dispatch(other, "le")
 
-    def __eq__(self, other: Self | str | int) -> bool:
+    def __eq__(self, other: object) -> bool:
         """ Equal to. """
         if isinstance(other, self.__class__):
             return self._value_ == other._value_
@@ -172,7 +172,7 @@ class BaseEnum(_Enum):
         return res if res is not NotImplemented else False
 
     @classmethod
-    def _missing_(cls, _value: object) -> "BaseEnum":
+    def _missing_(cls, _value: object) -> "BaseEnum":  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         If an invalid enum is provided, return a fitting `unknown` member.
 
@@ -239,7 +239,7 @@ class BaseEnum(_Enum):
         """ Return a dictionary mapping names to values. """
         return {m.name: m.value for m in cls}
 
-    def _dispatch(self, other: Self | str | int, op_name: str) -> bool:
+    def _dispatch(self, other: object, op_name: str) -> bool:
         """
         Internal helper to handle comparisons.
 

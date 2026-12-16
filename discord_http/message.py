@@ -791,8 +791,7 @@ class MessageReference:
             payload["channel_id"] = self.channel_id
         if self.message_id:
             payload["message_id"] = self.message_id
-        if self.type:
-            payload["type"] = int(self.type)
+        payload["type"] = int(self.type)
 
         return payload
 
@@ -2067,13 +2066,13 @@ class Message(PartialMessage):
         member = data.get("member")
         guild = self.guild if (member or mentions) and self.guild_id else None
 
-        if member:
+        if member and guild is not None:
             author = data["author"]
             self.author = (
                 self._get_cached_member(guild, int(author["id"])) or
                 self._state.bot.create_member_from_data(
                     {**member, "user": author},
-                    guild=guild  # type: ignore
+                    guild=guild
                 )
             )
         else:
@@ -2284,7 +2283,7 @@ class WebhookMessage(Message):
 
     def __init__(self, *, state: "DiscordAPI", data: dict, application_id: int, token: str):
         super().__init__(state=state, data=data)
-        self.application_id: int = int(application_id)
+        self.application_id: int = int(application_id)  # ty: ignore[incompatible-mutable-override]
         """ The ID of the application that created the webhook. """
 
         self.token: str = token

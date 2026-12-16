@@ -377,7 +377,7 @@ class Client:
                 result = g(ctx)
 
             if result is not True:
-                raise CheckFailed(f"Check {g.__name__} failed.")
+                raise CheckFailed(f"Check {g.__name__} failed.")  # ty: ignore[missing-attribute]
 
         return True
 
@@ -1278,7 +1278,7 @@ class Client:
         def decorator(func: Callable) -> Command:
             command = Command(
                 func,
-                name=name or func.__name__,
+                name=name or func.__name__,  # ty: ignore[missing-attribute]
                 description=description,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1322,7 +1322,7 @@ class Client:
         def decorator(func: Callable) -> Command:
             command = Command(
                 func,
-                name=name or func.__name__,
+                name=name or func.__name__,  # ty: ignore[missing-attribute]
                 cmd_type=ApplicationCommandType.user,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1366,7 +1366,7 @@ class Client:
         def decorator(func: Callable) -> Command:
             command = Command(
                 func,
-                name=name or func.__name__,
+                name=name or func.__name__,  # ty: ignore[missing-attribute]
                 cmd_type=ApplicationCommandType.message,
                 guild_ids=guild_ids,
                 guild_install=guild_install,
@@ -1430,7 +1430,7 @@ class Client:
         """
         def decorator(func: Callable) -> SubGroup:
             subgroup = SubGroup(
-                name=name or func.__name__,
+                name=name or func.__name__,  # ty: ignore[missing-attribute]
                 description=description
             )
             subgroup._adopt_meta(func)
@@ -1511,7 +1511,7 @@ class Client:
             if not inspect.iscoroutinefunction(actual):
                 raise TypeError("Listeners has to be coroutine functions")
             self.add_listener(Listener(
-                name=name or actual.__name__,
+                name=name or actual.__name__,  # ty: ignore[missing-attribute]
                 coro=func
             ))
 
@@ -2881,7 +2881,7 @@ class Client:
                 "GET",
                 "/users/@me/guilds",
                 params=params
-            )  # pyright: ignore[reportReturnType]
+            )  # ty: ignore[invalid-explicit-return]
 
         async def _after_http(
             http_limit: int,

@@ -338,7 +338,7 @@ class PartialAutoModRule(PartialBase):
         self,
         *,
         name: str | None = MISSING,
-        event_type: AutoModRuleEventType | int | None = MISSING,
+        event_type: AutoModRuleEventType | int = MISSING,
         keyword_filter: list[str] | None = MISSING,
         regex_patterns: list[str] | None = MISSING,
         presets: list[AutoModRulePresetType] | None = MISSING,
@@ -393,12 +393,12 @@ class PartialAutoModRule(PartialBase):
         -------
             The automod that was just edited
         """
-        payload = {}
+        payload: dict[str, Any] = {}
 
         if name is not MISSING:
             payload["name"] = str(name)
         if event_type is not MISSING:
-            payload["event_type"] = int(event_type)  # pyright: ignore[reportArgumentType]
+            payload["event_type"] = int(event_type)
 
         if (
             alert_channel is not MISSING or

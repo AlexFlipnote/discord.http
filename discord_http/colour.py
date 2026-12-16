@@ -32,7 +32,7 @@ class Colour:
     def __repr__(self) -> str:
         return f"<Colour value={self.value}>"
 
-    def __eq__(self, other: "Colour") -> bool:
+    def __eq__(self, other: object) -> bool:
         return isinstance(other, Colour) and self.value == other.value
 
     def __hash__(self) -> int:

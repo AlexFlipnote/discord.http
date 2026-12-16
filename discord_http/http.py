@@ -12,6 +12,7 @@ import time
 
 from collections.abc import AsyncIterator
 from multidict import CIMultiDictProxy
+from types import TracebackType
 from typing import Self, overload, Literal, TypeVar, Generic, TYPE_CHECKING
 from urllib.parse import quote as url_quote
 
@@ -77,7 +78,12 @@ class HTTPSession(aiohttp.ClientSession):
 
     __slots__ = ()
 
-    async def __aexit__(self, *args) -> None:  # ruff: ignore[unannotated-args]
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         if not self.closed:
             await self.close()
 

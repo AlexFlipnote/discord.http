@@ -932,7 +932,7 @@ class ThreadMember(Member):
         self._thread_flags: int = data["flags"]
 
     @property
-    def flags(self) -> int:
+    def flags(self) -> int:  # ty: ignore[incompatible-property-override]
         """ The flags of the member in the thread. """
         return self._thread_flags
 

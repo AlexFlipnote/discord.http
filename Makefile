@@ -38,8 +38,8 @@ create_docs:	## Create the documentation
 venv:  ## Create a virtual environment
 	$(VENV_CMD)
 
-type:  ## Run pyright on the package
-	@$(RUN) pyright discord_http --pythonversion 3.11
+type:  ## Run ty on the package
+	@$(RUN) ty check
 
 lint:  ## Run ruff linter
 	@$(RUN) ruff check --config pyproject.toml

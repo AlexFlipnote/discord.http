@@ -401,7 +401,7 @@ class PartialWebhook(PartialBase):
         if name is not MISSING:
             payload["name"] = str(name)
         if avatar is not MISSING:
-            payload["avatar"] = utils.bytes_to_base64(avatar)  # type: ignore
+            payload["avatar"] = utils.bytes_to_base64(avatar) if avatar is not None else None
 
         api_url = f"/webhooks/{self.id}"
 

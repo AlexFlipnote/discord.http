@@ -84,7 +84,7 @@ class PCMAudio(AudioSource):
             ret = self.stream.read(FRAME_SIZE)
         else:
             # Off the loop, a real file or slow stream would stall pacing and heartbeats
-            ret = await asyncio.to_thread(self.stream.read, FRAME_SIZE)
+            ret = await asyncio.to_thread(self.stream.read, FRAME_SIZE)  # ty: ignore[too-many-positional-arguments]
 
         if len(ret) != FRAME_SIZE:
             return b""
@@ -255,7 +255,7 @@ class _FFmpegAudio(AudioSource):
             elif isinstance(self._source, io.IOBase):
                 while True:
                     # Off the loop, a real file or slow stream would stall pacing and heartbeats
-                    chunk = await asyncio.to_thread(self._source.read, _OGG_READ_CHUNK)
+                    chunk = await asyncio.to_thread(self._source.read, _OGG_READ_CHUNK)  # ty: ignore[too-many-positional-arguments]
                     if not chunk:
                         break
                     stdin.write(chunk)

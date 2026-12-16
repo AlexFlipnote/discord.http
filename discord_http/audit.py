@@ -36,7 +36,7 @@ def _handle_snowflake(_entry: "AuditLogEntry", data: int) -> Snowflake:
 
 def _handle_type(entry: "AuditLogEntry", data: int | str) -> (
     enums.ChannelType | enums.StickerType |
-    enums.WebhookType | enums.PermissionType | str
+    enums.WebhookType | enums.PermissionType | int | str
 ):
     if entry.action_type.name.startswith("sticker_"):
         return enums.StickerType(data)
@@ -44,7 +44,7 @@ def _handle_type(entry: "AuditLogEntry", data: int | str) -> (
         return enums.WebhookType(data)
     if entry.action_type.name.startswith("integration_"):
         # Might use enums.IntegrationType in the future, not sure yet
-        return data  # type: ignore
+        return data
     if entry.action_type.name.startswith("channel_overwrite_"):
         return enums.PermissionType(data)
     return enums.ChannelType(data)
@@ -176,7 +176,7 @@ def _handle_avatar(entry: "AuditLogEntry", data: str | None) -> Asset | None:
 
 
 def _handle_overwrites(entry: "AuditLogEntry", data: dict) -> list[tuple[
-    PartialUser | PartialRole, flags.PermissionOverwrite
+    PartialUser | PartialRole | Snowflake, flags.PermissionOverwrite
 ]]:
     overwrites = []
     for g in data:
@@ -362,7 +362,7 @@ class AuditChange(Generic[_AuditChangeT]):
         """ The new value of the change, if applicable. """
 
         if self.key in ("$add", "$remove"):
-            self.new_value = self._handle_partial_role(data)  # type: ignore[assignment]
+            self.new_value = self._handle_partial_role(data)  # ty: ignore[invalid-assignment]
             return
 
         translator: Callable[["AuditLogEntry", Any], Any] | None

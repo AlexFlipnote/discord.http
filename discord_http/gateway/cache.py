@@ -105,7 +105,7 @@ async def _deep_sizeof(
                 if (value := getattr(obj, name, None)) is not None:
                     stack.append(value)
         elif hasattr(obj, "__dict__"):
-            stack.append(dict(obj.__dict__))
+            stack.append(dict(vars(obj)))
 
     return total
 
@@ -510,7 +510,7 @@ class Cache:
             # Guild is not cached, nothing to update
             return
 
-        guild._update(data)  # type: ignore
+        guild._update(data)  # ty: ignore[missing-attribute]
 
     def update_voice_state(self, voice_state: "VoiceState") -> None:
         """

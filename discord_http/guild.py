@@ -1619,29 +1619,29 @@ class PartialGuild(PartialBase):
     def text_channels(self) -> list["TextChannel"]:
         """ A list of all the text channels in the guild if they are cached. """
         return [
-            channel  # type: ignore
+            channel
             for channel in self._cache_channels.values()
             if channel.type == ChannelType.guild_text or
             channel.type == ChannelType.guild_news
-        ]
+        ]  # ty: ignore[invalid-explicit-return]
 
     @property
     def voice_channels(self) -> list["VoiceChannel"]:
         """ A list of all the voice channels in the guild if they are cached. """
         return [
-            channel  # type: ignore
+            channel
             for channel in self._cache_channels.values()
             if channel.type == ChannelType.guild_voice
-        ]
+        ]  # ty: ignore[invalid-explicit-return]
 
     @property
     def categories(self) -> list["CategoryChannel"]:
         """ A list of all the category channels in the guild if they are cached. """
         return [
-            channel  # type: ignore
+            channel
             for channel in self._cache_channels.values()
             if channel.type == ChannelType.guild_category
-        ]
+        ]  # ty: ignore[invalid-explicit-return]
 
     @property
     def default_role(self) -> PartialRole:
@@ -3687,7 +3687,7 @@ class PartialGuild(PartialBase):
         if not payload["user_ids"]:
             raise ValueError("Cannot ban an empty list of members")
 
-        if len(payload["user_ids"]) > 200:  # type: ignore
+        if len(payload["user_ids"]) > 200:
             raise ValueError("Cannot ban more than 200 members at once")
 
         if delete_message_days or delete_message_seconds:
@@ -3794,7 +3794,7 @@ class PartialGuild(PartialBase):
             res_method="text"
         )
 
-    async def fetch_channels(self) -> list[type["BaseChannel"]]:
+    async def fetch_channels(self) -> list["BaseChannel"]:
         """ Fetches all the channels in the guild. """
         r = await self._state.query(
             "GET",
@@ -3804,7 +3804,7 @@ class PartialGuild(PartialBase):
         return [
             PartialChannel.from_dict(
                 state=self._state,
-                data=data  # type: ignore
+                data=data
             )
             for data in r.response
         ]

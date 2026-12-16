@@ -5,7 +5,7 @@ import secrets
 
 from collections.abc import Callable, Iterable, Iterator
 from io import BytesIO
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from .asset import Asset
 from .colour import Colour
@@ -548,7 +548,7 @@ class Button(Item):
 
             case x if isinstance(x, str):
                 try:
-                    self.style = ButtonStyles[style]  # type: ignore
+                    self.style = ButtonStyles[x]
                 except KeyError:
                     self.style = ButtonStyles.primary
 
@@ -712,7 +712,7 @@ class MenuActionItem(Item):
 
             case x if isinstance(x, str):
                 try:
-                    self.style = MenuActionItemStyles[style]  # type: ignore
+                    self.style = MenuActionItemStyles[x]
                 except KeyError:
                     self.style = MenuActionItemStyles.default
 
@@ -2513,14 +2513,14 @@ def _build_items(items: "Iterable[Item | str]") -> list[Item]:
             row = None
 
         elif g.type in _select_types:
-            built.append(ActionRow(g))  # type: ignore[arg-type]
+            built.append(ActionRow(g))  # ty: ignore[invalid-argument-type]
             row = None
 
         else:
             if row is None or len(row.components) >= 5:
                 row = ActionRow()
                 built.append(row)
-            row.components.append(g)  # type: ignore[arg-type]
+            row.components.append(g)  # ty: ignore[invalid-argument-type]
 
     return built
 
@@ -3096,8 +3096,8 @@ class View(InteractionStorage):
             Returns the component if found, otherwise `None`
         """
         for node, _, _ in _walk_tree(self.items):
-            if getattr(node, "custom_id", None) == str(custom_id):
-                return node  # type: ignore[return-value]
+            if isinstance(node, Item) and getattr(node, "custom_id", None) == str(custom_id):
+                return node
 
         return None
 
@@ -3127,7 +3127,7 @@ class View(InteractionStorage):
             Replace it on the `SectionComponent` instead.
         """
         for node, owner, ancestors in _walk_tree(self.items):
-            if getattr(node, "custom_id", None) != str(custom_id):
+            if not isinstance(node, Item) or getattr(node, "custom_id", None) != str(custom_id):
                 continue
 
             if owner is None:
@@ -3153,7 +3153,7 @@ class View(InteractionStorage):
                     case _:
                         break
 
-            return node  # type: ignore[return-value]
+            return node
 
         return None
 
@@ -3175,15 +3175,18 @@ class View(InteractionStorage):
             Returns the replaced component if found, otherwise `None`
         """
         for node, owner, ancestors in _walk_tree(self.items):
-            if getattr(node, "custom_id", None) != str(custom_id):
+            if not isinstance(node, Item) or getattr(node, "custom_id", None) != str(custom_id):
                 continue
 
             if owner is None:
-                ancestors[-1][0].accessory = item  # type: ignore[attr-defined]
+                # Only a section holds a component outside of a list
+                section = ancestors[-1][0]
+                if isinstance(section, SectionComponent):
+                    section.accessory = item  # ty: ignore[invalid-assignment]
             else:
                 owner[owner.index(node)] = item
 
-            return node  # type: ignore[return-value]
+            return node
 
         return None
 
@@ -3225,7 +3228,7 @@ class View(InteractionStorage):
         """
         for node in self.walk():
             if hasattr(node, "disabled"):
-                node.disabled = disabled  # type: ignore[attr-defined]
+                node.disabled = disabled  # ty: ignore[invalid-assignment]
 
         return self
 
@@ -3426,7 +3429,7 @@ class View(InteractionStorage):
 
                     return SectionComponent(
                         *texts,
-                        accessory=_accessory(c.get("accessory"))  # type: ignore[arg-type]
+                        accessory=_accessory(c.get("accessory"))  # ty: ignore[invalid-argument-type]
                     )
 
                 case int(ComponentType.media_gallery):
@@ -3449,7 +3452,7 @@ class View(InteractionStorage):
                     return CollapsibleComponent(*[
                         CollapsibleItem(
                             i["label"],
-                            *[_v2_resolver(inner) for inner in i.get("components", [])],  # type: ignore[arg-type]
+                            *[_v2_resolver(inner) for inner in i.get("components", [])],  # ty: ignore[invalid-argument-type]
                             description=i.get("description", None),
                             expanded=i.get("expanded", False)
                         )
@@ -3464,7 +3467,7 @@ class View(InteractionStorage):
                 sect_comps = []
                 for c in comp.get("components", []):
                     sect_comps.append(_v2_resolver(c))
-                kwargs = {}
+                kwargs: dict[str, Any] = {}
                 if comp.get("accent_color", None):
                     kwargs["colour"] = Colour(comp["accent_color"])
                 if comp.get("spoiler", None):

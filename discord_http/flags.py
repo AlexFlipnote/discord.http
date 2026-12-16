@@ -90,7 +90,7 @@ class BaseFlag:
         value = int(value) & cls._all_value_
 
         if (cached := cls._value2member_.get(value)) is not None:
-            return cached  # type: ignore[return-value]
+            return cached  # ty: ignore[invalid-explicit-return]
 
         self = object.__new__(cls)
         self.value = value
@@ -151,7 +151,7 @@ class BaseFlag:
         value = self.value
         for member in self.__class__._members_:
             if member.value & value:
-                yield member  # type: ignore[misc]
+                yield member  # ty: ignore[invalid-yield]
 
     def __contains__(self, other: Self | int) -> bool:
         if isinstance(other, self.__class__):
@@ -257,7 +257,7 @@ class BaseFlag:
                     f"{self.__class__.__name__} flag value"
                 )
 
-        return self
+        return self  # ty: ignore[invalid-explicit-return]
 
     def remove_flags(
         self,
@@ -296,7 +296,7 @@ class BaseFlag:
                     f"{self.__class__.__name__} flag value"
                 )
 
-        return self
+        return self  # ty: ignore[invalid-explicit-return]
 
     def copy(self) -> Self:
         """ Returns a copy of the flag. """
@@ -337,7 +337,7 @@ class BaseFlag:
     @classmethod
     def __class_getitem__(cls, name: str) -> Self:
         try:
-            return cls._name2member_[name]  # type: ignore[return-value]
+            return cls._name2member_[name]  # ty: ignore[invalid-explicit-return]
         except KeyError:
             raise KeyError(name)
 

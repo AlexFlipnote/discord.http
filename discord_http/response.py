@@ -93,8 +93,8 @@ class BaseResponse:
         """ Default method to convert the response to a `dict`. """
         raise NotImplementedError
 
-    def to_multipart(self) -> bytes:
-        """ Default method to covnert the response to multipart data. """
+    def to_multipart(self) -> bytes | MultipartWriter:
+        """ Default method to convert the response to multipart data. """
         raise NotImplementedError
 
 
@@ -275,7 +275,7 @@ class MessageResponse(BaseResponse):
         self.files: list[File] | None = files
         """ The files to be sent with the message. A single file may be passed via `file` instead. """
 
-        self.embeds: list[Embed] | None = embeds
+        self.embeds: list[Embed] = embeds if embeds is not None else []
         """ The embeds to be sent with the message. A single embed may be passed via `embed` instead. """
 
         self.attachments: list[File] | None = attachments
@@ -391,7 +391,7 @@ class MessageResponse(BaseResponse):
 
         if self.embeds is not MISSING:
             output["embeds"] = [
-                embed.to_dict() for embed in self.embeds  # type: ignore
+                embed.to_dict() for embed in self.embeds
                 if isinstance(embed, Embed)
             ]
 

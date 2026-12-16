@@ -5,7 +5,7 @@ import sys
 import time
 import zlib
 
-from aiohttp import WSMsgType, ClientError, ClientWebSocketResponse, ClientSession
+from aiohttp import WSMsgType, ClientError, ClientWebSocketResponse, ClientSession, ClientWSTimeout
 from collections.abc import Callable
 from datetime import datetime, UTC
 from typing import Any, TYPE_CHECKING, overload, Literal
@@ -328,8 +328,8 @@ class Shard:
         self.ws: ClientWebSocketResponse | None = None
         """ The websocket connection for the shard, if any. """
 
-        # Session was already made before, pyright is wrong
-        self.session: ClientSession = self.bot.state.http.session  # type: ignore
+        # Session was already made before, the type checker is wrong
+        self.session: ClientSession = self.bot.state.http.session  # ty: ignore[invalid-assignment]
         """ The HTTP session for the shard. """
 
         self.parser: Parser = Parser(bot)
@@ -824,17 +824,14 @@ class Shard:
             self._reset_buffer()
             self._ratelimiter.reset()
 
-            kwargs = {
-                "max_msg_size": 0,
-                "timeout": 30.0,
-                "headers": {
-                    "User-Agent": self.bot.state._default_headers["User-Agent"]
-                },
-                "autoclose": False,
-                "compress": 0,
-            }
-
-            async with self.session.ws_connect(self.url, **kwargs) as ws:
+            async with self.session.ws_connect(
+                self.url,
+                max_msg_size=0,
+                timeout=ClientWSTimeout(ws_close=30.0),  # ty: ignore[unknown-argument]  # attrs class ty cannot read
+                headers={"User-Agent": self.bot.state._default_headers["User-Agent"]},
+                autoclose=False,
+                compress=0,
+            ) as ws:
                 self.ws = ws
                 self.status.reset_heartbeat()
 
@@ -1121,9 +1118,8 @@ class Shard:
         if cached is None:
             # If not, now use getattr to get it and cache it if found
             new_name = name.lower()
-            # Pyright likes to complain here, but the type above is correct
-            parser_method: Callable[[dict], tuple[Any, ...]] | Literal[False] = getattr(  # pyright: ignore[reportAssignmentType]
-                self.parser, new_name, False
+            parser_method: Callable[[dict], tuple[Any, ...]] | Literal[False] = (
+                getattr(self.parser, new_name, None) or False
             )
             cached = (new_name, parser_method)
             self._parser_cache[name] = cached

@@ -1,14 +1,15 @@
 import asyncio
 import os
 
+from collections.abc import Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING, Any, overload
 
 from .. import utils
 from ..audit import AuditLogEntry
 from ..automod import AutoModRule
 from ..channel import BaseChannel, PartialChannel, StageChannel, StageInstance, PartialThread
-from ..emoji import Emoji, EmojiParser
+from ..emoji import Emoji, EmojiParser, PartialEmoji
 from ..entitlements import Entitlements, Subscription
 from ..enums import ChannelType
 from ..guild import Guild, PartialGuild, ScheduledEvent, PartialScheduledEvent
@@ -18,7 +19,7 @@ from ..member import Member, PartialMember, PartialThreadMember
 from ..message import Message, PartialMessage
 from ..role import Role, PartialRole
 from ..soundboard import PartialSoundboardSound, SoundboardSound
-from ..sticker import Sticker
+from ..sticker import Sticker, PartialSticker
 from ..user import User, PartialUser
 from ..voice import VoiceState, PartialVoiceState
 
@@ -40,6 +41,12 @@ __all__ = (
     "GuildMembersChunk",
     "Parser",
 )
+
+# Returned by a parser when nobody listens to the event. The shard only dispatches
+# when a listener exists, so these never reach user code. Typed as Any to fit
+# every parser's return type.
+_NOT_DISPATCHED: Any = (None,)
+_NOT_DISPATCHED_PAIR: Any = (None, None)
 
 
 class GuildMembersChunk:
@@ -112,7 +119,7 @@ class GuildMembersChunk:
         However if cache is enabled, try to add them to the cache
         """
         if self.collect:
-            self.members.extend(members)  # type: ignore[arg-type]
+            self.members.extend(members)  # ty: ignore[invalid-argument-type]
 
         if self.cache:
             if not self._cache_level:
@@ -340,7 +347,7 @@ class Parser:
             return (cached,)
 
         if not self.bot.has_any_dispatch("guild_update"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         return (self._guild(data),)
 
@@ -537,7 +544,7 @@ class Parser:
                 cache.get_guild(guild_id) is None
             ):
                 self._process_chunk_request(guild_id, nonce, [], completed)
-                return (None,)  # type: ignore[return-value]
+                return _NOT_DISPATCHED
 
             if not caches_full:
                 partial_members = [
@@ -546,7 +553,7 @@ class Parser:
                 ]
                 self._apply_chunk_presences(guild_id, partial_members, data)
                 self._process_chunk_request(guild_id, nonce, partial_members, completed)
-                return (None,)  # type: ignore[return-value]
+                return _NOT_DISPATCHED
 
         guild = self._get_guild_or_partial(guild_id)
 
@@ -559,7 +566,7 @@ class Parser:
         self._process_chunk_request(guild_id, nonce, members, completed)
 
         if not has_listener:
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         dispatch_raw = GuildMembersChunk(
             state=self.bot.state,
@@ -773,7 +780,10 @@ class Parser:
             self.bot.create_user_from_data(data["user"])
         )
 
-    def guild_emojis_update(self, data: dict) -> tuple[Guild | PartialGuild, list[Emoji], list[Emoji]]:
+    def guild_emojis_update(
+        self,
+        data: dict
+    ) -> tuple[Guild | PartialGuild, Sequence[Emoji | PartialEmoji], list[Emoji]]:
         """
         Emojis updated.
 
@@ -809,11 +819,14 @@ class Parser:
 
         return (
             guild,
-            emojis_before,  # type: ignore
+            emojis_before,
             emojis_after
         )
 
-    def guild_stickers_update(self, data: dict) -> tuple[Guild | PartialGuild, list[Sticker], list[Sticker]]:
+    def guild_stickers_update(
+        self,
+        data: dict
+    ) -> tuple[Guild | PartialGuild, Sequence[Sticker | PartialSticker], list[Sticker]]:
         """
         Guild stickers update event.
 
@@ -849,7 +862,7 @@ class Parser:
 
         return (
             guild,
-            stickers_before,  # type: ignore
+            stickers_before,
             stickers_after
         )
 
@@ -1350,7 +1363,7 @@ class Parser:
             The message.
         """
         if not self.bot.has_any_dispatch("message_create"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         return (self._message(data),)
 
@@ -1368,7 +1381,7 @@ class Parser:
             The message.
         """
         if not self.bot.has_any_dispatch("message_update"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         return (self._message(data),)
 
@@ -1386,7 +1399,7 @@ class Parser:
             The message.
         """
         if not self.bot.has_any_dispatch("message_delete"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         return (
             self.bot.get_partial_message(
@@ -1415,7 +1428,7 @@ class Parser:
             If the guild id is not provided by Discord.
         """
         if not self.bot.has_any_dispatch("message_delete_bulk"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         if (guild := self._get_guild_or_partial(utils.get_int(data, "guild_id"))) is None:
             raise ValueError("guild_id somehow was not provided by Discord")
@@ -1448,7 +1461,7 @@ class Parser:
             The reaction.
         """
         if not self.bot.has_any_dispatch("message_reaction_add"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         return (
             Reaction(
@@ -1471,7 +1484,7 @@ class Parser:
             The reaction.
         """
         if not self.bot.has_any_dispatch("message_reaction_remove"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         return (
             Reaction(
@@ -1494,7 +1507,7 @@ class Parser:
             The message.
         """
         if not self.bot.has_any_dispatch("message_reaction_remove_all"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         return (
             self.bot.get_partial_message(
@@ -1518,7 +1531,7 @@ class Parser:
             The message and the emoji.
         """
         if not self.bot.has_any_dispatch("message_reaction_remove_emoji"):
-            return (None, None)  # type: ignore[return-value]
+            return _NOT_DISPATCHED_PAIR
 
         message = self.bot.get_partial_message(
             int(data["message_id"]),
@@ -1669,7 +1682,7 @@ class Parser:
                 )
             )
         ):
-            return (None, None)  # type: ignore[return-value]
+            return _NOT_DISPATCHED_PAIR
 
         guild = None
 
@@ -1704,7 +1717,7 @@ class Parser:
             The typing start event.
         """
         if not self.bot.has_any_dispatch("typing_start"):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         guild_id: int | None = utils.get_int(data, "guild_id")
         channel_id: int = int(data["channel_id"])
@@ -1901,7 +1914,7 @@ class Parser:
         has_listener = self.bot.has_any_dispatch("presence_update")
         cache_flags = cache.cache_flags
         if not has_listener and not (cache_flags and GatewayCacheFlags.presences in cache_flags):
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         guild_id = int(data["guild_id"])
         user_id = int(data["user"]["id"])
@@ -1911,7 +1924,7 @@ class Parser:
                 (guild := cache.get_guild(guild_id)) is None or
                 (member := guild.get_member(user_id)) is None
             ):
-                return (None,)  # type: ignore[return-value]
+                return _NOT_DISPATCHED
 
             member._update_presence(Presence(
                 state=self.bot.state,
@@ -1919,7 +1932,7 @@ class Parser:
                 user_id=user_id,
                 guild_id=guild_id
             ))
-            return (None,)  # type: ignore[return-value]
+            return _NOT_DISPATCHED
 
         p = Presence(
             state=self.bot.state,

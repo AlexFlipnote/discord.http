@@ -5,7 +5,7 @@ import itertools
 import time
 
 from collections import deque
-from collections.abc import AsyncIterator, Callable, Generator
+from collections.abc import AsyncIterator, Callable, Generator, Sequence
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Self, overload, Literal
 
@@ -1622,7 +1622,7 @@ class PartialChannel(PartialBase):
         -------
             Returns a list of messages deleted if return_messages is True, otherwise returns the count of deleted messages.
         """
-        async def _bulk_delete(messages: list["Message"]) -> None:
+        async def _bulk_delete(messages: Sequence["Message | Snowflake | int"]) -> None:
             if len(messages) > 1:
                 await self._state.query(
                     "POST",
@@ -1634,10 +1634,12 @@ class PartialChannel(PartialBase):
             else:
                 await _single_delete(messages)
 
-        async def _single_delete(messages: list["Message"]) -> None:
+        async def _single_delete(messages: Sequence["Message | Snowflake | int"]) -> None:
             for g in messages:
+                # `message_ids` can hold plain IDs, so delete through a partial by ID
+                msg = self.get_partial_message(int(g))
                 try:
-                    await g.delete()
+                    await msg.delete()
                 except NotFound as e:
                     if e.code == 10008:
                         continue
@@ -1647,7 +1649,7 @@ class PartialChannel(PartialBase):
             # Remove duplicates just in case
             message_ids = list(set(message_ids))
             for i in range(0, len(message_ids), 100):
-                await _bulk_delete(message_ids[i:i + 100])  # type: ignore
+                await _bulk_delete(message_ids[i:i + 100])
             return len(message_ids)
 
         count = 0
@@ -1878,7 +1880,7 @@ class BaseChannel(PartialChannel):
             if "app_permissions" in data else None
         )
 
-        self._raw_type: int = data["type"]
+        self._raw_type: int = data["type"]  # ty: ignore[incompatible-mutable-override]
 
         # Stored as compact int tuples (id, type, allow, deny)
         raw_overwrites = tuple(
@@ -2092,7 +2094,7 @@ class DMChannel(BaseChannel):
         """ The channel's mention. """
         return f"<@{self.id}>"
 
-    async def edit(self, *args, **kwargs) -> None:  # ruff: ignore[unannotated-args, unused-method-parameter]
+    async def edit(self, *args, **kwargs) -> None:  # ruff: ignore[unannotated-args, unused-method-parameter]  # ty: ignore[incompatible-method-override]
         """
         Only here to prevent errors.
 
@@ -2357,10 +2359,10 @@ class PartialThread(PartialChannel):
     ):
         super().__init__(state=state, id=int(id), guild_id=int(guild_id))
 
-        self.parent_id: int = int(parent_id)
+        self.parent_id: int = int(parent_id)  # ty: ignore[incompatible-mutable-override]
         """ The ID of the parent channel. """
 
-        self._raw_type: ChannelType = ChannelType(int(type))
+        self._raw_type: ChannelType = ChannelType(int(type))  # ty: ignore[incompatible-attribute-override]
 
     def __repr__(self) -> str:
         return f"<PartialThread id={self.id} type={self.type}>"
@@ -2391,7 +2393,7 @@ class PublicThread(BaseChannel):
     def __init__(self, *, state: "DiscordAPI", data: dict):
         super().__init__(state=state, data=data)
 
-        self.name: str = data["name"]
+        self.name: str = data["name"]  # ty: ignore[incompatible-mutable-override]
         """ The name of the thread. """
 
         # Counts are always JSON integers, unlike IDs which are sent as strings

@@ -236,7 +236,7 @@ class Sticker(PartialSticker):
         """ The tags of the sticker. """
 
         # Re-define types
-        self.name: str
+        self.name: str  # ty: ignore[incompatible-mutable-override]
 
     def __str__(self) -> str:
         return self.name
@@ -256,7 +256,7 @@ class Sticker(PartialSticker):
         description: str | None = MISSING,
         tags: str | None = MISSING,
         reason: str | None = None
-    ) -> "Sticker":
+    ) -> "Sticker":  # ty: ignore[incompatible-method-override]
         """
         Edits the sticker.
 
@@ -290,7 +290,7 @@ class Sticker(PartialSticker):
         self,
         *,
         reason: str | None = None
-    ) -> None:
+    ) -> None:  # ty: ignore[incompatible-method-override]
         """
         Deletes the sticker.
 

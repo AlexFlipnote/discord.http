@@ -117,7 +117,7 @@ class MultipartData(MultipartWriter):
             tell: Any = getattr(data, "tell", None)
             if callable(seek) and callable(tell):
                 try:
-                    self._streams_keepalive.append((data, int(tell())))  # pyright: ignore[reportArgumentType]
+                    self._streams_keepalive.append((data, int(tell())))
                 except (OSError, ValueError, TypeError):
                     pass
 
@@ -131,7 +131,7 @@ class MultipartData(MultipartWriter):
             val = data if isinstance(data, (bytes, str)) else str(data)
             part = self.append(val)
 
-            disp_kwargs = {"name": name, "quote_fields": False}
+            disp_kwargs: dict[str, Any] = {"name": name, "quote_fields": False}
             if filename:
                 disp_kwargs["filename"] = filename
 
@@ -791,7 +791,7 @@ def normalize_entity_id(
         case x if getattr(x, "id", None):
             # This is potentially a Snowflake
             # Due to circular imports, can't 100% check it, just trust it
-            return int(x.id)  # pyright: ignore[reportAttributeAccessIssue]
+            return int(x.id)
 
         case x if isinstance(x, str):
             if not x.isdigit():
@@ -1478,7 +1478,7 @@ class _MissingType:
     This is used in favour of accepting None as a value
 
     It is also filled with a bunch of methods to make it
-    more compatible with other types and make pyright happy
+    more compatible with other types and keep type checkers happy
     """
 
     __slots__ = ("id",)

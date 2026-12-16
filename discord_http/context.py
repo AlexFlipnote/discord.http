@@ -87,14 +87,13 @@ class _ResolveParser:
         self._parsed_data: dict | None = {
             "members": [], "users": [],
             "channels": [], "roles": [],
-            "strings": [], "attachments": []
+            "strings": data.get("data", {}).get("values", []),
+            "attachments": []
         }
 
         self._from_data(ctx, data)
 
     def _from_data(self, ctx: "Context", data: dict) -> None:
-        self._parsed_data["strings"] = data.get("data", {}).get("values", [])
-
         resolved = data.get("data", {}).get("resolved", {})
 
         # Read once, a guild that is not cached is rebuilt on every read
@@ -769,7 +768,7 @@ class Context:
                             ]
 
                         case ComponentType.mentionable_select:
-                            collected_values = []
+                            collected_values: list[Member | Role | BaseChannel | Attachment | str] = []
                             allowed_ids = set(ans.get("values", []))
 
                             for m in resolved.members:
@@ -1000,7 +999,7 @@ class Context:
 
         return self.bot.create_webhook_message_from_data(
             r.response["resource"]["message"],
-            application_id=self.bot.application_id,  # type: ignore
+            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
             token=self._followup_token
         )
 
@@ -1102,7 +1101,7 @@ class Context:
 
         msg = self.bot.create_webhook_message_from_data(
             r.response["resource"]["message"],
-            application_id=self.bot.application_id,  # type: ignore
+            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
             token=self._followup_token
         )
 
@@ -1226,7 +1225,7 @@ class Context:
 
         msg = self.bot.create_webhook_message_from_data(
             r.response,
-            application_id=self.bot.application_id,  # type: ignore
+            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
             token=self._followup_token
         )
 
@@ -1247,7 +1246,7 @@ class Context:
 
         msg = self.bot.create_webhook_message_from_data(
             r.response,
-            application_id=self.bot.application_id,  # type: ignore
+            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
             token=self._followup_token
         )
 
@@ -1290,7 +1289,7 @@ class Context:
 
         msg = self.bot.create_webhook_message_from_data(
             r.response,
-            application_id=self.bot.application_id,  # type: ignore
+            application_id=self.bot.application_id,  # ty: ignore[invalid-argument-type]
             token=self._followup_token
         )
 
@@ -1456,7 +1455,7 @@ class Context:
         if data.get("member"):
             return self.bot.create_member_from_data(
                 data["member"],
-                guild=guild  # type: ignore
+                guild=guild  # ty: ignore[invalid-argument-type]
             )
         if data.get("user"):
             return self.bot.create_user_from_data(data["user"])

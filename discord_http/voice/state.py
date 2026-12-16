@@ -282,7 +282,7 @@ class VoiceState(PartialVoiceState):
         return self._state.bot.get_partial_channel(self.channel_id, guild_id=self.guild_id)
 
     @property
-    def member(self) -> "Member | None":
+    def member(self) -> "Member | None":  # ty: ignore[incompatible-property-override]
         """
         The member this voice state belongs to, if any.
 
