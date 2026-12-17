@@ -485,9 +485,7 @@ class Command:
                         str(g): str(g) for g in parameter.annotation.__args__
                     }
 
-                # Type checkers may not recognize 'Range' due to dynamic typing.
-                # Assuming 'origin' is a Range object.
-                elif isinstance(annotation, type) and issubclass(annotation, Range):  # ty: ignore[invalid-argument-type]
+                elif isinstance(annotation, type) and issubclass(annotation, _RangeClass):
                     typ = getattr(annotation, "__range_type__", str)
                     min_val = getattr(annotation, "__range_min__", None)
                     max_val = getattr(annotation, "__range_max__", None)
@@ -523,11 +521,11 @@ class Command:
                 elif origin is str:
                     ptype = CommandOptionType.string
 
-                elif isinstance(origin, Converter):
+                elif isinstance(origin, type) and issubclass(origin, Converter):
                     self._converters[parameter.name] = (
                         origin,
                         inspect.iscoroutinefunction(origin.convert)
-                    )  # ty: ignore[invalid-assignment]
+                    )
                     ptype = CommandOptionType.string
 
                 else:
@@ -1124,7 +1122,7 @@ class SubGroup(Command):
         return subgroup
 
     @property
-    def options(self) -> list[dict]:  # ty: ignore[incompatible-property-override]
+    def options(self) -> list[dict]:
         """ The options of the subcommand group. """
         def build_options(subcommands: dict) -> list[dict]:
             options = []
@@ -1145,6 +1143,10 @@ class SubGroup(Command):
             return options
 
         return build_options(self.subcommands)
+
+    @options.setter
+    def options(self, value: list[dict]) -> None:  # noqa: ARG002
+        raise AttributeError("The options of a subcommand group are built from its subcommands and cannot be set")
 
 
 class Interaction:
@@ -1264,15 +1266,11 @@ class ChoiceMeta(type):
         if item_type not in (str, int, float):
             raise TypeError("Choice type must be str, int, or float")
 
-        class _Choice(cls, metaclass=ChoiceMeta):  # ty: ignore[unsupported-base]
-            __choice_type__ = item_type
-            __origin__ = Choice
-
-            def __init__(self, key: ChoiceT, value: ChoiceT):
-                super().__init__(key, value)
-
-        _Choice.__name__ = f"Choice[{item_type.__name__}]"
-        return _Choice
+        return ChoiceMeta(
+            f"Choice[{item_type.__name__}]",
+            (cls,),
+            {"__choice_type__": item_type, "__origin__": Choice, "__module__": cls.__module__}
+        )
 
 
 class Choice(Generic[ChoiceT], metaclass=ChoiceMeta):
@@ -1314,6 +1312,9 @@ class Choice(Generic[ChoiceT], metaclass=ChoiceMeta):
 # Making it so type checkers understand that the range type is a normal type
 if TYPE_CHECKING:
     from typing import Annotated as Range
+
+    _RangeClass: type
+    """ The runtime `Range` class, for subclass checks, which type checkers see as `Annotated` instead. """
 
 else:
     class RangeMeta(type):
@@ -1361,6 +1362,8 @@ else:
         max
             The maximum value (or maximum length for str), optional
         """
+
+    _RangeClass = Range
 
 
 def command(

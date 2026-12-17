@@ -7,7 +7,7 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Generator, Sequence
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Self, overload, Literal
+from typing import TYPE_CHECKING, Any, NoReturn, Self, overload, Literal
 
 from . import utils
 from .embeds import Embed
@@ -1880,7 +1880,7 @@ class BaseChannel(PartialChannel):
             if "app_permissions" in data else None
         )
 
-        self._raw_type: int = data["type"]  # ty: ignore[incompatible-mutable-override]
+        self._raw_type = data["type"]
 
         # Stored as compact int tuples (id, type, allow, deny)
         raw_overwrites = tuple(
@@ -1926,11 +1926,6 @@ class BaseChannel(PartialChannel):
     def mention(self) -> str:
         """ The channel's mention. """
         return f"<#{self.id}>"
-
-    @property
-    def type(self) -> ChannelType:
-        """ The channel's type. """
-        return ChannelType(self._raw_type)
 
     def is_obfuscated(self) -> bool:
         """
@@ -2094,7 +2089,7 @@ class DMChannel(BaseChannel):
         """ The channel's mention. """
         return f"<@{self.id}>"
 
-    async def edit(self, *args, **kwargs) -> None:  # ruff: ignore[unannotated-args, unused-method-parameter]  # ty: ignore[incompatible-method-override]
+    async def edit(self, *args: Any, **kwargs: Any) -> NoReturn:  # noqa: ANN401, ARG002
         """
         Only here to prevent errors.
 
@@ -2362,15 +2357,10 @@ class PartialThread(PartialChannel):
         self.parent_id: int = int(parent_id)  # ty: ignore[incompatible-mutable-override]
         """ The ID of the parent channel. """
 
-        self._raw_type: ChannelType = ChannelType(int(type))  # ty: ignore[incompatible-attribute-override]
+        self._raw_type = int(type)
 
     def __repr__(self) -> str:
         return f"<PartialThread id={self.id} type={self.type}>"
-
-    @property
-    def type(self) -> ChannelType:
-        """ The channel's type. """
-        return self._raw_type
 
 
 class PublicThread(BaseChannel):

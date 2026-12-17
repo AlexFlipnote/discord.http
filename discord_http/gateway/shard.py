@@ -1,11 +1,13 @@
 import asyncio
+import attr
 import logging
 import orjson
 import sys
 import time
 import zlib
 
-from aiohttp import WSMsgType, ClientError, ClientWebSocketResponse, ClientSession, ClientWSTimeout
+from aiohttp import WSMsgType, ClientError, ClientWebSocketResponse, ClientSession
+from aiohttp.client_ws import DEFAULT_WS_CLIENT_TIMEOUT
 from collections.abc import Callable
 from datetime import datetime, UTC
 from typing import Any, TYPE_CHECKING, overload, Literal
@@ -24,6 +26,7 @@ if TYPE_CHECKING:
     from ..member import Member
 
 DEFAULT_GATEWAY = utils.URL("wss://gateway.discord.gg/")
+_WS_TIMEOUT = attr.evolve(DEFAULT_WS_CLIENT_TIMEOUT, ws_close=30.0)
 _log = logging.getLogger("discord_http")
 
 __all__ = (
@@ -830,7 +833,7 @@ class Shard:
             async with self.session.ws_connect(
                 self.url,
                 max_msg_size=0,
-                timeout=ClientWSTimeout(ws_close=30.0),  # ty: ignore[unknown-argument]  # attrs class ty cannot read
+                timeout=_WS_TIMEOUT,
                 headers={"User-Agent": self.bot.state._default_headers["User-Agent"]},
                 autoclose=False,
                 compress=0,

@@ -238,6 +238,13 @@ def _handle_automod_roles(entry: "AuditLogEntry", data: list[int]) -> list[Parti
     ]
 
 
+def _handle_member_roles(entry: "AuditLogEntry", data: list[dict]) -> list[PartialRole]:
+    return [
+        entry._state.bot.get_partial_role(int(g["id"]), entry.guild.id)
+        for g in data
+    ]
+
+
 def _handle_automod_channels(entry: "AuditLogEntry", data: list[int]) -> list[PartialChannel]:
     return [
         entry._convert_target_channel(g)
@@ -325,6 +332,8 @@ class AuditChange(Generic[_AuditChangeT]):
         "actions": _handle_automod_actions,
         "exempt_channels": _handle_automod_channels,
         "exempt_roles": _handle_automod_roles,
+        "$add": _handle_member_roles,
+        "$remove": _handle_member_roles,
         "applied_tags": _handle_applied_tags,
         "available_tags": _handle_forum_tags,
         "flags": _handle_overloaded_flags,
@@ -361,10 +370,6 @@ class AuditChange(Generic[_AuditChangeT]):
         self.new_value = data.get("new_value")
         """ The new value of the change, if applicable. """
 
-        if self.key in ("$add", "$remove"):
-            self.new_value = self._handle_partial_role(data)  # ty: ignore[invalid-assignment]
-            return
-
         translator: Callable[["AuditLogEntry", Any], Any] | None
         if translator := self._translaters.get(self.key, None):
             if self.new_value is not None:
@@ -375,12 +380,6 @@ class AuditChange(Generic[_AuditChangeT]):
 
     def __repr__(self) -> str:
         return f"<AuditChange key={self.key} old_value={self.old_value} new_value={self.new_value}>"
-
-    def _handle_partial_role(self, data: dict) -> list[PartialRole]:
-        return [
-            self.entry._state.bot.get_partial_role(int(g["id"]), self.entry.guild.id)
-            for g in data["new_value"]
-        ]
 
 
 class AuditLogEntry(Snowflake):
@@ -499,7 +498,7 @@ class AuditLogEntry(Snowflake):
     @overload
     def get_change(
         self, key: Literal["permission_overwrites"]
-    ) -> AuditChange[list[tuple[PartialUser | PartialRole, flags.PermissionOverwrite]]] | None: ...
+    ) -> AuditChange[list[tuple[PartialUser | PartialRole | Snowflake, flags.PermissionOverwrite]]] | None: ...
     @overload
     def get_change(self, key: Literal[
         "splash_hash", "banner_hash", "discovery_splash_hash",

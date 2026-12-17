@@ -173,7 +173,7 @@ class BaseEnum(_Enum):
         return res if res is not NotImplemented else False
 
     @classmethod
-    def _missing_(cls, _value: object) -> "BaseEnum":  # ty: ignore[lost-keyword-for-regular-parameter]
+    def _missing_(cls, value: object) -> "BaseEnum":  # noqa: ARG003, the name has to match Enum._missing_
         """
         If an invalid enum is provided, return a fitting `unknown` member.
 
