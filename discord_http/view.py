@@ -3404,10 +3404,7 @@ class View(InteractionStorage):
                     )
 
                 case int(ComponentType.section):
-                    def _accessory(data: dict | None) -> Item | None:
-                        if not data:
-                            return None
-
+                    def _accessory(data: dict) -> Button | OverflowMenuComponent | ThumbnailComponent:
                         data = dict(data)
                         match data.pop("type", None):
                             case int(ComponentType.button):
@@ -3430,7 +3427,7 @@ class View(InteractionStorage):
 
                     return SectionComponent(
                         *texts,
-                        accessory=_accessory(c.get("accessory"))  # ty: ignore[invalid-argument-type]
+                        accessory=_accessory(c["accessory"])
                     )
 
                 case int(ComponentType.media_gallery):
@@ -3450,14 +3447,18 @@ class View(InteractionStorage):
                     return ActionRow.from_dict(c)
 
                 case int(ComponentType.collapsible):
-                    return CollapsibleComponent(*[
-                        CollapsibleItem(
+                    def _collapsible_item(i: dict) -> CollapsibleItem:
+                        item = CollapsibleItem(
                             i["label"],
-                            *[_v2_resolver(inner) for inner in i.get("components", [])],  # ty: ignore[invalid-argument-type]
-                            description=i.get("description", None),
+                            description=i.get("description"),
                             expanded=i.get("expanded", False)
                         )
-                        for i in c.get("items", [])
+                        # Parsed from Discord, so these are already valid, skipping the constructor's stricter types
+                        item.components = [_v2_resolver(inner) for inner in i.get("components", [])]
+                        return item
+
+                    return CollapsibleComponent(*[
+                        _collapsible_item(i) for i in c.get("items", [])
                     ])
 
                 case _:
