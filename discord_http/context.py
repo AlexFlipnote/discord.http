@@ -72,6 +72,7 @@ channel_types = {
 
 __all__ = (
     "Context",
+    "GuildContext",
     "InteractionResponse",
     "ResolvedValues",
     "SelectValues",
@@ -1467,3 +1468,37 @@ class Context:
         raise ValueError(
             "Neither member nor user was detected while parsing user"
         )
+
+
+if TYPE_CHECKING:
+    class GuildContext(Context):
+        """
+        A `Context` for interactions that can only happen inside a server.
+
+        Use it as the type hint of `ctx` in commands with `@commands.guild_only()`,
+        or in interactions that Discord only sends from a server,
+        so the guild and member are known to exist:
+
+        .. code-block:: python
+
+            @commands.guild_only()
+            @bot.command()
+            async def kick(ctx: GuildContext, member: Member):
+                ctx.guild.id  # No need to check for None
+                ctx.user.roles  # Always a Member
+
+        This is only a type hint, the object is still a `Context`,
+        so it does not make a command guild only by itself.
+        """
+
+        # Narrowed on purpose, these always exist inside a server
+        guild_id: int  # ty: ignore[incompatible-mutable-override]
+        user: Member  # ty: ignore[incompatible-mutable-override]
+
+        @property
+        def guild(self) -> Guild | PartialGuild:
+            """ The guild the interaction was made in. """
+            ...
+
+else:
+    GuildContext = Context
