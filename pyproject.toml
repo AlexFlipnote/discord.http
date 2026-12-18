@@ -89,32 +89,32 @@ exclude = [
 
 [tool.ruff.lint]
 select = [
-  "A",   # flake8-builtins
-  "ANN",   # Annotations
-  "ARG",   # flake8-unused-arguments
-  "B",   # flake8-bugbear
-  "D",   # pydocstyle
-  "DTZ",   # flake8-datetimez
-  "E",   # Error
-  "ERA",   # eradicate
-  "F",   # Pyflakes
-  "FIX",   # flake8-fixme
-  "FLY",   # flynt
-  "FURB",  # refurb
-  "ICN",   # flake8-import-conventions
-  "ISC",   # flake8-implicit-str-concat
-  "N",   # pep8-naming
-  "PIE",   # flake8-pie
-  "PLE",   # Pylint Errors
-  "PLW",   # Pylint Warnings
-  "Q",   # flake8-quotes
-  "RET",   # flake8-return
-  "RUF",   # Ruff-specific rules
-  "SIM",   # flake8-simplify
-  "T",   # flake8-print
-  "TC",  # type-checking
-  "UP",  # pyupgrade
-  "W",   # Warning
+  "A",    # flake8-builtins
+  "ANN",  # Annotations
+  "ARG",  # flake8-unused-arguments
+  "B",    # flake8-bugbear
+  "D",    # pydocstyle
+  "DTZ",  # flake8-datetimez
+  "E",    # Error
+  "ERA",  # eradicate
+  "F",    # Pyflakes
+  "FIX",  # flake8-fixme
+  "FLY",  # flynt
+  "FURB", # refurb
+  "ICN",  # flake8-import-conventions
+  "ISC",  # flake8-implicit-str-concat
+  "N",    # pep8-naming
+  "PIE",  # flake8-pie
+  "PLE",  # Pylint Errors
+  "PLW",  # Pylint Warnings
+  "Q",    # flake8-quotes
+  "RET",  # flake8-return
+  "RUF",  # Ruff-specific rules
+  "SIM",  # flake8-simplify
+  "T",    # flake8-print
+  "TC",   # type-checking
+  "UP",   # pyupgrade
+  "W",    # Warning
 ]
 
 extend-select = ["W", "E"]
