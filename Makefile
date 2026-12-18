@@ -54,6 +54,7 @@ clean:  ## Clean the project directory
 ##@ Maintainer-only commands
 upload_pypi:  ## Upload latest version to PyPi
 	@echo Uploading to PyPi...
+	rm -rf dist
 	uv build
-	uvx uv-publish
+	uv publish
 	@echo Done!
