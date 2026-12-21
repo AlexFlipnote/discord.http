@@ -249,7 +249,7 @@ class PartialEmoji(Snowflake):
         self,
         *,
         name: str | MISSING | None = MISSING,
-        roles: list[PartialRole | int] | MISSING | None = MISSING,
+        roles: list[Snowflake | int] | MISSING | None = MISSING,
         reason: str | None = None
     ) -> "Emoji":
         """
@@ -279,10 +279,7 @@ class PartialEmoji(Snowflake):
             payload["name"] = name
 
         if isinstance(roles, list):
-            payload["roles"] = [
-                int(r) for r in roles
-                if isinstance(r, Snowflake)
-            ]
+            payload["roles"] = [int(r) for r in roles]
 
         if self.guild_id:
             r = await self._state.query(

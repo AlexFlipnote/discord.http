@@ -3238,7 +3238,7 @@ class PartialGuild(Snowflake):
         self,
         *,
         days: int | None = 7,
-        include_roles: list[Role | PartialRole | int] | None = None
+        include_roles: list[Snowflake | int] | None = None
     ) -> int:
         """
         Fetch the amount of members that would be pruned.
@@ -3254,13 +3254,7 @@ class PartialGuild(Snowflake):
         -------
             The amount of members that would be pruned
         """
-        roles = []
-
-        for r in include_roles or []:
-            if isinstance(r, int):
-                roles.append(str(r))
-            else:
-                roles.append(str(r.id))
+        roles = [str(int(r)) for r in include_roles or []]
 
         r = await self._state.query(
             "GET",
@@ -3278,7 +3272,7 @@ class PartialGuild(Snowflake):
         *,
         days: int | None = 7,
         compute_prune_count: bool = True,
-        include_roles: list[Role | PartialRole | int] | None = None,
+        include_roles: list[Snowflake | int] | None = None,
         reason: str | None = None
     ) -> int | None:
         """
@@ -3304,13 +3298,7 @@ class PartialGuild(Snowflake):
             "compute_prune_count": compute_prune_count
         }
 
-        roles = []
-
-        for r in include_roles or []:
-            if isinstance(r, int):
-                roles.append(str(r))
-            else:
-                roles.append(str(r.id))
+        roles = [str(int(r)) for r in include_roles or []]
 
         payload["include_roles"] = roles or None
 

@@ -299,7 +299,7 @@ class PartialMember(Snowflake):
         self,
         *,
         nick: str | MISSING | None = MISSING,
-        roles: list[PartialRole | int] | MISSING | None = MISSING,
+        roles: list[Snowflake | int] | MISSING | None = MISSING,
         mute: bool | MISSING | None = MISSING,
         deaf: bool | MISSING | None = MISSING,
         communication_disabled_until: timedelta | datetime | int | MISSING | None = MISSING,
@@ -423,7 +423,7 @@ class PartialMember(Snowflake):
 
     async def add_roles(
         self,
-        *roles: PartialRole | int,
+        *roles: Snowflake | int,
         reason: str | None = None
     ) -> None:
         """
@@ -437,9 +437,6 @@ class PartialMember(Snowflake):
             The reason for adding the roles
         """
         for role in roles:
-            if isinstance(role, PartialRole):
-                role = role.id
-
             await self._state.query(
                 "PUT",
                 f"/guilds/{self.guild_id}/members/{self.id}/roles/{int(role)}",
@@ -449,7 +446,7 @@ class PartialMember(Snowflake):
 
     async def remove_roles(
         self,
-        *roles: PartialRole | int,
+        *roles: Snowflake | int,
         reason: str | None = None
     ) -> None:
         """
@@ -463,9 +460,6 @@ class PartialMember(Snowflake):
             The reason for removing the roles
         """
         for role in roles:
-            if isinstance(role, PartialRole):
-                role = role.id
-
             await self._state.query(
                 "DELETE",
                 f"/guilds/{self.guild_id}/members/{self.id}/roles/{int(role)}",
