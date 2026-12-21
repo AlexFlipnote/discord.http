@@ -569,10 +569,7 @@ class Embed:
 
         self.title = data.get("title")
         self.description = data.get("description")
-        self.timestamp = (
-            utils.parse_time(data["timestamp"])
-            if data.get("timestamp") else None
-        )
+        self.timestamp = utils.parse_time(timestamp) if (timestamp := data.get("timestamp")) else None
         self.url = data.get("url")
         self.type = cast("EmbedTypes", sys.intern(data.get("type", "rich")))
 
@@ -588,7 +585,7 @@ class Embed:
 
         self.fields = [
             EmbedField.from_dict(f)
-            for f in data.get("fields", [])
+            for f in data.get("fields") or ()
         ]
 
         return self

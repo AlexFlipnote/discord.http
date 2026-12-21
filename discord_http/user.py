@@ -501,28 +501,27 @@ class User(PartialUser):
         data: dict
     ):
         super().__init__(state=state, id=int(data["id"]))
+        get = data.get
 
         self.name: str = data["username"]
         """ The name of the user. """
 
-        self.bot: bool = data.get("bot", False)
+        self.bot: bool = get("bot", False)
         """ Whether the user is a bot. """
 
-        self.system: bool = data.get("system", False)
+        self.system: bool = get("system", False)
         """ Whether the user is a system user. """
 
-        self.verified: bool = data.get("verified", False)
+        self.verified: bool = get("verified", False)
         """ Whether the user is verified (usually for bots). """
 
-        # This section is ONLY here because bots still have a discriminator
-        self.discriminator: str | None = data.get("discriminator")
+        # This section is ONLY here because bots still have a discriminator,
+        # everyone else gets "0" which is shown as None instead
+        discriminator: str | None = get("discriminator")
+        self.discriminator: str | None = discriminator if discriminator != "0" else None
         """ The discriminator of the user, if any. """
 
-        if self.discriminator == "0":
-            # Instead of showing "0", just make it None....
-            self.discriminator = None
-
-        self.global_name: str | None = data.get("global_name") or None
+        self.global_name: str | None = get("global_name") or None
         """ The global name of the user, if any. """
 
         self._from_data(data)
@@ -566,15 +565,17 @@ class User(PartialUser):
         data
             The raw user data
         """
-        self.name = data["username"]
-        self.bot = data.get("bot", False)
-        self.system = data.get("system", False)
-        self.verified = data.get("verified", False)
+        get = data.get
 
-        discriminator: str | None = data.get("discriminator")
+        self.name = data["username"]
+        self.bot = get("bot", False)
+        self.system = get("system", False)
+        self.verified = get("verified", False)
+
+        discriminator: str | None = get("discriminator")
         self.discriminator = discriminator if discriminator != "0" else None
 
-        self.global_name = data.get("global_name") or None
+        self.global_name = get("global_name") or None
         self._from_data(data)
 
     @property

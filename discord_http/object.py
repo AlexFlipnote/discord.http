@@ -92,7 +92,7 @@ class PartialBase(Snowflake):
     __slots__ = ()
 
     def __init__(self, *, id: int):  # ruff: ignore[builtin-parameter-shadowing]
-        super().__init__(id=int(id))
+        self.id = int(id)
 
     def __repr__(self) -> str:
         return f"<PartialBase id={self.id}>"

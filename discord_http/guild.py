@@ -1307,9 +1307,10 @@ class PartialGuild(PartialBase):
 
         if "members" in data:
             if GatewayCacheFlags.members in flags:
+                create_member = self._state.bot.create_member_from_data
                 self._cache_members = {}
                 for g in data["members"]:
-                    member = self._state.bot.create_member_from_data(g, guild=self)
+                    member = create_member(g, guild=self)
                     self._cache_members[member.id] = member
             elif GatewayCacheFlags.partial_members in flags:
                 self._cache_members = {

@@ -15,7 +15,7 @@ from .response import ResponseType
 from .role import PartialRole, Role
 from .user import (
     User, PartialUser, PrimaryGuild, AvatarDecoration,
-    Nameplate, DisplayNameStyles
+    Nameplate, DisplayNameStyles, _NO_COLLECTIBLES
 )
 from .view import View
 
@@ -544,21 +544,21 @@ class Member(PartialMember):
         return str(self._user)
 
     def _from_data(self, data: dict) -> None:
-        self._raw_timestamps: int = utils.pack_timestamps(
-            data.get("joined_at") or None,
-            data.get("premium_since") or None,
-            data.get("communication_disabled_until") or None
-        )
+        get = data.get  # Tiny speed boost by defining somehow
 
-        collectibles = data.get("collectibles", {}) or {}
+        self._raw_timestamps: int = utils.pack_timestamps(
+            get("joined_at") or None,
+            get("premium_since") or None,
+            get("communication_disabled_until") or None
+        )
 
         # Checked as a plain tuple first, most members have none of these
         extra = (
-            data.get("avatar"),
-            data.get("banner"),
-            data.get("avatar_decoration_data"),
-            data.get("display_name_styles"),
-            collectibles.get("nameplate"),
+            get("avatar"),
+            get("banner"),
+            get("avatar_decoration_data"),
+            get("display_name_styles"),
+            (get("collectibles") or _NO_COLLECTIBLES).get("nameplate"),
         )
         self._extra: _MemberExtra | None = _MemberExtra._make(extra) if any(extra) else None
 
