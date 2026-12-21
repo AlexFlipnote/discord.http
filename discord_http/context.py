@@ -52,6 +52,7 @@ MISSING = utils.MISSING
 _CHAT_INPUT = int(ApplicationCommandType.chat_input)
 _MESSAGE_COMPONENT = int(InteractionType.message_component)
 _MODAL_SUBMIT = int(InteractionType.modal_submit)
+_COLOR_PICKER = int(ComponentType.color_picker)
 
 channel_types = {
     int(ChannelType.guild_text): TextChannel,
@@ -729,7 +730,8 @@ class Context:
             self.author = self.message.author
 
         if self._raw_type == _MESSAGE_COMPONENT:
-            self.select_values = SelectValues(self, data)
+            if self._data.get("values") or self._data.get("resolved"):
+                self.select_values = SelectValues(self, data)
 
         elif self._raw_type == _MODAL_SUBMIT:
             resolved = self.resolved
@@ -741,7 +743,7 @@ class Context:
                 self.modal_values[ans["custom_id"]] = ans.get("value", None)
 
                 if (
-                    ans.get("type") == int(ComponentType.color_picker) and
+                    ans.get("type") == _COLOR_PICKER and
                     ans.get("value", None) is not None
                 ):
                     self.modal_values[ans["custom_id"]] = Colour(int(ans["value"]))
@@ -1366,11 +1368,8 @@ class Context:
             kwargs: dict[str, Any] = {}
 
             for option in data["options"]:
-                match option["type"]:
-                    case x if x in (
-                        CommandOptionType.sub_command,
-                        CommandOptionType.sub_command_group
-                    ):
+                match CommandOptionType(option["type"]):
+                    case CommandOptionType.sub_command | CommandOptionType.sub_command_group:
                         sub_kwargs = await _create_args_recursive(option, resolved)
                         kwargs.update(sub_kwargs)
 

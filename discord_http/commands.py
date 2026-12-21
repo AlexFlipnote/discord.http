@@ -711,12 +711,17 @@ class Command:
                 func(ctx)
 
     def _cooldown_checker(self, ctx: "Context") -> None:
-        current = ctx.created_at.timestamp()
-        buckets = [
-            cmd.cooldown.get_bucket(ctx, current)
-            for cmd in self._guard_chain()
+        cooldowns = [
+            cmd.cooldown for cmd in self._guard_chain()
             if cmd.cooldown is not None
         ]
+
+        # Most commands have no cooldown, stop wasting time for common...
+        if not cooldowns:
+            return
+
+        current = ctx.created_at.timestamp()
+        buckets = [cooldown.get_bucket(ctx, current) for cooldown in cooldowns]
 
         # Check every bucket before taking a token from any, so a blocked
         # subcommand does not use up its group's cooldown for its siblings
@@ -763,11 +768,11 @@ class Command:
         await self._command_checks(context)
 
         # Check user permissions
-        if (perms_user := self._has_permissions(context)) != Permissions(0):
+        if perms_user := self._has_permissions(context):
             raise UserMissingPermissions(perms_user)
 
         # Check bot permissions
-        if (perms_bot := self._bot_has_permissions(context)) != Permissions(0):
+        if perms_bot := self._bot_has_permissions(context):
             raise BotMissingPermissions(perms_bot)
 
         # Check cooldown

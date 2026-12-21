@@ -139,7 +139,7 @@ class BaseEnum(_Enum):
 
     def __hash__(self) -> int:
         """ Return the hash of the enum. """
-        return hash(self.value)
+        return hash(self._value_)
 
     def __gt__(self, other: Self | str | int) -> bool:
         """ Greater than. """
@@ -258,6 +258,10 @@ class BaseEnum(_Enum):
         if (op := _OPERATOR_TABLE.get(op_name)) is None:
             raise ValueError(f"Invalid operator name: '{op_name}'")
 
+        # Most common case, checked before the much slower stuff
+        if isinstance(other, int | float):
+            return op(self._value_, other)
+
         if isinstance(other, str):
             try:
                 other = self.__class__[other]
@@ -269,9 +273,9 @@ class BaseEnum(_Enum):
                 ) from None
 
         if isinstance(other, self.__class__):
-            return op(self.value, other.value)
+            return op(self._value_, other._value_)
         if isinstance(other, numbers.Real):
-            return op(self.value, other)
+            return op(self._value_, other)
 
         return NotImplemented
 
