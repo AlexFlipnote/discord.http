@@ -30,9 +30,6 @@ from urllib.parse import (
 
 from .file import File
 
-if TYPE_CHECKING:
-    from .object import Snowflake
-
 DISCORD_EPOCH = 1420070400000
 _PACKED_TIMESTAMP_BITS = 42  # Epoch milliseconds fit in 42 bits until the year 2109
 _PACKED_TIMESTAMP_MASK = (1 << _PACKED_TIMESTAMP_BITS) - 1
@@ -572,6 +569,97 @@ def unwrap_optional(annotation: type) -> type:
         if len(non_none_args) == 1:
             return non_none_args[0]
     return annotation
+
+
+class Snowflake:
+    """
+    A Discord ID, and the base class of every object that has one.
+
+    Use it on its own when you only have an ID and want to pass it to a method
+    that asks for an object, for example `Snowflake(id=123)` in place of a role.
+    It compares and hashes by ID, so it equals a plain `int` with the same value
+    and can be mixed with full objects in sets and dict keys.
+
+    Parameters
+    ----------
+    id
+        The ID, as an int or a numeric str
+
+    Raises
+    ------
+    TypeError
+        If the ID cannot be converted to an integer
+    """
+    __slots__ = ("id",)
+
+    def __init__(
+        self,
+        id: int | str  # ruff: ignore[builtin-parameter-shadowing]
+    ):
+        try:
+            id = int(id)  # ruff: ignore[builtin-variable-shadowing]
+        except ValueError:
+            raise TypeError(f"id must be an integer or convertible to integer, not {type(id)}")
+
+        self.id: int = id
+        """ The ID of the snowflake. """
+
+    def __repr__(self) -> str:
+        return f"<Snowflake id={self.id}>"
+
+    def __int__(self) -> int:
+        return self.id
+
+    def __hash__(self) -> int:
+        return hash(self.id)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Snowflake):
+            return self.id == other.id
+        if isinstance(other, int):
+            return self.id == other
+        return False
+
+    def __gt__(self, other: "Snowflake | int") -> bool:
+        if isinstance(other, Snowflake):
+            return self.id > other.id
+        if isinstance(other, int):
+            return self.id > other
+        raise TypeError(
+            f"Cannot compare 'Snowflake' to '{type(other).__name__}'"
+        )
+
+    def __lt__(self, other: "Snowflake | int") -> bool:
+        if isinstance(other, Snowflake):
+            return self.id < other.id
+        if isinstance(other, int):
+            return self.id < other
+        raise TypeError(
+            f"Cannot compare 'Snowflake' to '{type(other).__name__}'"
+        )
+
+    def __ge__(self, other: "Snowflake | int") -> bool:
+        if isinstance(other, Snowflake):
+            return self.id >= other.id
+        if isinstance(other, int):
+            return self.id >= other
+        raise TypeError(
+            f"Cannot compare 'Snowflake' to '{type(other).__name__}'"
+        )
+
+    def __le__(self, other: "Snowflake | int") -> bool:
+        if isinstance(other, Snowflake):
+            return self.id <= other.id
+        if isinstance(other, int):
+            return self.id <= other
+        raise TypeError(
+            f"Cannot compare 'Snowflake' to '{type(other).__name__}'"
+        )
+
+    @property
+    def created_at(self) -> datetime:
+        """ The datetime of the snowflake. """
+        return snowflake_time(self.id)
 
 
 def snowflake_time(

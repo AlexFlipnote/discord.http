@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from typing import Self, cast
 
 from .enums import PermissionType
-from .object import Snowflake
+from .utils import Snowflake
 
 __all__ = (
     "ApplicationFlags",

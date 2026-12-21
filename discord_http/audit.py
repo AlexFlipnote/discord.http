@@ -11,7 +11,7 @@ from .channel import PartialChannel, ForumTag
 from .colour import Colour
 from .emoji import EmojiParser
 from .guild import PartialGuild
-from .object import Snowflake
+from .utils import Snowflake
 from .role import PartialRole
 from .user import User, PartialUser
 

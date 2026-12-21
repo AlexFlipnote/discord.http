@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Self
 
 from . import utils
 from .asset import Asset
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .role import PartialRole
 
 if TYPE_CHECKING:
@@ -144,7 +144,7 @@ class EmojiParser:
         return self.name
 
 
-class PartialEmoji(PartialBase):
+class PartialEmoji(Snowflake):
     """
     Represents a partial emoji.
 

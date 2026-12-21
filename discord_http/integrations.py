@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from . import utils
 from .asset import Asset
 from .enums import ExpireBehaviour
-from .object import PartialBase
+from .utils import Snowflake
 from .user import User
 
 if TYPE_CHECKING:
@@ -52,7 +52,7 @@ class IntegrationAccount:
         return self.id
 
 
-class PartialIntegration(PartialBase):
+class PartialIntegration(Snowflake):
     """
     Represents a partial integration object.
 
@@ -242,7 +242,7 @@ class Integration(PartialIntegration):
         return self._state.bot.get_partial_role(self.role_id, guild_id=self.guild_id)
 
 
-class IntegrationApplication(PartialBase):
+class IntegrationApplication(Snowflake):
     """ Represents a bot/OAuth2 application for integrations. """
 
     __slots__ = (

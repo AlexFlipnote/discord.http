@@ -13,7 +13,7 @@ from datetime import datetime, UTC
 from typing import Any, TYPE_CHECKING, overload, Literal
 
 from .. import utils
-from ..object import Snowflake
+from ..utils import Snowflake
 
 from .enums import PayloadType, ShardCloseType
 from .flags import GatewayCacheFlags, GatewayCapabilities, Intents

@@ -4,7 +4,7 @@ from discord_http import enums, flags
 from discord_http.audit import AuditChange, AuditLogEntry
 from discord_http.colour import Colour
 from discord_http.channel import PartialChannel
-from discord_http.object import Snowflake
+from discord_http.utils import Snowflake
 from discord_http.role import PartialRole
 from discord_http.user import PartialUser
 

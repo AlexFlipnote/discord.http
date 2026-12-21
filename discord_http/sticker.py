@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 from . import utils
 from .asset import Asset
 from .enums import StickerType, StickerFormatType
-from .object import PartialBase
+from .utils import Snowflake
 
 if TYPE_CHECKING:
     from .guild import Guild, PartialGuild
@@ -18,7 +18,7 @@ __all__ = (
 )
 
 
-class PartialSticker(PartialBase):
+class PartialSticker(Snowflake):
     """ Represents a partial sticker object. """
 
     __slots__ = (
@@ -325,7 +325,7 @@ class Sticker(PartialSticker):
         await super().delete(guild_id=guild_id, reason=reason)
 
 
-class StickerPack(PartialBase):
+class StickerPack(Snowflake):
     """ Represents a pack of standard stickers. """
 
     BANNER_APPLICATION_ID: int = 710982414301790216

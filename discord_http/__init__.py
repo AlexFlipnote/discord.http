@@ -24,13 +24,12 @@ from .invite import *
 from .member import *
 from .mentions import *
 from .message import *
-from .object import *
 from .response import *
 from .role import *
 from .soundboard import *
 from .sticker import *
 from .user import *
-from .utils import MISSING, DISCORD_EPOCH, DiscordTimestamp, sentinel
+from .utils import MISSING, DISCORD_EPOCH, DiscordTimestamp, Snowflake, sentinel
 from .view import *
 from .voice import PartialVoiceState, VoiceState
 from .webhook import *

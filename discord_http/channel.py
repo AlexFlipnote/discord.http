@@ -21,7 +21,7 @@ from .enums import (
 from .file import File
 from .flags import PermissionOverwrite, ChannelFlags, Permissions, MessageFlags
 from .mentions import AllowedMentions
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .response import MessageResponse
 from .view import View
 from .webhook import Webhook, PartialWebhook
@@ -126,7 +126,7 @@ class Typing:
             pass
 
 
-class PartialChannel(PartialBase):
+class PartialChannel(Snowflake):
     """ Represents a partial channel object. """
 
     __slots__ = (
@@ -2864,7 +2864,7 @@ class VoiceChannel(BaseChannel):
         )
 
 
-class StageInstance(PartialBase):
+class StageInstance(Snowflake):
     """
     Represents a stage instance for a stage channel.
 

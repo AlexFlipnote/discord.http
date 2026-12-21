@@ -30,7 +30,7 @@ from .errors import (
 from .flags import Permissions
 from .member import Member
 from .message import Attachment
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .response import BaseResponse, AutocompleteResponse
 from .role import Role
 from .tasks import Loop
@@ -184,7 +184,7 @@ class Cog:
         """ Called before the cog is unloaded. """
 
 
-class PartialCommand(PartialBase):
+class PartialCommand(Snowflake):
     """ Represents a partial command, usually from an event. """
     def __init__(self, data: dict):
         super().__init__(id=int(data["id"]))

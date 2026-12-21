@@ -10,7 +10,7 @@ from .file import File
 from .flags import Permissions, UserFlags, GuildMemberFlags, MessageFlags
 from .guild import Guild, PartialGuild
 from .mentions import AllowedMentions
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .response import ResponseType
 from .role import PartialRole, Role
 from .user import (
@@ -37,7 +37,7 @@ __all__ = (
 )
 
 
-class PartialMember(PartialBase):
+class PartialMember(Snowflake):
     """ Represents a partial member object. """
 
     __slots__ = (

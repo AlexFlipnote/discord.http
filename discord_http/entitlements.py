@@ -5,7 +5,7 @@ from . import utils
 from .enums import EntitlementType, EntitlementOwnerType, SKUType, SubscriptionStatus
 from .flags import SKUFlags
 from .guild import Guild, PartialGuild
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .user import PartialUser
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ __all__ = (
 )
 
 
-class PartialSKU(PartialBase):
+class PartialSKU(Snowflake):
     """ Represents a partial SKU object. """
 
     __slots__ = ("_state",)
@@ -215,7 +215,7 @@ class SKU(PartialSKU):
         return SKUFlags(self._raw_flags)
 
 
-class PartialEntitlements(PartialBase):
+class PartialEntitlements(Snowflake):
     """ Represents a partial entitlement object. """
 
     __slots__ = ("_state",)
@@ -372,7 +372,7 @@ class Entitlements(PartialEntitlements):
         return bool(self._data_consumed)
 
 
-class PartialSubscription(PartialBase):
+class PartialSubscription(Snowflake):
     """ Represents a partial subscription object. """
 
     __slots__ = ("_route_sku_id", "_state",)
@@ -414,7 +414,7 @@ class PartialSubscription(PartialBase):
         )
 
 
-class Subscription(PartialBase):
+class Subscription(Snowflake):
     """ Represents a subscription object. """
 
     __slots__ = (

@@ -18,7 +18,7 @@ from .errors import HTTPException
 from .file import File
 from .flags import AttachmentFlags, MessageFlags
 from .mentions import AllowedMentions
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .response import MessageResponse
 from .role import Role, PartialRole
 from .sticker import PartialSticker
@@ -98,7 +98,7 @@ def _prettify_content(
     return utils.re_channel.sub(_channel, content)
 
 
-class MessageInteraction(PartialBase):
+class MessageInteraction(Snowflake):
     """ Represents a message interaction. """
 
     __slots__ = (
@@ -152,6 +152,9 @@ class MessageInteraction(PartialBase):
             if (triggering := data.get("triggering_interaction_metadata")) else None
         )
         """ The interaction that opened the modal, only present on modal submit interactions. """
+
+    def __repr__(self) -> str:
+        return f"<MessageInteraction id={self.id} type={self.type}>"
 
     @property
     def type(self) -> InteractionType:
@@ -1150,7 +1153,7 @@ class Attachment:
         return data
 
 
-class PartialMessage(PartialBase):
+class PartialMessage(Snowflake):
     """ Represents a partial message object. """
 
     __slots__ = (

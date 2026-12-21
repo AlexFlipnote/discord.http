@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from . import utils
 from .file import File
-from .object import PartialBase
+from .utils import Snowflake
 
 if TYPE_CHECKING:
     from .emoji import PartialEmoji
@@ -17,7 +17,7 @@ __all__ = (
 )
 
 
-class PartialSoundboardSound(PartialBase):
+class PartialSoundboardSound(Snowflake):
     """ Represents a partial soundboard sound object. """
 
     __slots__ = (

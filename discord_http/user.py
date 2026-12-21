@@ -14,7 +14,7 @@ from .enums import (
 from .file import File
 from .flags import UserFlags, MessageFlags, ApplicationFlags
 from .mentions import AllowedMentions
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .response import ResponseType, MessageResponse
 from .view import View
 
@@ -248,7 +248,7 @@ class AvatarDecoration(Snowflake):
         return f"https://discord.com/shop#itemSkuId={self.sku_id}"
 
 
-class PartialUser(PartialBase):
+class PartialUser(Snowflake):
     """ Represents a partial user object. """
 
     __slots__ = ("_state",)
@@ -710,7 +710,7 @@ class User(PartialUser):
             setattr(self, attr, getattr(other, attr))
 
 
-class TeamMember(PartialBase):
+class TeamMember(Snowflake):
     """ Represents a member of a developer team. """
 
     __slots__ = (
@@ -750,7 +750,7 @@ class TeamMember(PartialBase):
         return self.role
 
 
-class Team(PartialBase):
+class Team(Snowflake):
     """ Represents a Discord developer team. """
 
     __slots__ = (
@@ -883,7 +883,7 @@ class ApplicationRoleConnectionMetadata:
         return payload
 
 
-class Application(PartialBase):
+class Application(Snowflake):
     """ Represents a user client object. """
 
     __slots__ = (

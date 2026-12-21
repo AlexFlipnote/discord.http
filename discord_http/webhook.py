@@ -7,7 +7,7 @@ from .enums import ResponseType
 from .file import File
 from .flags import MessageFlags
 from .mentions import AllowedMentions
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .response import MessageResponse
 from .user import User
 from .view import View
@@ -26,7 +26,7 @@ __all__ = (
 MISSING = utils.MISSING
 
 
-class PartialWebhook(PartialBase):
+class PartialWebhook(Snowflake):
     """ Represents a partial webhook object. """
 
     __slots__ = (

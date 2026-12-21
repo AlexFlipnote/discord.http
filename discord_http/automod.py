@@ -6,7 +6,7 @@ from .enums import (
     AutoModRulePresetType, AutoModRuleTriggerType,
     AutoModRuleActionType, AutoModRuleEventType
 )
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .role import PartialRole
 from .user import PartialUser
 
@@ -268,7 +268,7 @@ class AutoModRuleAction:
         )
 
 
-class PartialAutoModRule(PartialBase):
+class PartialAutoModRule(Snowflake):
     """ Represents a partial auto moderation rule, usually from an event. """
 
     __slots__ = (

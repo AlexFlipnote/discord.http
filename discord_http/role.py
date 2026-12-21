@@ -5,7 +5,7 @@ from .asset import Asset
 from .colour import Colour
 from .file import File
 from .flags import Permissions, PermissionType, RoleFlags
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 
 if TYPE_CHECKING:
     from .guild import PartialGuild, Guild
@@ -19,7 +19,7 @@ __all__ = (
 )
 
 
-class PartialRole(PartialBase):
+class PartialRole(Snowflake):
     """ Represents a partial role object. """
 
     __slots__ = (

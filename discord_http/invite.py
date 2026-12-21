@@ -6,7 +6,7 @@ from .channel import PartialChannel
 from .enums import InviteType, InviteTargetType, InviteTargetUsersJobStatusType
 from .flags import GuildInviteFlags
 from .guild import PartialGuild, Guild
-from .object import Snowflake
+from .utils import Snowflake
 from .role import Role
 from .user import User, PartialUser
 

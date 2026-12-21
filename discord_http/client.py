@@ -31,7 +31,7 @@ from .invite import PartialInvite, Invite
 from .member import PartialMember, Member, ThreadMember, PartialThreadMember
 from .mentions import AllowedMentions
 from .message import PartialMessage, Message, WebhookMessage
-from .object import Snowflake
+from .utils import Snowflake
 from .role import PartialRole, Role
 from .soundboard import SoundboardSound, PartialSoundboardSound
 from .sticker import PartialSticker, Sticker, StickerPack

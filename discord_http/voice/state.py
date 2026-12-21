@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from .. import utils
-from ..object import PartialBase, Snowflake
+from ..utils import Snowflake
 from ..user import PartialUser
 
 MISSING = utils.MISSING
@@ -19,7 +19,7 @@ __all__ = (
 )
 
 
-class PartialVoiceState(PartialBase):
+class PartialVoiceState(Snowflake):
     """ Represents a partial voice state object. """
 
     __slots__ = (

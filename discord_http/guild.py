@@ -28,7 +28,7 @@ from .channel import BaseChannel, PartialChannel
 from .emoji import Emoji, PartialEmoji, EmojiParser
 from .file import File
 from .flags import Permissions, SystemChannelFlags, PermissionOverwrite
-from .object import PartialBase, Snowflake
+from .utils import Snowflake
 from .role import Role, PartialRole
 from .message import Message
 from .soundboard import SoundboardSound, PartialSoundboardSound
@@ -464,7 +464,7 @@ class GuildWidget:
         return self.name
 
 
-class GuildPreview(PartialBase):
+class GuildPreview(Snowflake):
     """ Represents a preview of a guild, including ones the bot may not be in. """
 
     __slots__ = (
@@ -548,7 +548,7 @@ class GuildPreview(PartialBase):
         )
 
 
-class OnboardingPromptOption(PartialBase):
+class OnboardingPromptOption(Snowflake):
     """ Represents an option within a guild onboarding prompt. """
 
     __slots__ = (
@@ -616,7 +616,7 @@ class OnboardingPromptOption(PartialBase):
         return payload
 
 
-class OnboardingPrompt(PartialBase):
+class OnboardingPrompt(Snowflake):
     """ Represents a prompt within a guild's onboarding flow. """
 
     __slots__ = (
@@ -884,7 +884,7 @@ class GuildTemplate(PartialGuildTemplate):
         return self._state.bot.get_partial_guild(self.source_guild_id)
 
 
-class PartialScheduledEvent(PartialBase):
+class PartialScheduledEvent(Snowflake):
     """ Represents a partial scheduled event in a guild. """
     __slots__ = ("_state", "guild_id",)
 
@@ -1228,7 +1228,7 @@ class ScheduledEvent(PartialScheduledEvent):
             self.recurrence_rule = ScheduledEventRecurrenceRule._from_data(recurrence_rule)
 
 
-class PartialGuild(PartialBase):
+class PartialGuild(Snowflake):
     """ Represents a partial guild object. """
 
     __slots__ = (

@@ -1,6 +1,6 @@
 from typing import Self
 
-from .object import Snowflake
+from .utils import Snowflake
 
 __all__ = (
     "AllowedMentions",

@@ -7,7 +7,7 @@ from .enums import ResponseType
 from .file import File
 from .flags import MessageFlags
 from .mentions import AllowedMentions
-from .object import Snowflake
+from .utils import Snowflake
 from .view import View, Modal
 
 if TYPE_CHECKING:

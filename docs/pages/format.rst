@@ -253,7 +253,7 @@ Only put a method on the full class when it actually needs the full data.
 
 .. code-block:: python
 
-    class PartialGuild(PartialBase):
+    class PartialGuild(Snowflake):
         """ Represents a partial guild object. """
 
         async def fetch_webhooks(self) -> list[Webhook]:
