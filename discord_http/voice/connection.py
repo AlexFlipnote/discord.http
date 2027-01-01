@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from ..enums import ChannelType
 from ..errors import VoiceConnectionClosed
-from ..utils import URL, ExponentialBackoff
+from ..utils import ExponentialBackoff
 from .dave import DaveManager, has_dave
 from .encryptor import Encryptor
 from .enums import SUPPORTED_MODES
@@ -56,7 +56,7 @@ class VoiceConnection:
         """ The voice connection token from the voice server update. """
 
         self.endpoint: str | None = None
-        """ The voice server endpoint host, without scheme or port. """
+        """ The voice server endpoint, without the scheme. """
 
         self.session_id: str | None = None
         """ The voice session ID from the voice state update. """
@@ -852,21 +852,14 @@ class VoiceConnection:
             # different voice server instance and Discord closes the socket with
             # 4006 "Session is no longer valid".
             #
-            # ``urlparse`` (which ``utils.URL`` wraps) treats a bare "host:port"
-            # as scheme:path, so we normalise by stripping any existing scheme
-            # and prepending "wss://" before parsing, then reconstruct the
-            # schemeless host[:port] string that self.endpoint is meant to hold.
+            # There can be a path behind the port too, and without it the server answers 404
             host_port = endpoint.rstrip("/")
             for scheme in ("wss://", "https://"):
                 if host_port.startswith(scheme):
                     host_port = host_port[len(scheme):]
                     break
 
-            url = URL("wss://" + host_port)
-            if url.port is not None:
-                self.endpoint = f"{url.host}:{url.port}"
-            else:
-                self.endpoint = url.host or host_port
+            self.endpoint = host_port
 
         server_id = data.get("guild_id") or data.get("server_id")
         self.server_id = int(server_id) if server_id is not None else None

@@ -244,6 +244,16 @@ class TestResume(_SocketTest):
 
 
 class TestServerUpdates(unittest.IsolatedAsyncioTestCase):
+    async def test_endpoint_keeps_its_port_and_path(self) -> None:
+        for given, expected in (
+            ("c-ams20.discord.media:2053", "c-ams20.discord.media:2053"),
+            ("eeu.discord.media:443/123", "eeu.discord.media:443/123"),
+            ("wss://eeu.discord.media:443/123/", "eeu.discord.media:443/123"),
+        ):
+            conn = _connection()
+            conn.on_voice_server_update({"token": "new-token", "endpoint": given, "guild_id": "1"})
+            self.assertEqual(conn.endpoint, expected)
+
     async def test_null_endpoint_waits_for_the_next_server(self) -> None:
         conn = _connection()
         conn._connected_event.set()

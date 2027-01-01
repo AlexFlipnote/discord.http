@@ -328,6 +328,9 @@ class VoiceClient:
         if self._player is not None:
             self._player.stop()
 
+        # It still holds the last few ms of the previous song, and starts the next one with them
+        self._encoder = None
+
         source = _resolve_source(audio)
         player = AudioPlayer(source, self, after=after)
         self._player = player

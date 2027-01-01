@@ -10,7 +10,7 @@ from discord_http.voice import connection as connection_mod, dave as dave_mod, r
 from discord_http.voice.client import VoiceClient
 from discord_http.voice.connection import VoiceConnection
 from discord_http.voice.dave import DaveManager
-from discord_http.voice.player import AudioPlayer
+from discord_http.voice.player import AudioPlayer, AudioSource
 from discord_http.voice.receiver import VoiceReceiver
 
 
@@ -157,6 +157,20 @@ class TestPlayWhileDisconnected(unittest.TestCase):
             vc.play(b"", after=after)
 
         after.assert_not_called()
+
+
+class TestPlayingAnotherSong(unittest.TestCase):
+    def test_gets_its_own_encoder(self) -> None:
+        """ The old one starts the new song with the end of the previous song, which clicks. """
+        vc = VoiceClient.__new__(VoiceClient)
+        vc.connection = mock.Mock()
+        vc._player = None
+        vc._encoder = mock.Mock()
+
+        with mock.patch("discord_http.voice.player.AudioPlayer"):
+            vc.play(mock.Mock(spec=AudioSource))
+
+        self.assertIsNone(vc._encoder)
 
 
 class TestTopLevelExports(unittest.TestCase):
