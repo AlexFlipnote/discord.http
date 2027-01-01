@@ -1,7 +1,7 @@
 import asyncio
 import re
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import timedelta, datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, NamedTuple, Self
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .guild import Guild, PartialGuild
     from .http import DiscordAPI, HTTPResponse
     from .member import Member
+    from .webhook import PartialWebhook
 
 MISSING = utils.MISSING
 
@@ -486,11 +487,8 @@ class PollAnswer:
         self.text: str | None = text
         """ The text of the answer, if available. """
 
-        self.emoji: EmojiParser | str | None = None
+        self.emoji: EmojiParser | None = EmojiParser(emoji) if isinstance(emoji, str) else emoji
         """ The emoji of the answer, if available. """
-
-        if isinstance(emoji, str):
-            self.emoji = EmojiParser(emoji)
 
         if self.text is None and self.emoji is None:
             raise ValueError("Either text or emoji must be provided")
@@ -707,6 +705,7 @@ class MessageReference:
         "_raw_type",
         "_state",
         "channel_id",
+        "fail_if_not_exists",
         "guild_id",
         "message_id",
     )
@@ -723,6 +722,9 @@ class MessageReference:
 
         self.message_id: int | None = utils.get_int(data, "message_id")
         """ The ID of the message, if applicable. """
+
+        self.fail_if_not_exists: bool = data.get("fail_if_not_exists", True)
+        """ Whether sending fails if the message no longer exists, instead of sending without the reference. """
 
     def __repr__(self) -> str:
         return (
@@ -794,6 +796,8 @@ class MessageReference:
         if self.message_id:
             payload["message_id"] = self.message_id
         payload["type"] = int(self.type)
+        if not self.fail_if_not_exists:
+            payload["fail_if_not_exists"] = False
 
         return payload
 
@@ -1214,10 +1218,10 @@ class PartialMessage(Snowflake):
 
     @property
     def jump_url(self) -> JumpURL:
-        """ The jump URL of the message, GuildID will always be @me. """
+        """ The jump URL of the message, uses @me if the guild is unknown. """
         return JumpURL(
             state=self._state,
-            url=f"https://discord.com/channels/@me/{self.channel_id}/{self.id}"
+            url=f"https://discord.com/channels/{self.guild_id or '@me'}/{self.channel_id}/{self.id}"
         )
 
     async def fetch(self) -> "Message":
@@ -1286,7 +1290,7 @@ class PartialMessage(Snowflake):
             f"/channels/{self.channel_id}/polls/{self.id}/expire"
         )
 
-        return self._state.bot.create_message_from_data(r.response)
+        return self._state.bot.create_message_from_data(r.response, guild=self.guild)
 
     async def fetch_poll_voters(
         self,
@@ -1367,13 +1371,19 @@ class PartialMessage(Snowflake):
         embed: Embed | MISSING | None = MISSING,
         embeds: list[Embed] | MISSING | None = MISSING,
         view: View | MISSING | None = MISSING,
-        attachment: File | MISSING | None = MISSING,
-        attachments: list[File] | MISSING | None = MISSING,
+        attachment: File | Attachment | Snowflake | MISSING | None = MISSING,
+        attachments: Sequence[File | Attachment | Snowflake] | MISSING | None = MISSING,
         allowed_mentions: AllowedMentions | MISSING | None = MISSING,
         flags: MessageFlags | MISSING | None = MISSING
     ) -> "Message":
         """
         Edit the message.
+
+        Attachments that are not in `attachments` are removed, so include the ones to keep:
+
+        .. code-block:: python
+
+            await msg.edit(attachments=[*msg.attachments, File("cat.png")])
 
         Parameters
         ----------
@@ -1386,13 +1396,13 @@ class PartialMessage(Snowflake):
         view
             Components of the message
         attachment
-            New attachment of the message
+            The only attachment the message should have, either a new file or an existing attachment
         attachments
-            New attachments of the message
+            All attachments the message should have, both new files and existing attachments to keep
         allowed_mentions
-            Allowed mentions of the message
+            Allowed mentions of the message, `None` uses the default of the bot
         flags
-            Flags of the message
+            Flags of the message, left unchanged if not provided
 
         Returns
         -------
@@ -1406,7 +1416,10 @@ class PartialMessage(Snowflake):
             attachment=attachment,
             attachments=attachments,
             flags=flags,
-            allowed_mentions=allowed_mentions,
+            allowed_mentions=(
+                self._state.bot._default_allowed_mentions
+                if allowed_mentions is None else allowed_mentions
+            ),
         )
 
         r = await self._state.query(
@@ -1469,7 +1482,10 @@ class PartialMessage(Snowflake):
             **payload.to_request()
         )
 
-        return self._state.bot.create_message_from_data(r.response)
+        # Might land in another guild, so ours would be a wild guess
+        return self._state.bot.create_message_from_data(
+            r.response, guild=getattr(channel_id, "guild", None)
+        )
 
     async def reply(
         self,
@@ -1487,6 +1503,7 @@ class PartialMessage(Snowflake):
         nonce: int | str | MISSING | None = MISSING,
         enforce_nonce: bool = False,
         shared_client_theme: SharedClientTheme | MISSING | None = MISSING,
+        fail_if_not_exists: bool = True,
         delete_after: float | None = None
     ) -> "Message":
         """
@@ -1520,6 +1537,8 @@ class PartialMessage(Snowflake):
             Whether the nonce should be enforced, returning the existing message if it was already sent
         shared_client_theme
             Client theme to share with the message
+        fail_if_not_exists
+            Whether to raise an error if the message was deleted, `False` sends a normal message instead
         delete_after
             If provided, the message will be deleted after the given number of seconds
         flags
@@ -1552,6 +1571,7 @@ class PartialMessage(Snowflake):
                     "type": int(MessageReferenceType.default),
                     "channel_id": self.channel_id,
                     "message_id": self.id,
+                    "fail_if_not_exists": fail_if_not_exists,
                 }
             )
         )
@@ -1562,7 +1582,7 @@ class PartialMessage(Snowflake):
             **payload.to_request()
         )
 
-        msg = self._state.bot.create_message_from_data(r.response)
+        msg = self._state.bot.create_message_from_data(r.response, guild=self.guild)
 
         if delete_after is not None:
             await msg.delete(delay=float(delete_after))
@@ -2194,14 +2214,6 @@ class Message(PartialMessage):
         ]
 
     @property
-    def jump_url(self) -> JumpURL:
-        """ The jump URL of the message. """
-        return JumpURL(
-            state=self._state,
-            url=f"https://discord.com/channels/{self.guild_id or '@me'}/{self.channel_id}/{self.id}"
-        )
-
-    @property
     def role_mentions(self) -> list[Role | PartialRole]:
         """
         The role mentions in the message.
@@ -2281,15 +2293,32 @@ class Message(PartialMessage):
 class WebhookMessage(Message):
     """ Represents a message sent by a webhook. """
 
-    __slots__ = ("token",)
+    __slots__ = ("thread_id", "token")
 
-    def __init__(self, *, state: "DiscordAPI", data: dict, application_id: int, token: str):
-        super().__init__(state=state, data=data)
+    def __init__(
+        self,
+        *,
+        state: "DiscordAPI",
+        data: dict,
+        application_id: int,
+        token: str,
+        thread_id: int | None = None,
+        guild: "PartialGuild | None" = None
+    ):
+        super().__init__(state=state, data=data, guild=guild)
         self.application_id: int = int(application_id)  # ty: ignore[incompatible-mutable-override]
         """ The ID of the application that created the webhook. """
 
         self.token: str = token
         """ The token of the webhook, used for editing and deleting the message. """
+
+        self.thread_id: int | None = thread_id
+        """ The ID of the thread the message was sent to with the webhook, if any. """
+
+    @property
+    def _webhook(self) -> "PartialWebhook":
+        """ The webhook that sent the message. """
+        return self._state.bot.get_partial_webhook(self.application_id, webhook_token=self.token)
 
     async def edit(
         self,
@@ -2297,8 +2326,8 @@ class WebhookMessage(Message):
         content: str | MISSING | None = MISSING,
         embed: Embed | MISSING | None = MISSING,
         embeds: list[Embed] | MISSING | None = MISSING,
-        attachment: File | MISSING | None = MISSING,
-        attachments: list[File] | MISSING | None = MISSING,
+        attachment: File | Attachment | Snowflake | MISSING | None = MISSING,
+        attachments: Sequence[File | Attachment | Snowflake] | MISSING | None = MISSING,
         view: View | MISSING | None = MISSING,
         flags: MessageFlags | MISSING | None = MISSING,
         allowed_mentions: AllowedMentions | MISSING | None = MISSING
@@ -2315,21 +2344,22 @@ class WebhookMessage(Message):
         embeds
             Embeds of the message
         attachment
-            Attachment of the message
+            The only attachment the message should have, either a new file or an existing attachment
         attachments
-            Attachments of the message
+            All attachments the message should have, both new files and existing attachments to keep
         view
             Components of the message
         allowed_mentions
-            Allowed mentions of the message
+            Allowed mentions of the message, `None` uses the default of the bot
         flags
-            Flags of the message
+            Flags of the message, left unchanged if not provided
 
         Returns
         -------
             The edited message
         """
-        payload = MessageResponse(
+        msg = await self._webhook.edit_message(
+            self.id,
             content=content,
             embed=embed,
             embeds=embeds,
@@ -2338,20 +2368,12 @@ class WebhookMessage(Message):
             attachments=attachments,
             flags=flags,
             allowed_mentions=allowed_mentions,
+            thread_id=self.thread_id,
         )
 
-        r = await self._state.query(
-            "PATCH",
-            f"/webhooks/{self.application_id}/{utils.quote_path(self.token)}/messages/{self.id}",
-            webhook=True,
-            **payload.to_request()
-        )
-
-        return self._state.bot.create_webhook_message_from_data(
-            r.response,
-            application_id=self.application_id,
-            token=self.token
-        )
+        # The webhook only knows its ID and token, not where it lives
+        msg.guild_id = self.guild_id
+        return msg
 
     async def delete(
         self,
@@ -2370,12 +2392,10 @@ class WebhookMessage(Message):
             Reason for deleting the message.
         """
         async def _delete() -> None:
-            await self._state.query(
-                "DELETE",
-                f"/webhooks/{self.application_id}/{utils.quote_path(self.token)}/messages/{self.id}",
-                reason=reason,
-                webhook=True,
-                res_method="text"
+            await self._webhook.delete_message(
+                self.id,
+                thread_id=self.thread_id,
+                reason=reason
             )
 
         async def _delete_after(d: float) -> None:

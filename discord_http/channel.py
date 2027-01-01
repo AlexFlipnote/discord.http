@@ -730,7 +730,7 @@ class PartialChannel(Snowflake):
             **payload.to_request()
         )
 
-        msg = self._state.bot.create_message_from_data(r.response)
+        msg = self._state.bot.create_message_from_data(r.response, guild=self.guild)
 
         if delete_after is not None:
             await msg.delete(delay=float(delete_after))
@@ -1259,9 +1259,19 @@ class PartialChannel(Snowflake):
         -------
             The created thread
         """
-        payload = {
+        temp_msg = MessageResponse(
+            content if content is not None else MISSING,
+            embeds=embeds or ([embed] if embed else None),
+            files=files or ([file] if file else None),
+            allowed_mentions=allowed_mentions,
+            view=view if view is not None else MISSING,
+            flags=flags,
+            stickers=stickers if stickers is not None else MISSING,
+        )
+
+        payload: dict[str, Any] = {
             "name": name,
-            "message": {}
+            "message": temp_msg.to_dict(is_request=True)
         }
 
         if auto_archive_duration in (60, 1440, 4320, 10080):
@@ -1273,33 +1283,6 @@ class PartialChannel(Snowflake):
         if applied_tags is not None:
             payload["applied_tags"] = [
                 str(int(g)) for g in applied_tags
-            ]
-
-        temp_msg = MessageResponse(
-            embeds=embeds or ([embed] if embed else None),
-            files=files or ([file] if file else None),
-        )
-
-        if content is not None:
-            payload["message"]["content"] = str(content)
-
-        if allowed_mentions is not None:
-            payload["message"]["allowed_mentions"] = allowed_mentions.to_dict()
-
-        if view is not None:
-            payload["message"]["components"] = view.to_dict()
-
-        if flags is not None:
-            payload["message"]["flags"] = int(flags)
-
-        if stickers is not None:
-            payload["message"]["sticker_ids"] = [
-                str(int(g)) for g in stickers
-            ]
-
-        if temp_msg.embeds is not MISSING:
-            payload["message"]["embeds"] = [
-                e.to_dict() for e in temp_msg.embeds
             ]
 
         if temp_msg.files is not None and temp_msg.files is not MISSING:

@@ -96,8 +96,8 @@ class FakeBot:
     def create_message_from_data(self, data, guild=None):
         return Message(state=self.state, data=data, guild=guild)
 
-    def create_webhook_message_from_data(self, data, *, application_id, token):
-        return WebhookMessage(state=self.state, data=data, application_id=application_id, token=token)
+    def create_webhook_message_from_data(self, data, *, application_id, token, guild=None):
+        return WebhookMessage(state=self.state, data=data, application_id=application_id, token=token, guild=guild)
 
     def create_user_from_data(self, data):
         return User(state=self.state, data=data)

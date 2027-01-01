@@ -8,6 +8,7 @@ import orjson
 import posixpath
 import random
 import re
+import secrets
 import struct
 import sys
 import traceback
@@ -57,10 +58,8 @@ class MultipartData(MultipartWriter):
 
     __slots__ = ("_files_keepalive", "_streams_keepalive")
 
-    BOUNDARY = "---------------discord.http"
-
-    def __init__(self):
-        super().__init__("form-data", boundary=self.BOUNDARY)
+    def __init__(self, boundary: str | None = None):
+        super().__init__("form-data", boundary=boundary or secrets.token_hex(16))
 
         # Keep a reference to prevent aiohttp from complaining due to race conditions with file-like objects
         # It will be cleared with File.__del__, so it should not cause memory leaks
@@ -102,8 +101,10 @@ class MultipartData(MultipartWriter):
 
         if isinstance(data, File):
             self._files_keepalive.append(data)
+            data.reset()  # Or sending the same file twice uploads an empty one
 
             part = self.append(data.data)
+            part._autoclose = True  # aiohttp closes the file otherwise, and then a retry has nothing to send
             part.set_content_disposition(
                 "form-data",
                 name=name,
@@ -123,6 +124,7 @@ class MultipartData(MultipartWriter):
                     pass
 
             part = self.append(data)
+            part._autoclose = True
             part.set_content_disposition(
                 "form-data",
                 name=name,

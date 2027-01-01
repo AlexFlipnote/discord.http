@@ -1,13 +1,158 @@
 import io
 import unittest
 
-from discord_http import Embed, File, MessageFlags, SharedClientTheme
+from email.parser import BytesParser
+from email.policy import HTTP
+from types import SimpleNamespace
+
+import orjson
+
+from discord_http import AllowedMentions, Attachment, Embed, File, MessageFlags, SharedClientTheme, Snowflake, View
 from discord_http.enums import ResponseType
 from discord_http.response import (
     AutocompleteResponse, DeferResponse, EmptyResponse,
     MessageResponse, ModalResponse,
 )
 from discord_http.view import Modal
+
+
+class _Sink:
+    """ Collects what aiohttp would have sent over the wire. """
+
+    def __init__(self):
+        self.body = bytearray()
+
+    async def write(self, chunk: bytes) -> None:
+        self.body += chunk
+
+
+async def _parse_multipart(writer, content_type: str) -> dict[str, bytes]:
+    sink = _Sink()
+    await writer.write(sink)
+    message = BytesParser(policy=HTTP).parsebytes(
+        f"Content-Type: {content_type}\r\n\r\n".encode() + bytes(sink.body)
+    )
+    return {
+        part.get_param("name", header="Content-Disposition"): part.get_payload(decode=True)
+        for part in message.iter_parts()
+    }
+
+
+def _attachment(id_: int = 99) -> Attachment:
+    return Attachment(state=SimpleNamespace(), data={  # type: ignore[arg-type]
+        "id": str(id_), "filename": "old.png", "size": 1, "url": "https://x", "proxy_url": "https://x",
+    })
+
+
+class TestMultipartBoundary(unittest.IsolatedAsyncioTestCase):
+    async def test_file_cannot_inject_its_own_payload(self) -> None:
+        evil = (
+            "x\r\n-----------------discord.http\r\n"
+            'Content-Disposition: form-data; name="payload_json"\r\n\r\n'
+            '{"content": "@everyone pwned"}\r\n'
+            "-----------------discord.http--\r\n"
+        ).encode()
+        response = MessageResponse("safe", file=File(io.BytesIO(evil), "a.txt"), allowed_mentions=AllowedMentions.none())
+
+        parts = await _parse_multipart(response.to_multipart(is_request=True), response.content_type)
+        self.assertEqual(parts["files[0]"], evil)
+        self.assertEqual(orjson.loads(parts["payload_json"])["content"], "safe")
+
+    def test_boundary_is_random_but_stable_per_response(self) -> None:
+        for make in (
+            lambda: MessageResponse("a"), DeferResponse, lambda: AutocompleteResponse({}),
+            lambda: ModalResponse(Modal(title="t", custom_id="m")),
+        ):
+            response = make()
+            self.assertEqual(response.to_multipart().content_type, response.content_type)
+            self.assertEqual(response.to_multipart().content_type, response.content_type)
+            self.assertNotEqual(response.content_type, make().content_type)
+
+
+class TestMessageResponseFlags(unittest.TestCase):
+    def test_flags_are_left_out_unless_given(self) -> None:
+        self.assertNotIn("flags", MessageResponse("x").to_dict(is_request=True))
+        self.assertNotIn("flags", MessageResponse("x", flags=None).to_dict(is_request=True))
+
+    def test_explicit_zero_is_sent(self) -> None:
+        payload = MessageResponse("x", flags=MessageFlags(0)).to_dict(is_request=True)
+        self.assertEqual(payload["flags"], 0)
+
+    def test_flags_changed_after_creation_are_sent(self) -> None:
+        response = MessageResponse("x")
+        response.flags |= MessageFlags.suppress_embeds
+        self.assertEqual(response.to_dict(is_request=True)["flags"], int(MessageFlags.suppress_embeds))
+
+    def test_ephemeral_is_sent(self) -> None:
+        payload = MessageResponse("x", ephemeral=True).to_dict(is_request=True)
+        self.assertEqual(payload["flags"], int(MessageFlags.ephemeral))
+
+
+class TestMessageResponseComponentsV2(unittest.IsolatedAsyncioTestCase):
+    async def test_v2_view_adds_the_flag(self) -> None:
+        response = MessageResponse(view=View("hello"), ephemeral=True)
+        self.assertEqual(
+            response.to_dict(is_request=True)["flags"],
+            int(MessageFlags.is_components_v2 | MessageFlags.ephemeral)
+        )
+
+    async def test_classic_view_does_not(self) -> None:
+        from discord_http import Button
+
+        self.assertNotIn("flags", MessageResponse("x", view=View(Button(label="a"))).to_dict(is_request=True))
+        self.assertNotIn("flags", MessageResponse("x", view=None).to_dict(is_request=True))
+
+    async def test_v2_with_content_or_embeds_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            MessageResponse("x", view=View("hello"))
+        with self.assertRaises(ValueError):
+            MessageResponse(embed=Embed(title="x"), view=View("hello"))
+
+        payload = MessageResponse(None, embeds=[], poll=None, view=View("hello")).to_dict(is_request=True)
+        self.assertIsNone(payload["content"])
+        self.assertIsNone(payload["poll"])
+        self.assertEqual(payload["embeds"], [])
+
+
+class TestMessageResponseNoneValues(unittest.TestCase):
+    def test_none_does_not_crash(self) -> None:
+        payload = MessageResponse(
+            "x", poll=None, message_reference=None, allowed_mentions=None
+        ).to_dict(is_request=True)
+        self.assertEqual(payload, {"content": "x", "poll": None})
+
+
+class TestMessageResponseAttachments(unittest.TestCase):
+    def _file(self, name: str = "a.png", **kwargs) -> File:
+        return File(io.BytesIO(b"x"), name, **kwargs)
+
+    def test_existing_attachments_are_kept(self) -> None:
+        response = MessageResponse(attachments=[_attachment(99), self._file(), Snowflake(id=5), self._file("b.png")])
+        self.assertEqual(response.to_dict(is_request=True)["attachments"], [
+            {"id": "99"}, {"id": 0, "filename": "a.png"}, {"id": "5"}, {"id": 1, "filename": "b.png"},
+        ])
+        self.assertEqual([f.filename for f in response.files], ["a.png", "b.png"])
+
+    def test_only_existing_attachments_is_plain_json(self) -> None:
+        kwargs = MessageResponse(attachments=(_attachment(99),)).to_request()
+        self.assertEqual(kwargs, {"json": {"attachments": [{"id": "99"}]}})
+
+    def test_other_types_raise(self) -> None:
+        with self.assertRaises(TypeError):
+            MessageResponse(attachments=["cat.png"])  # type: ignore[list-item]
+
+    def test_file_metadata_is_sent(self) -> None:
+        expected = [{
+            "id": 0, "filename": "a.png", "title": "T", "description": "ALT", "duration_secs": 3, "waveform": "AAA",
+        }]
+        options = {"title": "T", "description": "ALT", "duration_secs": 3, "waveform": "AAA"}
+        for kwargs in ({"file": self._file(**options)}, {"files": [self._file(**options)]}):
+            payload = MessageResponse("hi", **kwargs).to_dict(is_request=True)
+            self.assertEqual(payload["attachments"], expected)
+
+    def test_files_on_an_update_do_not_replace_attachments(self) -> None:
+        response = MessageResponse(file=self._file(), type=ResponseType.update_message)
+        self.assertNotIn("attachments", response.to_dict()["data"])
 
 
 class TestMessageResponseMutualExclusion(unittest.TestCase):

@@ -13,10 +13,12 @@ from .user import User
 from .view import View
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from .channel import PartialChannel
     from .guild import Guild, PartialGuild
     from .http import DiscordAPI
-    from .message import WebhookMessage, Poll
+    from .message import Attachment, WebhookMessage, Poll
 
 __all__ = (
     "PartialWebhook",
@@ -189,7 +191,7 @@ class PartialWebhook(Snowflake):
 
         params = {}
         if thread_id is not MISSING and thread_id is not None:
-            params["thread_id"] = str(thread_id)
+            params["thread_id"] = str(int(thread_id))
         if wait is True:
             params["wait"] = "true"
         if view is not MISSING:
@@ -212,16 +214,6 @@ class PartialWebhook(Snowflake):
             )
         )
 
-        multidata = utils.MultipartData()
-
-        if isinstance(payload.files, list):
-            for i, file in enumerate(payload.files):
-                multidata.attach(
-                    f"file{i}",
-                    file,
-                    filename=file.filename
-                )
-
         modified_payload = payload.to_dict(is_request=True)
         if username is not MISSING:
             modified_payload["username"] = str(username)
@@ -236,25 +228,217 @@ class PartialWebhook(Snowflake):
                 str(int(g)) for g in applied_tags
             ]
 
-        multidata.attach("payload_json", modified_payload)
-
         r = await self._state.query(
             "POST",
             f"/webhooks/{self.id}/{utils.quote_path(self.token)}",
             webhook=True,
             params=params,
-            data=multidata.finish(),
-            headers={"Content-Type": multidata.content_type}
+            data=payload._build_multipart(modified_payload, payload.files),
+            headers={"Content-Type": payload.content_type}
         )
 
         if wait is True:
-            return self._state.bot.create_webhook_message_from_data(
-                r.response,
-                application_id=self.id,
-                token=self.token
-            )
+            if thread_name is not MISSING and thread_name is not None:
+                thread_id = int(r.response["channel_id"])
+            return self._create_message(r.response, thread_id)
 
         return None
+
+    def _create_message(self, data: dict, thread_id: int | MISSING | None) -> "WebhookMessage":
+        """
+        Create a message sent by this webhook, which remembers the thread it is in.
+
+        Parameters
+        ----------
+        data
+            The message data from Discord
+        thread_id
+            The ID of the thread the message is in, if any
+
+        Returns
+        -------
+            The webhook message
+        """
+        msg = self._state.bot.create_webhook_message_from_data(
+            data,
+            application_id=self.id,
+            token=self.token or "",
+            guild=self.guild if isinstance(self, Webhook) else None
+        )
+
+        if thread_id is not MISSING and thread_id is not None:
+            msg.thread_id = int(thread_id)
+        return msg
+
+    def _message_path(self, message_id: int) -> str:
+        """
+        The API path of a message sent by this webhook.
+
+        Parameters
+        ----------
+        message_id
+            The ID of the message
+
+        Returns
+        -------
+            The API path
+
+        Raises
+        ------
+        ValueError
+            If the webhook has no token
+        """
+        if self.token is None:
+            raise ValueError("Cannot manage messages with a webhook that has no token")
+        return f"/webhooks/{self.id}/{utils.quote_path(self.token)}/messages/{int(message_id)}"
+
+    async def fetch_message(
+        self,
+        message_id: int,
+        *,
+        thread_id: int | None = None
+    ) -> "WebhookMessage":
+        """
+        Fetch a message that was sent by this webhook.
+
+        Parameters
+        ----------
+        message_id
+            The ID of the message
+        thread_id
+            The ID of the thread the message is in, if any
+
+        Returns
+        -------
+            The message, which can be edited and deleted
+
+        Raises
+        ------
+        ValueError
+            If the webhook has no token
+        """
+        r = await self._state.query(
+            "GET",
+            self._message_path(message_id),
+            webhook=True,
+            params={"thread_id": str(int(thread_id))} if thread_id is not None else {}
+        )
+
+        return self._create_message(r.response, thread_id)
+
+    async def edit_message(
+        self,
+        message_id: int,
+        *,
+        content: str | MISSING | None = MISSING,
+        embed: Embed | MISSING | None = MISSING,
+        embeds: list[Embed] | MISSING | None = MISSING,
+        attachment: "File | Attachment | Snowflake | MISSING | None" = MISSING,
+        attachments: "Sequence[File | Attachment | Snowflake] | MISSING | None" = MISSING,
+        view: View | MISSING | None = MISSING,
+        flags: MessageFlags | MISSING | None = MISSING,
+        allowed_mentions: AllowedMentions | MISSING | None = MISSING,
+        thread_id: int | None = None
+    ) -> "WebhookMessage":
+        """
+        Edit a message that was sent by this webhook, without fetching it first.
+
+        Parameters
+        ----------
+        message_id
+            The ID of the message
+        content
+            Content of the message
+        embed
+            Embed of the message
+        embeds
+            Embeds of the message
+        attachment
+            The only attachment the message should have, either a new file or an existing attachment
+        attachments
+            All attachments the message should have, both new files and existing attachments to keep
+        view
+            Components of the message
+        flags
+            Flags of the message, left unchanged if not provided
+        allowed_mentions
+            Allowed mentions of the message, `None` uses the default of the bot
+        thread_id
+            The ID of the thread the message is in, if any
+
+        Returns
+        -------
+            The edited message
+
+        Raises
+        ------
+        ValueError
+            If the webhook has no token
+        """
+        path = self._message_path(message_id)
+        payload = MessageResponse(
+            content=content,
+            embed=embed,
+            embeds=embeds,
+            view=view,
+            attachment=attachment,
+            attachments=attachments,
+            flags=flags,
+            allowed_mentions=(
+                self._state.bot._default_allowed_mentions
+                if allowed_mentions is None else allowed_mentions
+            ),
+        )
+
+        params = {}
+        if thread_id is not None:
+            params["thread_id"] = str(int(thread_id))
+        # Interaction webhooks have the application ID, and take components without asking
+        if view is not MISSING and self.id != self._state.bot.application_id:
+            params["with_components"] = "true"
+
+        r = await self._state.query(
+            "PATCH",
+            path,
+            webhook=True,
+            params=params,
+            **payload.to_request()
+        )
+
+        return self._create_message(r.response, thread_id)
+
+    async def delete_message(
+        self,
+        message_id: int,
+        *,
+        thread_id: int | None = None,
+        reason: str | None = None
+    ) -> None:
+        """
+        Delete a message that was sent by this webhook, without fetching it first.
+
+        Parameters
+        ----------
+        message_id
+            The ID of the message
+        thread_id
+            The ID of the thread the message is in, if any
+        reason
+            The reason for deleting the message
+
+        Raises
+        ------
+        ValueError
+            If the webhook has no token
+        """
+        await self._state.query(
+            "DELETE",
+            self._message_path(message_id),
+            webhook=True,
+            params={"thread_id": str(int(thread_id))} if thread_id is not None else {},
+            reason=reason,
+            res_method="text"
+        )
 
     async def send_slack(
         self,

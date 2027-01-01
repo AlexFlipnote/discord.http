@@ -8,7 +8,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from typing import TYPE_CHECKING
 
-from aiohttp import web
+from aiohttp import MultipartWriter, web
 from aiohttp.http_exceptions import BadHttpMessage
 from aiohttp.web_exceptions import (
     HTTPUnauthorized, HTTPBadRequest,
@@ -598,11 +598,12 @@ class DiscordHTTP(web.Application):
 
         if isinstance(result, BaseResponse):
             if self._is_multipart(result):
+                multidata = result.to_multipart()
                 await self.bot.state.query(
                     "POST",
                     path,
-                    data=result.to_multipart(),
-                    headers={"Content-Type": result.content_type},
+                    data=multidata,
+                    headers={"Content-Type": self._multipart_content_type(result, multidata)},
                     res_method="text"
                 )
             else:
@@ -826,6 +827,24 @@ class DiscordHTTP(web.Application):
             type(body).to_dict is BaseResponse.to_dict
         )
 
+    @staticmethod
+    def _multipart_content_type(body: BaseResponse, multidata: bytes | MultipartWriter) -> str:
+        """
+        The content type of a multipart body.
+
+        Parameters
+        ----------
+        body
+            The response the data was built from
+        multidata
+            The data that is about to be sent
+
+        Returns
+        -------
+            The content type, with the boundary that the data uses
+        """
+        return multidata.content_type if isinstance(multidata, MultipartWriter) else body.content_type
+
     def multipart_response(
         self,
         body: BaseResponse | None,
@@ -853,9 +872,10 @@ class DiscordHTTP(web.Application):
             return web.Response(status=202)
 
         if DiscordHTTP._is_multipart(body):
+            multidata = body.to_multipart()
             return web.Response(
-                body=body.to_multipart(),
-                headers={"Content-Type": body.content_type},
+                body=multidata,
+                headers={"Content-Type": DiscordHTTP._multipart_content_type(body, multidata)},
                 status=status
             )
 

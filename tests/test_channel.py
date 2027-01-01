@@ -1,13 +1,15 @@
+import io
 import unittest
 
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest import mock
 
 from discord_http import (
     Guild, Role, Member, PartialChannel, TextChannel, VoiceChannel,
     CategoryChannel, ForumTag, Permissions, PermissionOverwrite, PermissionType,
     utils, ForumChannel, PublicThread, ChannelType, GroupDMChannel,
-    VideoQualityType, ForumLayoutType,
+    VideoQualityType, ForumLayoutType, File, MessageFlags, TextDisplayComponent, View,
 )
 
 from _fake_client import FakeBot
@@ -376,6 +378,34 @@ class TestChannelEndpoints(unittest.IsolatedAsyncioTestCase):
         threads = await PartialChannel(state=state, id=2).fetch_archived_public_threads(limit=5)
         self.assertEqual([t.id for t in threads], [1])
         self.assertEqual(state.calls[0][2]["params"], {"limit": 5})
+
+    async def _create_post(self, **kwargs) -> dict:
+        state = RecordingState({"id": "1", "type": 11, "guild_id": "100", "name": "t"})
+        state.bot = SimpleNamespace(create_forum_thread_from_data=lambda data: data)
+        await PartialChannel(state=state, id=2).create_forum_or_media("post", **kwargs)
+        return state.calls[0][2]
+
+    async def test_forum_post_detects_components_v2(self) -> None:
+        with mock.patch.object(utils.MultipartData, "attach", autospec=True) as attach:
+            await self._create_post(view=View(TextDisplayComponent("hi")))
+        message = {call.args[1]: call.args[2] for call in attach.call_args_list}["payload_json"]["message"]
+        self.assertEqual(message["flags"], int(MessageFlags.is_components_v2))
+
+    async def test_forum_post_keeps_file_descriptions(self) -> None:
+        with mock.patch.object(utils.MultipartData, "attach", autospec=True) as attach:
+            await self._create_post(content="hi", file=File(io.BytesIO(b"x"), "a.txt", description="alt"))
+        message = {call.args[1]: call.args[2] for call in attach.call_args_list}["payload_json"]["message"]
+        self.assertEqual(message["attachments"][0]["description"], "alt")
+        self.assertEqual((message["content"], message["embeds"]), ("hi", []))
+        self.assertNotIn("flags", message)
+        self.assertNotIn("components", message)
+
+    async def test_upload_boundary_is_random(self) -> None:
+        """ A fixed one let an uploaded file bring its own payload_json. """
+        boundaries = {utils.MultipartData().boundary for _ in range(5)}
+        self.assertEqual(len(boundaries), 5)
+        sent = await self._create_post(content="hi", file=File(io.BytesIO(b"x"), "a.txt"))
+        self.assertNotIn("---discord.http", sent["headers"]["Content-Type"])
 
     async def _create_invite_parts(self, user_ids: list[int]) -> dict:
         state = RecordingState({"code": "abc", "type": 0})

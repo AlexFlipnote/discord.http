@@ -1,3 +1,5 @@
+import secrets
+
 from aiohttp import MultipartWriter
 from typing import TYPE_CHECKING, Any
 
@@ -11,8 +13,10 @@ from .utils import Snowflake
 from .view import View, Modal
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from .http import DiscordAPI
-    from .message import MessageReference, Poll, SharedClientTheme
+    from .message import Attachment, MessageReference, Poll, SharedClientTheme
     from .sticker import PartialSticker
     from .user import PartialUser, User
 
@@ -27,8 +31,6 @@ __all__ = (
     "ModalResponse",
     "Ping",
 )
-
-_MULTIPART_CONTENT_TYPE = f"multipart/form-data; boundary={utils.MultipartData.BOUNDARY}"
 
 
 class Ping(Snowflake):
@@ -79,15 +81,56 @@ class Ping(Snowflake):
 class BaseResponse:
     """ Represents a base response for interactions. """
 
-    __slots__ = ()
+    __slots__ = ("_boundary",)
 
     def __init__(self):
         pass
 
+    def _get_boundary(self) -> str:
+        """ The multipart boundary of this response, created the first time it is needed. """
+        try:
+            return self._boundary
+        except AttributeError:
+            # Has to be random, or an uploaded file can fake its own ending and sneak in a payload
+            self._boundary: str = secrets.token_hex(16)
+            return self._boundary
+
+    def _build_multipart(
+        self,
+        payload: dict,
+        files: list[File] | MISSING | None = MISSING
+    ) -> MultipartWriter:
+        """
+        Build the multipart data, with the same boundary as `content_type`.
+
+        Parameters
+        ----------
+        payload
+            The JSON data to send
+        files
+            The files to send along with it
+
+        Returns
+        -------
+            The multipart data
+        """
+        multidata = utils.MultipartData(self._get_boundary())
+
+        if isinstance(files, list):
+            for i, file in enumerate(files):
+                multidata.attach(
+                    f"files[{i}]",
+                    file,
+                    filename=file.filename
+                )
+
+        multidata.attach("payload_json", payload)
+        return multidata.finish()
+
     @property
     def content_type(self) -> str:
         """ The content type of the response. """
-        return _MULTIPART_CONTENT_TYPE
+        return f"multipart/form-data; boundary={self._get_boundary()}"
 
     def to_dict(self) -> dict:
         """ Default method to convert the response to a `dict`. """
@@ -140,10 +183,7 @@ class DeferResponse(BaseResponse):
 
     def to_multipart(self) -> MultipartWriter:
         """ Returns the multipart data. """
-        multidata = utils.MultipartData()
-        multidata.attach("payload_json", self.to_dict())
-
-        return multidata.finish()
+        return self._build_multipart(self.to_dict())
 
 
 class AutocompleteResponse(BaseResponse):
@@ -172,10 +212,7 @@ class AutocompleteResponse(BaseResponse):
 
     def to_multipart(self) -> MultipartWriter:
         """ Returns the multipart data. """
-        multidata = utils.MultipartData()
-        multidata.attach("payload_json", self.to_dict())
-
-        return multidata.finish()
+        return self._build_multipart(self.to_dict())
 
 
 class ModalResponse(BaseResponse):
@@ -196,10 +233,7 @@ class ModalResponse(BaseResponse):
 
     def to_multipart(self) -> MultipartWriter:
         """ Returns the multipart data. """
-        multidata = utils.MultipartData()
-        multidata.attach("payload_json", self.to_dict())
-
-        return multidata.finish()
+        return self._build_multipart(self.to_dict())
 
 
 class EmptyResponse(BaseResponse):
@@ -228,6 +262,7 @@ class MessageResponse(BaseResponse):
     """ Represents a message response. """
 
     __slots__ = (
+        "_flags_given",
         "allowed_mentions",
         "attachments",
         "content",
@@ -254,8 +289,8 @@ class MessageResponse(BaseResponse):
         files: list[File] | MISSING | None = MISSING,
         embed: Embed | MISSING | None = MISSING,
         embeds: list[Embed] | MISSING | None = MISSING,
-        attachment: File | MISSING | None = MISSING,
-        attachments: list[File] | MISSING | None = MISSING,
+        attachment: "File | Attachment | Snowflake | MISSING | None" = MISSING,
+        attachments: "Sequence[File | Attachment | Snowflake] | MISSING | None" = MISSING,
         view: View | MISSING | None = MISSING,
         tts: bool | None = False,
         allowed_mentions: AllowedMentions | MISSING | None = MISSING,
@@ -278,8 +313,12 @@ class MessageResponse(BaseResponse):
         self.embeds: list[Embed] | MISSING = embeds if embeds is not None else []
         """ The embeds to be sent with the message. A single embed may be passed via `embed` instead. """
 
-        self.attachments: list[File] | MISSING | None = attachments
-        """ The attachments to be sent with the message. A single attachment may be passed via `attachment` instead. """
+        self.attachments: "Sequence[File | Attachment | Snowflake] | MISSING | None" = attachments
+        """
+        The attachments of the message, both new files and existing ones to keep.
+
+        A single attachment may be passed via `attachment` instead.
+        """
 
         self.ephemeral: bool | None = ephemeral
         """ Whether the message should be ephemeral or not. """
@@ -304,6 +343,9 @@ class MessageResponse(BaseResponse):
 
         self.flags: MessageFlags = MessageFlags(0) if flags is None or flags is MISSING else flags
         """ Flags for the message response. """
+
+        # A 0 brings suppressed embeds back, so only send it when asked to
+        self._flags_given: bool = flags is not None and flags is not MISSING
 
         self.stickers: "list[PartialSticker | Snowflake | int] | MISSING | None" = stickers
         """ Stickers from the guild to be sent with the message. """
@@ -342,20 +384,33 @@ class MessageResponse(BaseResponse):
         if self.view is not MISSING and self.view is None:
             self.view = View()
 
-        if self.attachments is not MISSING:
-            self.files = (
-                [a for a in self.attachments if isinstance(a, File)]
-                if self.attachments is not None else None
-            )
+        if self.attachments is not MISSING and self.attachments is not None:
+            from .message import Attachment
+
+            for a in self.attachments:
+                if not isinstance(a, (File, Attachment, Snowflake)):
+                    raise TypeError(f"Expected File, Attachment or Snowflake as attachment, got {a.__class__.__name__}")
+
+            self.files = [a for a in self.attachments if isinstance(a, File)]
 
         if self.ephemeral:
             self.flags |= MessageFlags.ephemeral
+
+        if (
+            (self.content is not MISSING and self.content) or
+            (self.embeds is not MISSING and self.embeds)
+        ) and self._is_v2():
+            raise ValueError("Cannot send content or embeds together with a Components V2 view")
 
         if isinstance(self.stickers, list) and len(self.stickers) > 3:
             raise ValueError("Cannot send more than 3 stickers")
 
         if self.nonce is not MISSING and self.nonce is not None and len(str(self.nonce)) > 25:
             raise ValueError("nonce cannot be longer than 25 characters")
+
+    def _is_v2(self) -> bool:
+        """ Whether the view has any components that need the Components V2 flag. """
+        return isinstance(self.view, View) and self.view.is_v2()
 
     def to_dict(self, is_request: bool = False) -> dict:
         """
@@ -371,9 +426,13 @@ class MessageResponse(BaseResponse):
             The JSON data that can either be sent
             to Discord or forwarded to a new parser
         """
-        output: dict[str, Any] = {
-            "flags": int(self.flags)
-        }
+        output: dict[str, Any] = {}
+
+        flags = self.flags
+        if self._is_v2():
+            flags |= MessageFlags.is_components_v2
+        if self._flags_given or int(flags):
+            output["flags"] = int(flags)
 
         if self.content is not MISSING:
             # Just force anything to a string, unless it's a None
@@ -386,7 +445,7 @@ class MessageResponse(BaseResponse):
         if self.tts:
             output["tts"] = bool(self.tts)
 
-        if self.message_reference is not MISSING:
+        if self.message_reference is not MISSING and self.message_reference is not None:
             output["message_reference"] = self.message_reference.to_dict()
 
         if self.embeds is not MISSING:
@@ -396,7 +455,7 @@ class MessageResponse(BaseResponse):
             ]
 
         if self.poll is not MISSING:
-            output["poll"] = self.poll.to_dict()
+            output["poll"] = self.poll.to_dict() if self.poll is not None else None
 
         if self.stickers is not MISSING:
             output["sticker_ids"] = [
@@ -417,21 +476,26 @@ class MessageResponse(BaseResponse):
             else:
                 output["components"] = self.view.to_dict()
 
-        if self.allowed_mentions is not MISSING:
+        if self.allowed_mentions is not MISSING and self.allowed_mentions is not None:
             output["allowed_mentions"] = self.allowed_mentions.to_dict()
 
         if self.attachments is not MISSING:
-            if self.attachments is None:
-                output["attachments"] = []
-            else:
-                index = 0
-                file_payload = []
-                for a in self.attachments:
-                    if not isinstance(a, File):
-                        continue
+            index = 0
+            file_payload = []
+            for a in self.attachments or ():
+                if isinstance(a, File):
                     file_payload.append(a.to_dict(index))
                     index += 1
-                output["attachments"] = file_payload
+                else:
+                    file_payload.append({"id": str(int(a))})
+            output["attachments"] = file_payload
+
+        elif (
+            isinstance(self.files, list) and self.files and
+            int(self.type) != int(ResponseType.update_message)
+        ):
+            # Not on edits, Discord removes every attachment that isn't listed
+            output["attachments"] = [f.to_dict(i) for i, f in enumerate(self.files)]
 
         if is_request:
             return output
@@ -469,19 +533,7 @@ class MessageResponse(BaseResponse):
         -------
             The multipart data that can either be sent to Discord or forwarded to a new parser
         """
-        multidata = utils.MultipartData()
-
-        if isinstance(self.files, list):
-            for i, file in enumerate(self.files):
-                multidata.attach(
-                    f"files[{i}]",
-                    file,
-                    filename=file.filename
-                )
-
-        multidata.attach(
-            "payload_json",
-            self.to_dict(is_request=is_request)
+        return self._build_multipart(
+            self.to_dict(is_request=is_request),
+            self.files
         )
-
-        return multidata.finish()

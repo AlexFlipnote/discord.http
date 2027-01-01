@@ -3,7 +3,7 @@ import inspect
 import logging
 import time
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Self
 
@@ -38,6 +38,7 @@ from .response import (
 )
 from .role import Role
 from .user import User
+from .utils import Snowflake
 from .view import View, Modal
 
 if TYPE_CHECKING:
@@ -445,8 +446,8 @@ class InteractionResponse:
         embed: Embed | MISSING | None = MISSING,
         embeds: list[Embed] | MISSING | None = MISSING,
         view: View | MISSING | None = MISSING,
-        attachment: File | MISSING | None = MISSING,
-        attachments: list[File] | MISSING | None = MISSING,
+        attachment: File | Attachment | Snowflake | MISSING | None = MISSING,
+        attachments: Sequence[File | Attachment | Snowflake] | MISSING | None = MISSING,
         allowed_mentions: AllowedMentions | None = None,
         flags: MessageFlags | MISSING | None = MISSING,
         call_after: Callable | None = None
@@ -465,9 +466,9 @@ class InteractionResponse:
         view
             Components to include in the message
         attachment
-            New file to edit the message with
+            The only attachment the message should have, either a new file or an existing attachment
         attachments
-            Multiple new files to edit the message with
+            All attachments the message should have, both new files and existing attachments to keep
         allowed_mentions
             Allowed mentions for the message
         flags
@@ -1007,7 +1008,8 @@ class Context:
         return self.bot.create_webhook_message_from_data(
             r.response["resource"]["message"],
             application_id=self.application_id,
-            token=self._followup_token
+            token=self._followup_token,
+            guild=self.guild
         )
 
     async def send(
@@ -1085,31 +1087,19 @@ class Context:
             )
         )
 
-        multidata = utils.MultipartData()
-
-        if isinstance(payload.files, list):
-            for i, file in enumerate(payload.files):
-                multidata.attach(
-                    f"file{i}",
-                    file,
-                    filename=file.filename
-                )
-
-        modified_payload = payload.to_dict()
-        multidata.attach("payload_json", modified_payload)
-
         r = await self.bot.state.query(
             "POST",
             f"/interactions/{self.id}/{self._followup_token}/callback",
-            data=multidata.finish(),
+            data=payload.to_multipart(),
             params={"with_response": "true"},
-            headers={"Content-Type": multidata.content_type}
+            headers={"Content-Type": payload.content_type}
         )
 
         msg = self.bot.create_webhook_message_from_data(
             r.response["resource"]["message"],
             application_id=self.application_id,
-            token=self._followup_token
+            token=self._followup_token,
+            guild=self.guild
         )
 
         if delete_after is not None:
@@ -1233,7 +1223,8 @@ class Context:
         msg = self.bot.create_webhook_message_from_data(
             r.response,
             application_id=self.application_id,
-            token=self._followup_token
+            token=self._followup_token,
+            guild=self.guild
         )
 
         if delete_after is not None:
@@ -1254,7 +1245,8 @@ class Context:
         msg = self.bot.create_webhook_message_from_data(
             r.response,
             application_id=self.application_id,
-            token=self._followup_token
+            token=self._followup_token,
+            guild=self.guild
         )
 
         self._original_response = msg
@@ -1267,8 +1259,8 @@ class Context:
         embed: Embed | MISSING | None = MISSING,
         embeds: list[Embed] | MISSING | None = MISSING,
         view: View | MISSING | None = MISSING,
-        attachment: File | MISSING | None = MISSING,
-        attachments: list[File] | MISSING | None = MISSING,
+        attachment: File | Attachment | Snowflake | MISSING | None = MISSING,
+        attachments: Sequence[File | Attachment | Snowflake] | MISSING | None = MISSING,
         allowed_mentions: AllowedMentions | None = None,
         flags: MessageFlags | MISSING | None = MISSING,
     ) -> WebhookMessage:
@@ -1297,7 +1289,8 @@ class Context:
         msg = self.bot.create_webhook_message_from_data(
             r.response,
             application_id=self.application_id,
-            token=self._followup_token
+            token=self._followup_token,
+            guild=self.guild
         )
 
         self._original_response = msg

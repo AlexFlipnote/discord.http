@@ -1,10 +1,12 @@
 import unittest
 
+from types import SimpleNamespace
+
 import orjson
 
 from discord_http import (
-    BaseThemeType, IntegrationType, InteractionType,
-    Message, MessageFlags, PartialChannel, PartialRole, PartialUser
+    AllowedMentions, BaseThemeType, EmojiParser, IntegrationType, InteractionType,
+    Message, MessageFlags, PartialChannel, PartialMessage, PartialRole, PartialUser, Poll
 )
 
 from _fake_client import FakeBot
@@ -255,6 +257,74 @@ class TestMessageExtraFields(unittest.TestCase):
         reaction = message.reactions[0]
         self.assertEqual(reaction.normal_count, 2)
         self.assertEqual(reaction.burst_count, 1)
+
+
+
+class TestPollEmojis(unittest.TestCase):
+    def test_emoji_only_answers_are_parsed(self) -> None:
+        message = Message(state=FakeState(), data=_message_data(poll={
+            "question": {"text": "?"}, "allow_multiselect": False,
+            "answers": [
+                {"answer_id": 1, "poll_media": {"emoji": {"id": None, "name": "x"}}},
+                {"answer_id": 2, "poll_media": {"text": "b", "emoji": {"id": "123456789012345678", "name": "cat"}}},
+            ],
+        }))
+        answers = message.poll.answers
+        self.assertEqual(answers[0].emoji.name, "x")
+        self.assertEqual(answers[1].emoji.id, 123456789012345678)
+
+    def test_add_answer_accepts_a_parser(self) -> None:
+        answer = Poll(text="?").add_answer(emoji=EmojiParser("<:cat:123456789012345678>"))
+        self.assertEqual(answer.to_dict()["poll_media"]["emoji"]["id"], 123456789012345678)
+
+
+class RecordingState(CachedFakeState):
+    def __init__(self):
+        super().__init__()
+        self.bot._default_allowed_mentions = AllowedMentions.none()
+        self.payloads = []
+
+    async def query(self, method, path, **kwargs):
+        self.payloads.append(kwargs["json"])
+        return SimpleNamespace(response=_message_data())
+
+
+class TestMessageSending(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.state = RecordingState()
+        self.message = PartialMessage(state=self.state, id=1, channel_id=2)
+
+    async def test_edit_only_sends_what_changed(self) -> None:
+        await self.message.edit(content="new")
+        self.assertEqual(self.state.payloads, [{"content": "new"}])
+
+    async def test_edit_allowed_mentions_none_uses_the_default(self) -> None:
+        await self.message.edit(content="@everyone", allowed_mentions=None)
+        self.assertEqual(self.state.payloads[0]["allowed_mentions"], {"parse": []})
+
+    async def test_reply_fail_if_not_exists(self) -> None:
+        await self.message.reply("a")
+        await self.message.reply("b", fail_if_not_exists=False)
+        self.assertNotIn("fail_if_not_exists", self.state.payloads[0]["message_reference"])
+        self.assertIs(self.state.payloads[1]["message_reference"]["fail_if_not_exists"], False)
+
+    async def test_messages_remember_their_guild(self) -> None:
+        guild, chan, msg_id = 10**17, 2 * 10**17, 3 * 10**17
+        message = PartialMessage(state=self.state, id=msg_id, channel_id=chan, guild_id=guild)
+        channel = PartialChannel(state=self.state, id=chan, guild_id=guild)
+        self.assertEqual(str(message.jump_url), f"https://discord.com/channels/{guild}/{chan}/{msg_id}")
+
+        for msg in (await message.reply("a"), await message.edit(content="b"), await channel.send("c")):
+            self.assertEqual(msg.guild_id, guild)
+
+        no_guild = PartialMessage(state=self.state, id=msg_id, channel_id=chan)
+        self.assertIn("/@me/", str(no_guild.jump_url))
+
+    async def test_forward_uses_the_guild_it_lands_in(self) -> None:
+        message = PartialMessage(state=self.state, id=1, channel_id=2, guild_id=3)
+        other = PartialChannel(state=self.state, id=8, guild_id=9)
+        self.assertEqual((await message.forward(channel_id=other)).guild_id, 9)
+        self.assertIsNone((await message.forward(channel_id=8)).guild_id)
 
 
 if __name__ == "__main__":

@@ -2271,7 +2271,8 @@ class Client:
         data: dict,
         *,
         application_id: int,
-        token: str
+        token: str,
+        guild: "PartialGuild | None" = None
     ) -> WebhookMessage:
         """
         Creates a webhook message object from raw API data.
@@ -2284,6 +2285,8 @@ class Client:
             The ID of the application/webhook that sent the message.
         token
             The token of the webhook that sent the message.
+        guild
+            The guild the message was sent in, if known.
 
         Returns
         -------
@@ -2293,7 +2296,8 @@ class Client:
             state=self.state,
             data=data,
             application_id=application_id,
-            token=token
+            token=token,
+            guild=guild
         )
 
     def get_partial_user(

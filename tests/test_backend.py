@@ -133,6 +133,19 @@ class TestResponseEncoding(unittest.TestCase):
         resp = self._respond(self.MessageResponse(content="x", file=File(io.BytesIO(b"abc"), filename="a.txt")))
         self.assertTrue(resp.headers["Content-Type"].startswith("multipart/form-data"))
 
+    def test_custom_response_keeps_its_own_boundary(self) -> None:
+        from discord_http.response import BaseResponse
+        from discord_http.utils import MultipartData
+
+        class CustomResponse(BaseResponse):
+            def to_multipart(self):
+                multidata = MultipartData()
+                multidata.attach("payload_json", {"type": 4})
+                return multidata.finish()
+
+        resp = self._respond(CustomResponse())
+        self.assertEqual(resp.headers["Content-Type"], resp.body.content_type)
+
     def test_other_responses_are_json(self) -> None:
         resp = self._respond(self.DeferResponse())
         self.assertEqual(resp.headers["Content-Type"], "application/json")
