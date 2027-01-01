@@ -9,12 +9,16 @@ from discord_http import (
     ContainerComponent, File, Link, Modal, Premium, RadioComponent, SectionComponent, Select,
     TextDisplayComponent, View,
 )
-from discord_http.enums import ComponentType, MenuActionItemStyles, SeparatorSpacingType, ThumbnailSize
+from discord_http.enums import (
+    ComponentType, InteractionType, MenuActionItemStyles, SeparatorSpacingType, ThumbnailSize,
+)
+from discord_http.role import PartialRole
 from discord_http.view import (
     AttachmentComponent, ChannelSelect, CheckpointComponent, CollapsibleComponent, CollapsibleItem,
-    ColorPickerComponent, ColourPickerComponent, FileComponent, LabelComponent,
-    MediaGalleryComponent, MediaGalleryItem, MenuActionItem, OverflowMenuComponent, OverflowMenuGroup,
-    SeparatorComponent, TextInputComponent, ThumbnailComponent,
+    ColorPickerComponent, ColourPickerComponent, FileComponent, FileUploadComponent, LabelComponent,
+    MediaGalleryComponent, MediaGalleryItem, MentionableSelect, MenuActionItem, OverflowMenuComponent,
+    OverflowMenuGroup, RoleSelect, SeparatorComponent, TextInputComponent, ThumbnailComponent,
+    UnknownComponent, UserSelect,
 )
 
 
@@ -738,10 +742,10 @@ class TestLabelComponentToDict(unittest.TestCase):
         with self.assertRaises(TypeError):
             label.to_dict()
 
-    def test_component_label_takes_priority_over_wrapper_label(self) -> None:
+    def test_wrapper_label_takes_priority_over_component_label(self) -> None:
         text_input = TextInputComponent(label="inner")
         label = LabelComponent(label="outer", component=text_input)
-        self.assertEqual(label.label, "inner")
+        self.assertEqual(label.label, "outer")
 
     def test_label_over_45_chars_raises(self) -> None:
         label = LabelComponent(label="x" * 46, component=TextInputComponent())
@@ -964,6 +968,355 @@ class TestViewWaitUsers(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_users_means_no_restriction(self) -> None:
         self.assertEqual(await self._allowed(None), set())
+
+
+class _Click(_FakeCtx):
+    """ A click on a message, or anything else that carries one. """
+
+    def __init__(self, bot, id_: int, custom_id: str, *, message: int, interaction: int | None = None, user: int = 1):
+        super().__init__(bot, id_)
+        self.custom_id = custom_id
+        self.type = InteractionType.message_component
+        self.user = _User(user)
+        self.response = mock.Mock()
+        self.message = mock.Mock(id=message, interaction=mock.Mock(id=interaction) if interaction else None)
+
+
+def _button_view(custom_id: str = "go") -> View:
+    return View(Button(label="x", custom_id=custom_id))
+
+
+class TestViewWaitReuse(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.bot = _FakeBot()
+
+    async def _start(self, view, ctx, **kwargs) -> asyncio.Task:
+        waiter = asyncio.create_task(view.wait(ctx, **kwargs))
+        await asyncio.sleep(0)
+        return waiter
+
+    async def test_reused_for_another_command_moves_to_its_key(self) -> None:
+        view = _button_view()
+        for id_ in (1, 2):
+            waiter = await self._start(view, _FakeCtx(self.bot, id_))
+            self.assertEqual(list(self.bot._view_storage), [id_])
+            click = _Click(self.bot, 100 + id_, "go", message=50 + id_, interaction=id_)
+            await self.bot._view_storage[id_].callback(click)
+            self.assertIs(await waiter, click)
+
+    async def test_reused_from_a_shared_panel_moves_to_the_new_click(self) -> None:
+        view = _button_view()
+        for id_ in (1, 2):
+            waiter = await self._start(view, _Click(self.bot, id_, "panel", message=50))
+            self.assertEqual(list(self.bot._view_storage), [id_])
+            view._update_event(True)
+            await waiter
+
+    async def test_timeout_does_not_poison_the_next_wait(self) -> None:
+        view = _button_view()
+        self.assertIsNone(await view.wait(_FakeCtx(self.bot), timeout=0.01))
+        self.assertTrue(view.is_timeout())
+
+        waiter = await self._start(view, _FakeCtx(self.bot))
+        self.assertFalse(view.is_timeout())
+        click = _Click(self.bot, 2, "go", message=50, interaction=1)
+        await view.callback(click)
+        self.assertIs(await waiter, click)
+
+    async def test_overridden_on_timeout_still_returns_none(self) -> None:
+        class _View(View):
+            async def on_timeout(self) -> None:
+                pass
+
+        view = _View(Button(label="x", custom_id="go"))
+        waiter = await self._start(view, _FakeCtx(self.bot))
+        await view.callback(_Click(self.bot, 2, "go", message=50, interaction=1))
+        self.assertIsNotNone(await waiter)
+
+        self.assertIsNone(await view.wait(_FakeCtx(self.bot), timeout=0.01))
+        self.assertTrue(view.is_timeout())
+
+    async def test_explicit_custom_id_is_kept(self) -> None:
+        view = _button_view()
+        for id_, kwargs in ((1, {"custom_id": "mine"}), (2, {})):
+            waiter = await self._start(view, _FakeCtx(self.bot, id_), **kwargs)
+            self.assertEqual(list(self.bot._view_storage), ["mine"])
+            view._update_event(True)
+            await waiter
+
+    async def test_original_response_only_on_the_first_wait_of_a_loop(self) -> None:
+        view = _button_view()
+        ctx = _FakeCtx(self.bot)
+        ctx.original_response = mock.AsyncMock(return_value=mock.Mock(id=50))
+
+        with mock.patch("discord_http.view.asyncio.sleep", new=mock.AsyncMock()):
+            waiter = asyncio.create_task(view.wait(ctx, original_response=True))
+        while not self.bot._view_storage:
+            await asyncio.sleep(0)
+
+        for id_ in (2, 3, 4):
+            self.assertEqual(list(self.bot._view_storage), [50])
+            click = _Click(self.bot, id_, "go", message=50)
+            await self.bot._view_storage[50].callback(click)
+            self.assertIs(await waiter, click)
+            waiter = await self._start(view, click if id_ % 2 else ctx)
+
+        self.assertEqual(list(self.bot._view_storage), [50])
+        view._update_event(True)
+        await waiter
+
+    async def test_same_view_in_a_loop(self) -> None:
+        # Like a casino game, the same view over and over with a modal in between
+        view = _button_view()
+        modal = Modal(title="Guess", custom_id="answer")
+        first = latest = _FakeCtx(self.bot, 1)
+
+        for round_ in range(6):
+            waiter = await self._start(view, latest if round_ % 2 else first, users=[_User(1)], call_after=mock.AsyncMock())
+            self.assertEqual(list(self.bot._view_storage), [1])
+            click = _Click(self.bot, 10 + round_, "go", message=50, interaction=1)
+            await self.bot._view_storage[1].callback(click)
+            self.assertIs(await waiter, click)
+
+            waiter = await self._start(modal, click, custom_id=modal.custom_id, users=[_User(1)])
+            self.assertEqual(list(self.bot._view_storage), ["answer"])
+            latest = _Click(self.bot, 20 + round_, "answer", message=50, interaction=1)
+            latest.type = InteractionType.modal_submit
+            await self.bot._view_storage["answer"].callback(latest)
+            self.assertIs(await waiter, latest)
+
+        self.assertIsNone(await view.wait(latest, timeout=0.01))
+        self.assertEqual(self.bot._view_storage, {})
+
+
+class TestViewsSharingAKey(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.bot = _FakeBot()
+
+    async def _wait_all(self, *views, **kwargs) -> list[asyncio.Task]:
+        ctx = _FakeCtx(self.bot)
+        waiters = [asyncio.create_task(g.wait(ctx, **kwargs)) for g in views]
+        await asyncio.sleep(0)
+        return waiters
+
+    async def test_each_view_gets_its_own_clicks(self) -> None:
+        views = [_button_view("a"), _button_view("b"), _button_view("c")]
+        waiters = await self._wait_all(*views)
+
+        for custom_id, waiter in zip("bac", (waiters[1], waiters[0], waiters[2]), strict=True):
+            click = _Click(self.bot, 2, custom_id, message=50, interaction=1)
+            self.assertTrue(self.bot._view_storage[1].accepts(click))
+            await self.bot._view_storage[1].callback(click)
+            self.assertIs(await waiter, click)
+
+        self.assertEqual(self.bot._view_storage, {})
+
+    async def test_foreign_clicks_are_not_accepted(self) -> None:
+        waiters = await self._wait_all(_button_view("a"), _button_view("b"))
+        self.assertFalse(self.bot._view_storage[1].accepts(_Click(self.bot, 2, "z", message=50, interaction=1)))
+        for waiter in waiters:
+            waiter.cancel()
+        await asyncio.gather(*waiters, return_exceptions=True)
+        self.assertEqual(self.bot._view_storage, {})
+
+    async def test_only_the_last_view_left_is_stored_directly(self) -> None:
+        first, second = _button_view("a"), _button_view("b")
+        waiters = await self._wait_all(first, second)
+        first._update_event(True)
+        await waiters[0]
+        self.assertIs(self.bot._view_storage[1], second)
+        second._update_event(True)
+        await waiters[1]
+
+    async def test_shared_modal_custom_id_goes_to_the_right_user_and_newest_wait(self) -> None:
+        modals = [Modal(title="x", custom_id="form") for _ in range(3)]
+        waiters = []
+        for modal, user in zip(modals, (1, 2, 1), strict=True):
+            waiters += await self._wait_all(modal, custom_id="form", users=[user])
+
+        for user, waiter in ((2, waiters[1]), (1, waiters[2]), (1, waiters[0])):
+            submit = _Click(self.bot, 5, "form", message=50, user=user)
+            submit.type = InteractionType.modal_submit
+            await self.bot._view_storage["form"].callback(submit)
+            self.assertIs(await asyncio.wait_for(waiter, 1), submit)
+
+    async def test_click_while_on_timeout_runs_is_deferred(self) -> None:
+        release = asyncio.Event()
+
+        class _Slow(View):
+            async def on_timeout(self) -> None:
+                await release.wait()
+
+        slow = _Slow(Button(label="x", custom_id="a"))
+        waiters = await self._wait_all(slow, timeout=0.01) + await self._wait_all(_button_view("b"))
+        await asyncio.sleep(0.05)
+
+        click = _Click(self.bot, 2, "a", message=50, interaction=1)
+        self.assertIs(await self.bot._view_storage[1].callback(click), click.response.defer.return_value)
+
+        release.set()
+        self.assertIsNone(await waiters[0])
+        waiters[1].cancel()
+
+
+class TestModalRequired(unittest.TestCase):
+    def test_required_is_always_sent(self) -> None:
+        for required in (True, False):
+            for item in (
+                RadioComponent("a", "b", custom_id="x", required=required),
+                CheckboxGroupComponent("a", "b", required=required),
+                TextInputComponent(required=required),
+                Select(options=["a"], required=required),
+                UserSelect(required=required),
+                RoleSelect(required=required),
+                MentionableSelect(required=required),
+                ChannelSelect(required=required),
+                FileUploadComponent(required=required),
+                ColourPickerComponent(required=required),
+            ):
+                with self.subTest(item=type(item).__name__, required=required):
+                    self.assertIs(item.to_dict()["required"], required)
+
+    def test_checkbox_group_min_values(self) -> None:
+        self.assertEqual(CheckboxGroupComponent("a").to_dict()["min_values"], 1)
+        self.assertEqual(CheckboxGroupComponent("a", required=False).to_dict()["min_values"], 0)
+        self.assertEqual(CheckboxGroupComponent("a", "b", required=False, min_values=2).to_dict()["min_values"], 2)
+        with self.assertRaises(ValueError):
+            CheckboxGroupComponent("a", "b", min_values=2, max_values=1).to_dict()
+
+    def test_label_overwrites_the_one_on_the_component(self) -> None:
+        item = Modal(title="x").add_item(
+            TextInputComponent(label="orig", description="orig"), label="new", description="newer"
+        )
+        self.assertEqual((item.label, item.description), ("new", "newer"))
+
+    def test_modal_limits(self) -> None:
+        Modal(title="x" * 45, custom_id="x" * 100).to_dict()
+        with self.assertRaises(ValueError):
+            Modal(title="x" * 46).to_dict()
+        with self.assertRaises(ValueError):
+            Modal(title="x", custom_id="x" * 101).to_dict()
+
+
+class TestViewV2(unittest.TestCase):
+    def test_plain_components_are_not_v2(self) -> None:
+        self.assertFalse(View().is_v2())
+        self.assertFalse(View(Button(label="x"), Select(options=["a"])).is_v2())
+        self.assertFalse(View(ActionRow(Button(label="x"))).is_v2())
+
+    def test_entries_only_discord_sends_are_not_v2(self) -> None:
+        view = View.from_dict(state=None, data={"components": [{"type": 16}, {"type": 20}, {"type": 99}]})
+        self.assertFalse(view.is_v2())
+
+    def test_v2_components(self) -> None:
+        menu = OverflowMenuComponent(MenuActionItem(label="x"))
+        for item in ("hello", ContainerComponent(), SeparatorComponent(), menu, ActionRow(menu), CollapsibleComponent()):
+            with self.subTest(item=item):
+                self.assertTrue(View(item).is_v2())
+
+    def test_nested_components_count_towards_the_limit(self) -> None:
+        View(ContainerComponent(*["x"] * 39)).to_dict()
+        for view in (
+            View(ContainerComponent(*["x"] * 39), "x"),
+            View(*[SectionComponent("x", accessory=Button(label="x")) for _ in range(14)]),
+            View(CollapsibleComponent(CollapsibleItem("x", *["x"] * 40))),
+            View(OverflowMenuComponent(*[MenuActionItem(label="x") for _ in range(39)])),
+        ):
+            with self.subTest(view=view), self.assertRaises(ValueError):
+                view.to_dict()
+
+    def test_collapsible_items_do_not_count(self) -> None:
+        View(CollapsibleComponent(*[CollapsibleItem("x", *["x"] * 13) for _ in range(3)])).to_dict()
+
+    def test_duplicate_custom_ids_raise(self) -> None:
+        view = View(
+            Button(label="x", custom_id="same"),
+            SectionComponent("x", accessory=Button(label="x", custom_id="same")),
+        )
+        with self.assertRaisesRegex(ValueError, "same"):
+            view.to_dict()
+
+
+class TestSelectDefaults(unittest.TestCase):
+    def test_mentionable_defaults_keep_their_type(self) -> None:
+        select = MentionableSelect(default_values=[PartialRole(state=None, id=1, guild_id=9), _User(2), 3])  # type: ignore[arg-type]
+        self.assertEqual(
+            [g["type"] for g in select.to_dict()["default_values"]],
+            ["role", "user", "user"]
+        )
+
+    def test_round_trip_keeps_defaults(self) -> None:
+        defaults = [{"id": "1", "type": "role"}, {"id": "2", "type": "user"}]
+        raw = {"type": 1, "components": [{"type": 7, "custom_id": "x", "default_values": defaults}]}
+        view = View.from_dict(state=None, data={"components": [raw]})
+        self.assertEqual(view.disable_all().to_dict()[0]["components"][0]["default_values"], defaults)
+
+
+class TestFromDictForwardCompatibility(unittest.TestCase):
+    MEDIA = {"url": "https://example.com/a.png", "new": 1}
+
+    def _view(self, *components: dict) -> View:
+        return View.from_dict(state=None, data={"components": list(components)})  # type: ignore[arg-type]
+
+    def test_unknown_fields_are_ignored(self) -> None:
+        button = {"type": 2, "style": 1, "label": "x", "custom_id": "b"}
+        text = {"type": 10, "content": "x"}
+        thumbnail = {"type": 11, "media": self.MEDIA}
+        row = {"type": 1, "components": [button]}
+
+        components = [
+            row,
+            {"type": 1, "components": [{"type": 2, "style": 5, "label": "x", "url": "https://example.com"}]},
+            {"type": 1, "components": [{"type": 2, "style": 6, "sku_id": "5"}]},
+            {"type": 1, "components": [{"type": 3, "custom_id": "s", "options": [{"label": "a", "value": "a"}]}]},
+            *[{"type": 1, "components": [{"type": t, "custom_id": "s"}]} for t in (5, 6, 7)],
+            {"type": 1, "components": [{"type": 8, "custom_id": "s", "channel_types": [0, 2]}]},
+            {"type": 1, "components": [{"type": 25, "groups": [{"components": [{"type": 26, "label": "x"}]}]}]},
+            text,
+            {"type": 9, "components": [text], "accessory": button},
+            {"type": 9, "components": [text], "accessory": thumbnail},
+            {"type": 12, "items": [{"media": self.MEDIA}]},
+            {"type": 13, "file": self.MEDIA},
+            {"type": 14, "spacing": 2, "divider": True},
+            {"type": 16},
+            {"type": 17, "accent_color": 0, "components": [text, row]},
+            {"type": 20},
+            {"type": 24, "items": [{"label": "x", "components": [text]}]},
+        ]
+
+        def _add_new_fields(value: object) -> object:
+            if isinstance(value, list):
+                return [_add_new_fields(g) for g in value]
+            if isinstance(value, dict):
+                return {k: _add_new_fields(v) for k, v in value.items()} | ({"new_field": 1, "id": 7} if "type" in value else {})
+            return value
+
+        for comp in components:
+            with self.subTest(type=comp["type"], comp=comp):
+                changed = self._view(_add_new_fields(comp))  # type: ignore[arg-type]
+                self.assertNotIsInstance(changed.items[0], UnknownComponent)
+                changed.to_dict()
+                if comp["type"] not in (16, 20):  # These two keep everything they are given
+                    with mock.patch("discord_http.view._garbage_id", return_value="random"):
+                        self.assertEqual(
+                            self._view(_add_new_fields(comp)).to_dict(),  # type: ignore[arg-type]
+                            self._view(comp).to_dict()
+                        )
+
+    def test_unknown_types_survive_a_round_trip_anywhere(self) -> None:
+        new = {"type": 99, "id": 4, "shiny": True, "items": ["not a component"], "components": ["x"]}
+        text = {"type": 10, "content": "x"}
+
+        for path, comp in {
+            "root": new,
+            "row": {"type": 1, "components": [new]},
+            "container": {"type": 17, "components": [new]},
+            "section": {"type": 9, "components": [new], "accessory": new},
+            "collapsible": {"type": 24, "items": [{"label": "x", "components": [new]}]},
+        }.items():
+            with self.subTest(path=path):
+                view = self._view(comp, text)
+                self.assertEqual(view.disable_all().to_dict(), [comp, text])
 
 
 if __name__ == "__main__":

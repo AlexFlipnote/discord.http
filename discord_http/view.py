@@ -5,7 +5,7 @@ import secrets
 
 from collections.abc import Callable, Iterable, Iterator
 from io import BytesIO
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from .asset import Asset
 from .colour import Colour
@@ -18,6 +18,7 @@ from .enums import (
 from .errors import HTTPException
 from .file import File
 from .flags import ContentScanFlags
+from .role import PartialRole
 
 if TYPE_CHECKING:
     from . import Snowflake
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
     from .member import Member
     from .response import BaseResponse
     from .role import Role
+    from .user import User
 
 _log = logging.getLogger(__name__)
 
@@ -70,6 +72,18 @@ _components_root = (
     ComponentType.separator,
     ComponentType.container,
     ComponentType.collapsible,
+)
+
+_components_need_v2 = (
+    ComponentType.section,
+    ComponentType.text_display,
+    ComponentType.thumbnail,
+    ComponentType.media_gallery,
+    ComponentType.file,
+    ComponentType.separator,
+    ComponentType.container,
+    ComponentType.collapsible,
+    ComponentType.overflow_menu,
 )
 
 _components_label = (
@@ -138,6 +152,7 @@ __all__ = (
     "TextDisplayComponent",
     "TextInputComponent",
     "ThumbnailComponent",
+    "UnknownComponent",
     "UserSelect",
     "View",
 )
@@ -389,6 +404,34 @@ class LockedItem(Item):
         }
 
 
+class UnknownComponent(Item):
+    """
+    Represents a component this version of the library does not know about.
+
+    It is kept exactly as Discord sent it, so a view can be read and sent again without losing it.
+    """
+
+    __slots__ = ("data",)
+
+    def __init__(self, data: dict):
+        super().__init__(type=ComponentType(data.get("type", 0)))
+
+        self.data: dict = data
+        """ The raw component data from Discord, including its real type. """
+
+    def __repr__(self) -> str:
+        return f"<UnknownComponent type={self.data.get('type')}>"
+
+    def to_dict(self) -> dict:
+        """ Returns the component the way Discord sent it. """
+        return dict(self.data)
+
+
+def _is_allowed(item: Item, types: tuple[ComponentType, ...]) -> bool:
+    """ Whether a component can be used where only certain types are, unknown ones came from Discord so they can. """
+    return isinstance(item, UnknownComponent) or item.type in types
+
+
 class TextInputComponent(Item):
     """ Represents a text input component in a modal. """
 
@@ -597,6 +640,26 @@ class Button(Item):
 
         return payload
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "Button":
+        """ Returns a button from a dict provided by Discord. """
+        if data.get("url"):
+            return Link(
+                url=data["url"],
+                label=data.get("label"),
+                emoji=data.get("emoji"),
+                disabled=data.get("disabled", False)
+            )
+
+        return Button(
+            label=data.get("label"),
+            custom_id=data.get("custom_id"),
+            style=data.get("style", ButtonStyles.primary),
+            emoji=data.get("emoji"),
+            sku_id=data.get("sku_id"),
+            disabled=data.get("disabled", False)
+        )
+
 
 class Premium(Button):
     """ Button alias for the premium SKU style. """
@@ -626,7 +689,7 @@ class Link(Button):
         *,
         label: str | None = None,
         url: str,
-        emoji: str | None = None,
+        emoji: str | dict | None = None,
         disabled: bool = False
     ):
         super().__init__(
@@ -1167,6 +1230,24 @@ class Select(Item):
 
         return payload
 
+    @classmethod
+    def from_dict(cls, data: dict) -> Self:
+        """ Returns a select menu from a dict provided by Discord. """
+        select = cls(
+            custom_id=data.get("custom_id"),
+            placeholder=data.get("placeholder"),
+            min_values=data.get("min_values", 1),
+            max_values=data.get("max_values", 1),
+            disabled=data.get("disabled", False)
+        )
+
+        if data.get("required") is not None:
+            select.required = data["required"]
+
+        select._options = list(data.get("options") or [])
+        select._default_values = list(data.get("default_values") or [])
+        return select
+
 
 class UserSelect(Select):
     """ Represents a user select menu component in a message. """
@@ -1262,7 +1343,7 @@ class MentionableSelect(Select):
         placeholder: str | None = None,
         min_values: int | None = 1,
         max_values: int | None = 1,
-        default_values: list["Member | Role | int"] | None = None,
+        default_values: list["Member | User | PartialRole | int"] | None = None,
         required: bool = False,
         disabled: bool = False
     ):
@@ -1278,10 +1359,9 @@ class MentionableSelect(Select):
             required=required
         )
 
-        # NOTE: Will be changed to accept roles too
         if isinstance(default_values, list):
             self._default_values = [
-                {"id": str(int(g)), "type": "user"}
+                {"id": str(int(g)), "type": "role" if isinstance(g, PartialRole) else "user"}
                 for g in default_values
             ]
 
@@ -1355,6 +1435,13 @@ class ChannelSelect(Select):
         if self.channel_types:
             payload["channel_types"] = [int(c) for c in self.channel_types]
         return payload
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Self:
+        """ Returns a channel select menu from a dict provided by Discord. """
+        select = super().from_dict(data)
+        select.channel_types = [ChannelType(c) for c in data.get("channel_types") or []]
+        return select
 
 
 class FileUploadComponent(Item):
@@ -1638,16 +1725,12 @@ class RadioComponent(Item):
         if not (2 <= len(self.options) <= 10):
             raise ValueError("RadioComponent must have between 2 and 10 options")
 
-        payload = {
+        return {
             "type": int(self.type),
             "custom_id": self.custom_id,
-            "options": [g.to_dict() for g in self.options]
+            "options": [g.to_dict() for g in self.options],
+            "required": bool(self.required)  # Discord assumes True when it is missing
         }
-
-        if self.required:
-            payload["required"] = bool(self.required)
-
-        return payload
 
 
 class CheckboxGroupComponent(Item):
@@ -1669,7 +1752,7 @@ class CheckboxGroupComponent(Item):
         label: str | None = None,
         description: str | None = None,
         custom_id: str | None = None,
-        min_values: int = 1,
+        min_values: int | None = None,
         max_values: int | None = None,
         required: bool = True
     ):
@@ -1686,8 +1769,8 @@ class CheckboxGroupComponent(Item):
         self.description: str | None = description
         """ The description of the checkbox group component. """
 
-        self.min_values: int = min_values
-        """ The minimum number of values that can be selected. """
+        self.min_values: int | None = min_values
+        """ The minimum number of values that can be selected, `None` means 1 if required and 0 if not. """
 
         self.max_values: int | None = max_values
         """ The maximum number of values that can be selected. """
@@ -1734,32 +1817,29 @@ class CheckboxGroupComponent(Item):
         if not (1 <= len(self.options) <= 10):
             raise ValueError("CheckboxGroupComponent must have between 1 and 10 options")
 
-        max_values = (
-            min(len(self.options), 10)
-            if self.max_values is None else
-            self.max_values
-        )
+        min_values = self.min_values
+        if min_values is None:
+            min_values = 1 if self.required else 0
 
-        payload = {
+        max_values = self.max_values
+        if max_values is None:
+            max_values = len(self.options)
+
+        if not (0 <= min_values <= 10):
+            raise ValueError("min_values must be between 0 and 10")
+        if not (1 <= max_values <= 10):
+            raise ValueError("max_values must be between 1 and 10")
+        if min_values > max_values:
+            raise ValueError("min_values cannot be higher than max_values")
+
+        return {
             "type": int(self.type),
             "custom_id": self.custom_id,
             "options": [o.to_dict() for o in self.options],
+            "min_values": min_values,
+            "max_values": max_values,
+            "required": bool(self.required)
         }
-
-        if isinstance(self.min_values, int):
-            if not (0 <= self.min_values <= 10):
-                raise ValueError("min_values must be between 0 and 10")
-            payload["min_values"] = self.min_values
-
-        if isinstance(max_values, int):
-            if not (1 <= max_values <= 10):
-                raise ValueError("max_values must be between 1 and 10")
-            payload["max_values"] = max_values
-
-        if self.required:
-            payload["required"] = self.required
-
-        return payload
 
 
 class CheckboxComponent(Item):
@@ -1931,6 +2011,7 @@ class InteractionStorage:
     __slots__ = (
         "_call_after",
         "_event_wait",
+        "_key_ctx_id",
         "_loop",
         "_msg_cache",
         "_store_interaction",
@@ -1952,6 +2033,7 @@ class InteractionStorage:
         self._timeout: float | None = None
         self._timeout_expiry: float | None = None
         self._msg_cache: str | int | None = None
+        self._key_ctx_id: int | None = None
 
     def __repr__(self) -> str:
         return (
@@ -2016,12 +2098,19 @@ class InteractionStorage:
         if self._event.is_set():
             return
 
+        # Not in on_timeout(), someone will override it and forget super()
+        self._timeout_bool = True
+
         try:
             await self.on_timeout()
         except Exception:
             _log.exception("View on_timeout raised an exception")
         finally:
             self._update_event(True)
+
+    async def _end_wait(self) -> None:
+        """ Times out right away, used when the bot shuts down. """
+        await self._dispatch_timeout()
 
     async def on_timeout(self) -> None:
         """ Called when the view times out. """
@@ -2031,6 +2120,70 @@ class InteractionStorage:
     def is_timeout(self) -> bool:
         """ Whether the view has timed out. """
         return self._timeout_bool
+
+    def _allows(self, ctx: "Context") -> bool:
+        """ Whether the user behind an interaction is one of those being waited for. """
+        return not self._user_ids or ctx.user.id in self._user_ids
+
+    def _reset_key(self, ctx: "Context") -> None:
+        """
+        Forget which message the last wait was for, unless this one continues on it.
+
+        Parameters
+        ----------
+        ctx
+            The context that is about to be waited on
+        """
+        if self._key_ctx_id is None:
+            return
+
+        ids = {ctx.id}
+        if ctx.message is not None:
+            ids.add(ctx.message.id)
+            if ctx.message.interaction is not None:
+                ids.add(ctx.message.interaction.id)
+
+        if ids.isdisjoint((self._msg_cache, self._key_ctx_id)):
+            self._msg_cache = None
+            self._key_ctx_id = None
+
+    def _register(self, storages: "dict[str | int, InteractionStorage]", key: str | int) -> None:
+        """
+        Start receiving interactions for a key, next to anything else that waits on it.
+
+        Parameters
+        ----------
+        storages
+            The storages the bot looks interactions up in
+        key
+            The message, interaction or custom ID to receive interactions for
+        """
+        current = storages.get(key)
+        if current is None:
+            storages[key] = self
+        elif isinstance(current, _SharedStorage):
+            current.storages.append(self)
+        else:
+            storages[key] = _SharedStorage(current, self)
+
+    def _unregister(self, storages: "dict[str | int, InteractionStorage]", key: str | int) -> None:
+        """
+        Stop receiving interactions for a key, leaving anything else that waits on it alone.
+
+        Parameters
+        ----------
+        storages
+            The storages the bot looks interactions up in
+        key
+            The key it was registered with
+        """
+        current = storages.get(key)
+        if current is self:
+            del storages[key]
+        elif isinstance(current, _SharedStorage) and self in current.storages:
+            current.storages.remove(self)
+            if len(current.storages) == 1:
+                storages[key] = current.storages[0]
 
     def accepts(self, ctx: "Context") -> bool:  # noqa: ARG002
         """
@@ -2054,10 +2207,7 @@ class InteractionStorage:
         if self.is_timeout():
             return None
 
-        if (
-            self._user_ids and
-            ctx.user.id not in self._user_ids
-        ):
+        if not self._allows(ctx):
             return ctx.response.send_message(
                 "You are not allowed to interact with this message",
                 ephemeral=True
@@ -2086,6 +2236,9 @@ class InteractionStorage:
 
         It will continue your code either if it was interacted with or timed out
 
+        The wait only exists in the running process, so it is gone after a restart.
+        Use `Client.interaction` for components that have to work for longer than that.
+
         Parameters
         ----------
         ctx
@@ -2110,7 +2263,8 @@ class InteractionStorage:
         original_response
             Whether to force the original response to be used as the message target
         custom_id
-            Custom ID of the view, if not provided, it will use Context.id or Context.message
+            Custom ID of the view, if not provided, it will use Context.id or Context.message.
+            Once provided, later waits on the same view keep using it.
         timeout
             How long it should take until the code simply times out.
             Set to `None` for the view to never time out on its own.
@@ -2146,11 +2300,15 @@ class InteractionStorage:
         deadline = self.loop.time() + timeout if timeout is not None else None
         self._timeout_expiry = deadline
 
+        self._timeout_bool = False
+        self._store_interaction = None
         self._update_event(False)
+        self._reset_key(ctx)
 
         # If user provides a custom_id
         if custom_id is not None:
             self._msg_cache = custom_id
+            self._key_ctx_id = None
 
         # If an interaction was made, and the initial Context.id is in message
         if (
@@ -2159,10 +2317,12 @@ class InteractionStorage:
             ctx.message.interaction is not None
         ):
             self._msg_cache = ctx.message.interaction.id
+            self._key_ctx_id = ctx.id
 
         # If we're in the command init, use the initial Context.id
         if self._msg_cache is None:
             self._msg_cache = ctx.id
+            self._key_ctx_id = ctx.id
 
         # If for some reason msg_cache is still None
         # Or if user has spesifically asked for original_response
@@ -2174,22 +2334,69 @@ class InteractionStorage:
                 await asyncio.sleep(0.15)  # Make sure Discord has time to store the message
                 msg = await ctx.original_response()
                 self._msg_cache = msg.id
+                self._key_ctx_id = ctx.id
             except Exception as e:
                 _log.warning(f"Failed to fetch origin message: {e}")
                 return None
 
         storage_key = self._msg_cache
-        ctx.bot._view_storage[storage_key] = self
+        self._register(ctx.bot._view_storage, storage_key)
         try:
             await self._wait_for_event(deadline)
         finally:
-            # Another view may have re-used the same key since
-            if ctx.bot._view_storage.get(storage_key) is self:
-                del ctx.bot._view_storage[storage_key]
+            self._unregister(ctx.bot._view_storage, storage_key)
 
         if self.is_timeout():
             return None
         return self._store_interaction
+
+
+class _SharedStorage(InteractionStorage):
+    """ Several storages waiting on the same key, only created once a second one shows up. """
+
+    __slots__ = ("storages",)
+
+    def __init__(self, *storages: InteractionStorage):
+        super().__init__()
+        self.storages: list[InteractionStorage] = list(storages)
+
+    def _pick(self, ctx: "Context") -> InteractionStorage:
+        """ The storage an interaction is meant for. """
+        # Newest first, people close a modal and open it again
+        storages = self.storages[::-1]
+        matches = [g for g in storages if g.accepts(ctx)] or storages
+
+        for g in matches:
+            if g._allows(ctx) and not g.is_timeout():
+                return g
+
+        return matches[0]
+
+    def accepts(self, ctx: "Context") -> bool:
+        """
+        Whether an interaction is meant for any of the storages.
+
+        Parameters
+        ----------
+        ctx
+            The context of the interaction that arrived
+        """
+        return any(g.accepts(ctx) for g in self.storages)
+
+    async def _end_wait(self) -> None:
+        """ Times out everything that shares the key. """
+        await asyncio.gather(*(g._end_wait() for g in self.storages))
+
+    async def callback(self, ctx: "Context") -> "BaseResponse | None":
+        """ Called when any of the storages is interacted with. """
+        storage = self._pick(ctx)
+        payload = await storage.callback(ctx)
+
+        # This shared one never times out, so nobody else would answer the click
+        if payload is None and storage.is_timeout() and ctx.type == InteractionType.message_component:
+            return ctx.response.defer()
+
+        return payload
 
 
 class ThumbnailComponent(Item):
@@ -2256,7 +2463,10 @@ class ThumbnailComponent(Item):
 
 
 # What a section accessory can be, media shortcuts are sent as thumbnails
-_SectionAccessory = Button | OverflowMenuComponent | ThumbnailComponent | AttachmentComponent | Asset | File | str
+_SectionAccessory = (
+    Button | OverflowMenuComponent | ThumbnailComponent | UnknownComponent |
+    AttachmentComponent | Asset | File | str
+)
 
 
 def _accessory_dict(accessory: "Item | AttachmentComponent | Asset | File | str") -> dict:
@@ -2299,12 +2509,12 @@ class SectionComponent(Item):
 
     def __init__(
         self,
-        *components: TextDisplayComponent | str,
+        *components: TextDisplayComponent | UnknownComponent | str,
         accessory: _SectionAccessory
     ):
         super().__init__(type=ComponentType.section)
 
-        self.components: list[TextDisplayComponent | str] = list(components)
+        self.components: list[TextDisplayComponent | UnknownComponent | str] = list(components)
         """ The components contained within the section. """
 
         self.accessory: _SectionAccessory = accessory
@@ -2321,11 +2531,11 @@ class SectionComponent(Item):
         if self.accessory is None:
             raise ValueError("SectionComponent needs an accessory, use TextDisplayComponent for plain text")
 
-        comps: list[TextDisplayComponent] = []
+        comps: list[TextDisplayComponent | UnknownComponent] = []
         for g in self.components:
             if isinstance(g, str):
                 comps.append(TextDisplayComponent(g))
-            elif isinstance(g, TextDisplayComponent):
+            elif isinstance(g, TextDisplayComponent | UnknownComponent):
                 comps.append(g)
             else:
                 raise TypeError("Components must be TextDisplayComponent or str")
@@ -2346,11 +2556,11 @@ class ActionRow(Item):
 
     def __init__(
         self,
-        *components: Button | Select | Link | OverflowMenuComponent
+        *components: Button | Select | Link | OverflowMenuComponent | UnknownComponent
     ):
         super().__init__(type=ComponentType.action_row)
 
-        self.components: list[Button | Select | Link | OverflowMenuComponent] = list(components)
+        self.components: list[Button | Select | Link | OverflowMenuComponent | UnknownComponent] = list(components)
         """ The components contained within the action row. """
 
     def __repr__(self) -> str:
@@ -2413,7 +2623,7 @@ class ActionRow(Item):
     def to_dict(self) -> dict:
         """ Returns a dict representation of the action row. """
         for i in self.components:
-            if i.type not in _components_action_row:
+            if not _is_allowed(i, _components_action_row):
                 raise ValueError(
                     f"Component type {i.type} is not supported inside an action row"
                 )
@@ -2433,19 +2643,15 @@ class ActionRow(Item):
             "components": [g.to_dict() for g in self.components]
         }
 
-    _cls_table: ClassVar[dict[int, type]] = {
+    _cls_table: ClassVar[dict[int, type[Button | Select | OverflowMenuComponent]]] = {
         2: Button,
         3: Select,
         5: UserSelect,
         6: RoleSelect,
         7: MentionableSelect,
         8: ChannelSelect,
-        9: SectionComponent,
+        25: OverflowMenuComponent,
     }
-
-    _default_value_dropdowns: ClassVar[tuple[type, ...]] = (
-        UserSelect, RoleSelect, MentionableSelect, ChannelSelect,
-    )
 
     @classmethod
     def from_dict(cls, data: dict) -> "ActionRow":
@@ -2453,33 +2659,8 @@ class ActionRow(Item):
         items = []
 
         for c in data.get("components", []):
-            if c.get("type") == int(ComponentType.overflow_menu):
-                items.append(OverflowMenuComponent.from_dict(c))
-                continue
-
-            c = dict(c)  # Don't mutate the raw payload, it may be parsed again
-            cls_ = cls._cls_table[c.get("type", 2)]
-            if c.get("url"):
-                cls_ = Link
-                try:
-                    del c["style"]
-                except KeyError:
-                    pass
-
-            if c.get("type"):
-                del c["type"]
-            if c.get("id"):
-                del c["id"]
-
-            if cls_ in cls._default_value_dropdowns:
-                c["default_values"] = [
-                    int(g["id"])
-                    for g in c.get("default_values", [])
-                ]
-
-            # Passed one by one, it cannot be given by name
-            channel_types = c.pop("channel_types", None) or []
-            items.append(cls_(*channel_types, **c))
+            cls_ = cls._cls_table.get(c.get("type", 2))
+            items.append(cls_.from_dict(c) if cls_ else UnknownComponent(c))
 
         return ActionRow(*items)
 
@@ -2771,7 +2952,7 @@ class ContainerComponent(Item):
         items = _build_items(self.items)
 
         for i in items:
-            if i.type not in _components_v2:
+            if not _is_allowed(i, _components_v2):
                 raise ValueError(
                     f"Component type {i.type} is not supported inside a container"
                 )
@@ -2856,7 +3037,7 @@ class CollapsibleItem:
         comps = _build_items(self.components)
 
         for i in comps:
-            if i.type not in _components_collapsible:
+            if not _is_allowed(i, _components_collapsible):
                 raise ValueError(
                     f"Component type {i.type} is not supported inside a collapsible item"
                 )
@@ -3014,6 +3195,23 @@ def _walk_tree(items: list) -> Iterator[_TreeNode]:
         yield from visit(item, items, [])
 
 
+def _walk_payload(components: list[dict]) -> Iterator[dict]:
+    """ Walks every component in a list of built components, collapsible items and menu groups are not components. """
+    for comp in components:
+        if not isinstance(comp, dict):
+            continue
+
+        yield comp
+        yield from _walk_payload(comp.get("components") or [])
+
+        if comp.get("accessory"):
+            yield from _walk_payload([comp["accessory"]])
+
+        for holder in (*(comp.get("items") or []), *(comp.get("groups") or [])):
+            if isinstance(holder, dict):
+                yield from _walk_payload(holder.get("components") or [])
+
+
 class View(InteractionStorage):
     """
     Represents a view component in a message.
@@ -3067,6 +3265,17 @@ class View(InteractionStorage):
 
         # A view with no interactive components of its own is only there to wait on the message
         return not custom_ids or ctx.custom_id in custom_ids
+
+    def is_v2(self) -> bool:
+        """
+        Whether the view has any component that needs `MessageFlags.is_components_v2`.
+
+        Buttons and selects inside action rows work without it.
+        """
+        return any(
+            isinstance(node, Item) and node.type in _components_need_v2
+            for node, _, _ in _walk_tree(_build_items(self.items))
+        )
 
     def find_custom_id(self, custom_id: str) -> Item | None:
         """
@@ -3339,151 +3548,147 @@ class View(InteractionStorage):
                 # They are sent on User side only.
                 continue
 
-            if i.type not in _components_root:
+            if not _is_allowed(i, _components_root):
                 raise ValueError(
                     f"Component type {i.type} is not supported as a stand-alone component. "
                     "Either use an action row, container or section component"
                 )
 
-        if len(items) > 40:
-            raise ValueError("Cannot have a view with more than 40 items")
+        payload = [g.to_dict() for g in items]
 
-        return [g.to_dict() for g in items]
+        amount = 0
+        custom_ids: set[str] = set()
 
-    _cls_table_cache: ClassVar[dict[int, type] | None] = None
+        for comp in _walk_payload(payload):
+            amount += 1
+            custom_id = comp.get("custom_id")
+            if custom_id is None:
+                continue
+            if custom_id in custom_ids:
+                raise ValueError(f"custom_id '{custom_id}' is used by more than one component in the view")
+            custom_ids.add(custom_id)
 
-    @classmethod
-    def _get_cls_table(cls) -> dict[int, type]:
-        if cls._cls_table_cache is None:
-            cls._cls_table_cache = {
-                1: ActionRow,
-                2: Button,
-                3: Select,
-                5: UserSelect,
-                6: RoleSelect,
-                7: MentionableSelect,
-                8: ChannelSelect,
-                9: SectionComponent,
-                10: TextDisplayComponent,
-                11: ThumbnailComponent,
-                12: MediaGalleryComponent,
-                13: FileComponent,
-                14: SeparatorComponent,
-                16: ContentInventoryEntry,
-                17: ContainerComponent,
-                18: LabelComponent,
-                20: CheckpointComponent,
-                24: CollapsibleComponent,
-            }
-        return cls._cls_table_cache
+        if amount > 40:
+            raise ValueError(f"Cannot have a view with more than 40 components, including nested ones (got {amount})")
+
+        return payload
 
     @classmethod
     def from_dict(cls, *, state: "DiscordAPI", data: dict) -> "View":
         """ Returns a view from a dict provided by Discord. """
-        items = []
-        if not data.get("components"):
-            return View(*[])
+        return View(*[
+            _parse_component(state, c)
+            for c in data.get("components") or []
+        ])
 
-        cls_table = cls._get_cls_table()
 
-        def _v2_resolver(c: dict) -> Item:
-            c = dict(c)  # Don't mutate the raw payload, it may be parsed again
-            raw_type = c.get("type", 1)
-            cls = cls_table[raw_type]
+def _parse_section(state: "DiscordAPI", data: dict) -> SectionComponent:
+    """ Turns raw section data into a section, with whatever accessory it has. """
+    raw = data["accessory"]
+    accessory: Button | OverflowMenuComponent | ThumbnailComponent | UnknownComponent
 
-            if c.get("type"):
-                del c["type"]
-            if c.get("id"):
-                del c["id"]
+    match raw.get("type"):
+        case int(ComponentType.button):
+            accessory = Button.from_dict(raw)
+        case int(ComponentType.overflow_menu):
+            accessory = OverflowMenuComponent.from_dict(raw)
+        case int(ComponentType.thumbnail):
+            accessory = ThumbnailComponent(
+                AttachmentComponent(state=state, data=raw),
+                description=raw.get("description"),
+                spoiler=raw.get("spoiler", False),
+                size=raw.get("size")
+            )
+        case _:
+            accessory = UnknownComponent(raw)
 
-            match raw_type:
-                case int(ComponentType.file):
-                    return FileComponent(
-                        file=AttachmentComponent(state=state, data=c),
-                        spoiler=c.get("spoiler", False)
-                    )
+    return SectionComponent(
+        *[
+            TextDisplayComponent(g["content"])
+            if g.get("type") == int(ComponentType.text_display) else UnknownComponent(g)
+            for g in data.get("components", [])
+        ],
+        accessory=accessory
+    )
 
-                case int(ComponentType.section):
-                    def _accessory(data: dict) -> Button | OverflowMenuComponent | ThumbnailComponent:
-                        data = dict(data)
-                        match data.pop("type", None):
-                            case int(ComponentType.button):
-                                data.pop("id", None)
-                                return Button(**data)
-                            case int(ComponentType.overflow_menu):
-                                return OverflowMenuComponent.from_dict(data)
-                            case _:
-                                return ThumbnailComponent(
-                                    AttachmentComponent(state=state, data=data),
-                                    description=data.get("description"),
-                                    spoiler=data.get("spoiler", False),
-                                    size=data.get("size")
-                                )
 
-                    texts = [
-                        TextDisplayComponent(content=inner["content"])
-                        for inner in c.get("components", [])
-                    ]
+def _parse_component(state: "DiscordAPI", data: dict) -> Item:
+    """
+    Turns raw component data into its component.
 
-                    return SectionComponent(
-                        *texts,
-                        accessory=_accessory(c["accessory"])
-                    )
+    Only fields that are known are read, Discord adds new ones whenever it feels like it.
 
-                case int(ComponentType.media_gallery):
-                    medias = []
-                    for m in c.get("items", []):
-                        medias.append(
-                            MediaGalleryItem(
-                                url=AttachmentComponent(state=state, data=m),
-                                description=m.get("description", None),
-                                spoiler=m.get("spoiler", False)
-                            )
-                        )
+    Parameters
+    ----------
+    state
+        The state used to fetch media in the component
+    data
+        The raw component data, which is not changed
 
-                    return MediaGalleryComponent(*medias)
+    Returns
+    -------
+        The component, or an `UnknownComponent` if the type is not supported
+    """
+    match data.get("type", 1):
+        case int(ComponentType.action_row):
+            return ActionRow.from_dict(data)
 
-                case int(ComponentType.action_row):
-                    return ActionRow.from_dict(c)
+        case int(ComponentType.section):
+            return _parse_section(state, data)
 
-                case int(ComponentType.collapsible):
-                    def _collapsible_item(i: dict) -> CollapsibleItem:
-                        item = CollapsibleItem(
-                            i["label"],
-                            description=i.get("description"),
-                            expanded=i.get("expanded", False)
-                        )
-                        # Parsed from Discord, so these are already valid, skipping the constructor's stricter types
-                        item.components = [_v2_resolver(inner) for inner in i.get("components", [])]
-                        return item
+        case int(ComponentType.text_display):
+            return TextDisplayComponent(data["content"])
 
-                    return CollapsibleComponent(*[
-                        _collapsible_item(i) for i in c.get("items", [])
-                    ])
+        case int(ComponentType.media_gallery):
+            return MediaGalleryComponent(*[
+                MediaGalleryItem(
+                    url=AttachmentComponent(state=state, data=m),
+                    description=m.get("description"),
+                    spoiler=m.get("spoiler", False)
+                )
+                for m in data.get("items", [])
+            ])
 
-                case _:
-                    return cls(**c)
+        case int(ComponentType.file):
+            return FileComponent(
+                file=AttachmentComponent(state=state, data=data),
+                spoiler=data.get("spoiler", False)
+            )
 
-        for comp in data.get("components", []):
-            if ComponentType(comp.get("type", 1)) == ComponentType.container:
-                sect_comps = []
-                for c in comp.get("components", []):
-                    sect_comps.append(_v2_resolver(c))
-                kwargs: dict[str, Any] = {}
-                if comp.get("accent_color", None) is not None:
-                    kwargs["colour"] = Colour(comp["accent_color"])
-                if comp.get("spoiler", None):
-                    kwargs["spoiler"] = bool(comp["spoiler"])
+        case int(ComponentType.separator):
+            return SeparatorComponent(
+                spacing=data.get("spacing"),
+                divider=data.get("divider")
+            )
 
-                items.append(ContainerComponent(*sect_comps, **kwargs))
+        case int(ComponentType.container):
+            colour = data.get("accent_color")
+            return ContainerComponent(
+                *[_parse_component(state, c) for c in data.get("components", [])],
+                colour=Colour(colour) if colour is not None else None,
+                spoiler=True if data.get("spoiler") else None
+            )
 
-            elif ComponentType(comp.get("type", 1)) == ComponentType.action_row:
-                items.append(ActionRow.from_dict(comp))
+        case int(ComponentType.collapsible):
+            collapsible = CollapsibleComponent()
+            for i in data.get("items", []):
+                item = collapsible.add_item(
+                    i["label"],
+                    description=i.get("description"),
+                    expanded=i.get("expanded", False)
+                )
+                # Parsed from Discord, so these are already valid, skipping the constructor's stricter types
+                item.components = [_parse_component(state, c) for c in i.get("components", [])]
+            return collapsible
 
-            else:
-                items.append(_v2_resolver(comp))
+        case int(ComponentType.content_inventory_entry):
+            return ContentInventoryEntry(**{k: v for k, v in data.items() if k not in ("type", "id")})
 
-        return View(*items)
+        case int(ComponentType.checkpoint):
+            return CheckpointComponent(**{k: v for k, v in data.items() if k not in ("type", "id")})
+
+        case _:
+            return UnknownComponent(data)
 
 
 class LabelComponent(Item):
@@ -3515,10 +3720,12 @@ class LabelComponent(Item):
         ) = component
         """ The component contained within the label. """
 
-        self.label: str | None = self.component.label or label
+        self.label: str | None = label if label is not None else component.label
         """ The label of the component. """
 
-        self.description: str | None = self.component.description or description
+        self.description: str | None = (
+            description if description is not None else component.description
+        )
         """ The description of the component. """
 
     def __repr__(self) -> str:
@@ -3651,6 +3858,10 @@ class Modal(InteractionStorage):
         """ Returns a dict representation of the modal. """
         if len(self.items) > 5:
             raise ValueError("Modal can only have 5 items at most")
+        if len(self.title) > 45:
+            raise ValueError("Modal title must be 45 characters or less")
+        if len(self.custom_id) > 100:
+            raise ValueError("Modal custom_id must be 100 characters or less")
 
         return {
             "title": self.title,

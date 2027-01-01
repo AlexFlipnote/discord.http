@@ -231,6 +231,21 @@ class TestStoredViewOnlyTakesItsOwnInteractions(unittest.TestCase):
         self._click("form", type_=5)
         self.assertIsNotNone(modal._store_interaction)
 
+    def test_two_waiting_views_both_get_their_clicks(self) -> None:
+        from discord_http.view import Button, View
+
+        views = [View(Button(label=g, custom_id=g)) for g in ("one", "two")]
+        for view in views:
+            view._register(self.client._view_storage, 500)
+
+        for view, custom_id in zip(views, ("one", "two"), strict=True):
+            self.assertIsNone(view._store_interaction)
+            self._click(custom_id)
+            self.assertEqual(view._store_interaction.custom_id, custom_id)
+
+        self._click("btn")
+        self.assertEqual(self.handled, ["btn"])
+
     def test_pending_view_leaves_foreign_components_to_their_handler(self) -> None:
         from discord_http.view import ActionRow, Button, View
 
