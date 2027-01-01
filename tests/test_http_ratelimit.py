@@ -928,3 +928,11 @@ class TestLoginErrors(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(e.original, DiscordServerError)
 
 
+class TestCommandQueryErrors(unittest.IsolatedAsyncioTestCase):
+    async def test_refused_commands_raise(self) -> None:
+        api = _scripted_api(400, {"message": "Invalid Form Body", "code": 50035})
+        api.bot = SimpleNamespace(application_id=1)
+
+        with self.assertRaises(HTTPException) as caught:
+            await api.update_commands([{"name": "BAD NAME"}])
+        self.assertEqual(caught.exception.code, 50035)

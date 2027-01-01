@@ -7,7 +7,7 @@ import sys
 import time
 
 from aiohttp import web
-from collections.abc import Callable, AsyncIterator, Coroutine
+from collections.abc import Callable, AsyncIterator, Coroutine, Iterator, MutableMapping
 from datetime import datetime, timedelta
 from typing import Any, TYPE_CHECKING, TypeVar
 
@@ -16,12 +16,15 @@ from .audit import AuditLogEntry
 from .automod import PartialAutoModRule, AutoModRule
 from .backend import DiscordHTTP
 from .channel import PartialChannel, BaseChannel, PublicThread, PrivateThread, Thread, ForumThread, VoiceRegion
-from .commands import Command, Interaction, Listener, Cog, SubGroup
+from .commands import (
+    Command, Interaction, Listener, Cog, SubGroup,
+    _CommandFunc, _group_description, _reject_bare_decorator
+)
 from .context import Context
 from .emoji import PartialEmoji, Emoji
 from .entitlements import PartialSKU, SKU, PartialEntitlements, Entitlements
 from .enums import ApplicationCommandType
-from .errors import CheckFailed, LoginFailed
+from .errors import CheckFailed, HTTPException, LoginFailed, Unauthorized
 from .file import File
 from .gateway.cache import Cache
 from .guild import PartialGuild, Guild, PartialScheduledEvent, ScheduledEvent
@@ -32,6 +35,7 @@ from .member import PartialMember, Member, ThreadMember, PartialThreadMember
 from .mentions import AllowedMentions
 from .message import PartialMessage, Message, WebhookMessage
 from .utils import Snowflake
+from .response import BaseResponse
 from .role import PartialRole, Role
 from .soundboard import SoundboardSound, PartialSoundboardSound
 from .sticker import PartialSticker, Sticker, StickerPack
@@ -50,10 +54,96 @@ _log = logging.getLogger(__name__)
 
 T = TypeVar("T")
 Coro = Coroutine[Any, Any, T]
+ListenerT = TypeVar("ListenerT", bound=utils.NamedCallable)
 
 __all__ = (
     "Client",
 )
+
+
+class _CommandView(MutableMapping[str, Command]):
+    """
+    The registered commands by name, for `Client.commands`.
+
+    A slash command and a context menu command can share a name,
+    the slash command is the one you get here.
+    """
+
+    __slots__ = ("_registry",)
+
+    def __init__(self, registry: dict[tuple[int, str], Command]):
+        self._registry: dict[tuple[int, str], Command] = registry
+
+    def __repr__(self) -> str:
+        return repr(dict(self))
+
+    def __getitem__(self, name: str) -> Command:
+        for cmd_type in ApplicationCommandType:
+            if cmd := self._registry.get((int(cmd_type), name)):
+                return cmd
+        raise KeyError(name)
+
+    def __setitem__(self, name: str, cmd: Command) -> None:
+        self._registry[cmd.type, name] = cmd
+
+    def __delitem__(self, name: str) -> None:
+        del self._registry[self[name].type, name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(dict.fromkeys(name for _, name in self._registry))
+
+    def __len__(self) -> int:
+        return len({name for _, name in self._registry})
+
+
+def _read_sync_errors(
+    errors: Any,  # ruff: ignore[any-type]
+    sent: Any,  # ruff: ignore[any-type]
+    path: tuple[str, ...] = (),
+    kind: str = "command"
+) -> list[str]:
+    """
+    Turns the errors of a rejected sync into lines that say which command and option it is about.
+
+    Discord only refers to them by their position in the list it was sent.
+
+    Parameters
+    ----------
+    errors
+        The (nested) errors Discord returned
+    sent
+        The part of the payload the errors are about
+    path
+        Where in the payload we are, in readable form
+    kind
+        What the items are, if `sent` is a list
+
+    Returns
+    -------
+        One line for each error
+    """
+    if not isinstance(errors, dict):
+        return []
+
+    lines: list[str] = []
+    for key, value in errors.items():
+        if key == "_errors":
+            reason = ", ".join(str(e.get("message", e)) if isinstance(e, dict) else str(e) for e in value)
+            lines.append(f"{' > '.join(path) or 'all commands'}: {reason}")
+
+        elif isinstance(sent, list):
+            item = sent[int(key)] if key.isdigit() and int(key) < len(sent) else None
+            name = item.get("name", key) if isinstance(item, dict) else key
+            lines += _read_sync_errors(value, item, (*path, f'{kind} "{name}"'))
+
+        else:
+            item = sent.get(key) if isinstance(sent, dict) else None
+            if isinstance(item, list):
+                lines += _read_sync_errors(value, item, path, key.removesuffix("s"))
+            else:
+                lines += _read_sync_errors(value, item, (*path, key))
+
+    return lines
 
 
 class Client:
@@ -295,8 +385,15 @@ class Client:
 
             asyncio.set_event_loop(self.loop)
 
-        self.commands: dict[str, Command] = {}
-        """ The commands registered to the client. """
+        # Discord allows a slash and a context menu command with the same name, because of course it does
+        self._commands: dict[tuple[int, str], Command] = {}
+
+        self.commands: MutableMapping[str, Command] = _CommandView(self._commands)
+        """
+        The commands registered to the client by name.
+
+        If a slash command and a context menu command share a name, this has the slash command.
+        """
 
         self.listeners: dict[str, list[Listener]] = {}
         """ The listeners registered to the client, keyed by event name. """
@@ -386,8 +483,8 @@ class Client:
         """
         self._voice_clients.pop(guild_id, None)
 
-    def _sweep_command_cooldown(self, cmd: Command, now: float) -> None:
-        """ Sweeps the cooldown cache of a command and its subcommands, if any. """
+    def _sweep_command_cooldown(self, cmd: Command | Interaction, now: float) -> None:
+        """ Sweeps the cooldown cache of an interaction, or a command and its subcommands, if any. """
         if cmd.cooldown is not None:
             cmd.cooldown._cleanup_cache(now)
 
@@ -400,8 +497,12 @@ class Client:
         while True:
             await asyncio.sleep(300)
             now = time.time()
-            for cmd in self.commands.values():
-                self._sweep_command_cooldown(cmd, now)
+            for handler in (
+                *self._commands.values(),
+                *self.interactions.values(),
+                *self.interactions_regex.values()
+            ):
+                self._sweep_command_cooldown(handler, now)
 
     async def _run_global_checks(self, ctx: Context) -> bool:
         for g, is_coro in self._global_cmd_checks:
@@ -607,11 +708,13 @@ class Client:
 
         self._shutdown_deadline = None
 
-    def _update_command_ids(self, data: dict) -> None:
+    def _update_command_ids(self, data: list[dict] | dict) -> None:
+        if not isinstance(data, list):
+            return
+
         for g in data:
-            if not (cmd := self.commands.get(g["name"], None)):
-                continue
-            cmd.id = int(g["id"])
+            if cmd := self._commands.get((g.get("type", 1), g["name"])):
+                cmd.id = int(g["id"])
 
     def _schedule_event(
         self,
@@ -745,38 +848,39 @@ class Client:
         )
 
     async def sync_commands(self) -> None:
-        """ Make the bot fetch all current commands, to then sync them all to Discord API. """
-        data = await self.state.update_commands(
-            data=[
-                v.to_dict()
-                for v in self.commands.values()
-                if not v.guild_ids and
-                v.parent is None
-            ],
-            guild_id=self.guild_id
-        )
+        """
+        Make the bot fetch all current commands, to then sync them all to Discord API.
 
-        guild_ids = []
-        for cmd in self.commands.values():
-            if cmd.guild_ids:
-                guild_ids.extend([
-                    int(gid) for gid in cmd.guild_ids
-                ])
+        If Discord refuses them, the reason is logged and the previously synced commands stay in use.
+        """
+        default: int | None = int(self.guild_id) if self.guild_id else None
 
-        guild_ids: list[int] = list(set(guild_ids))
+        targets: dict[int | None, list[Command]] = {default: []}
+        for cmd in self._commands.values():
+            if cmd.parent is not None:
+                continue
 
-        for g in guild_ids:
-            await self.state.update_commands(
-                data=[
-                    v.to_dict()
-                    for v in self.commands.values()
-                    if g in {int(x) for x in v.guild_ids} and
-                    v.parent is None
-                ],
-                guild_id=g
-            )
+            for guild_id in {int(g) for g in cmd.guild_ids} or {default}:
+                targets.setdefault(guild_id, []).append(cmd)
 
-        self._update_command_ids(data)
+        for guild_id, commands in targets.items():
+            payload = [cmd.to_dict() for cmd in commands]
+
+            try:
+                data = await self.state.update_commands(data=payload, guild_id=guild_id)
+            except Unauthorized:
+                raise
+            except HTTPException as e:
+                response = e.request.response
+                errors = response.get("errors") if isinstance(response, dict) else None
+                reasons = _read_sync_errors(errors, payload) or [str(e)]
+                target = f"in guild {guild_id}" if guild_id else "globally"
+                _log.error(
+                    f"Failed to sync commands {target}, the previously synced ones stay in use:\n- " +
+                    "\n- ".join(reasons)
+                )
+            else:
+                self._update_command_ids(data)
 
     @property
     def user(self) -> User:
@@ -1155,6 +1259,12 @@ class Client:
         ----------
         package
             The package to load the extension from.
+
+        Raises
+        ------
+        RuntimeError
+            - If the extension is already loaded
+            - If the extension has no setup function
         """
         if package in self._cogs:
             raise RuntimeError(f"Cog {package} is already loaded")
@@ -1167,7 +1277,18 @@ class Client:
         if not (setup := getattr(lib, "setup", None)):
             raise RuntimeError(f"Cog {package} does not have a setup function")
 
-        await setup(self)
+        try:
+            await setup(self)
+        except Exception:
+            # Half a cog is worse than none, it blocks the next try too
+            for cog in list(self._cogs.get(package, [])):
+                try:
+                    await self.remove_cog(cog)
+                except Exception as e:
+                    _log.error(f"Failed to remove {cog.__class__.__name__} after {package} failed to load", exc_info=e)
+
+            self._cogs.pop(package, None)
+            raise
 
     async def unload_extension(
         self,
@@ -1212,17 +1333,13 @@ class Client:
 
         previous_module = sys.modules.get(package)
         previous_cogs = list(self._cogs[package])
+        previous_ids = {key: cmd.id for key, cmd in self._commands.items()}
 
         await self.unload_extension(package)
 
         try:
             await self.load_extension(package)
         except Exception as reload_error:
-            if package in self._cogs:
-                for cog in list(self._cogs[package]):
-                    await self.remove_cog(cog)
-                del self._cogs[package]
-
             if previous_module is not None:
                 sys.modules[package] = previous_module
 
@@ -1237,6 +1354,10 @@ class Client:
             raise RuntimeError(
                 f"Failed to reload extension {package}; previous state restored"
             ) from reload_error
+
+        for key, cmd in self._commands.items():
+            if cmd.id is None:
+                cmd.id = previous_ids.get(key)
 
     async def add_cog(self, cog: "Cog") -> None:
         """
@@ -1331,7 +1452,7 @@ class Client:
         guild_ids: list[Snowflake | int] | None = None,
         guild_install: bool = True,
         user_install: bool = False,
-    ) -> Callable:
+    ) -> Callable[[_CommandFunc], Command]:
         """
         Used to register a command.
 
@@ -1348,7 +1469,9 @@ class Client:
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: utils.NamedCallable) -> Command:
+        _reject_bare_decorator(name, "command")
+
+        def decorator(func: _CommandFunc) -> Command:
             command = Command(
                 func,
                 name=name or func.__name__,
@@ -1369,7 +1492,7 @@ class Client:
         guild_ids: list[Snowflake | int] | None = None,
         guild_install: bool = True,
         user_install: bool = False,
-    ) -> Callable:
+    ) -> Callable[[_CommandFunc], Command]:
         """
         Used to register a user command.
 
@@ -1392,7 +1515,9 @@ class Client:
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: utils.NamedCallable) -> Command:
+        _reject_bare_decorator(name, "user_command")
+
+        def decorator(func: _CommandFunc) -> Command:
             command = Command(
                 func,
                 name=name or func.__name__,
@@ -1413,7 +1538,7 @@ class Client:
         guild_ids: list[Snowflake | int] | None = None,
         guild_install: bool = True,
         user_install: bool = False,
-    ) -> Callable:
+    ) -> Callable[[_CommandFunc], Command]:
         """
         Used to register a message command.
 
@@ -1436,7 +1561,9 @@ class Client:
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: utils.NamedCallable) -> Command:
+        _reject_bare_decorator(name, "message_command")
+
+        def decorator(func: _CommandFunc) -> Command:
             command = Command(
                 func,
                 name=name or func.__name__,
@@ -1455,7 +1582,7 @@ class Client:
         Decorator to register a function to be called before a command is ran globally.
 
         If it returns anything other than `True`, the command will not be invoked.
-        However if you raise a `CheckFailure` exception, it will fail and you can add a message to it.
+        However if you raise a `CheckFailed` exception, it will fail and you can add a message to it.
 
         Parameters
         ----------
@@ -1490,7 +1617,7 @@ class Client:
         name: str | None = None,
         *,
         description: str | None = None
-    ) -> Callable:
+    ) -> Callable[[utils.NamedCallable], SubGroup]:
         """
         Used to register a sub-command group.
 
@@ -1501,10 +1628,12 @@ class Client:
         description
             Description of the group, if not provided, it will use the function docstring
         """
+        _reject_bare_decorator(name, "group")
+
         def decorator(func: utils.NamedCallable) -> SubGroup:
             subgroup = SubGroup(
                 name=name or func.__name__,
-                description=description
+                description=_group_description(func, description)
             )
             subgroup._adopt_meta(func)
             self.add_command(subgroup)
@@ -1534,7 +1663,7 @@ class Client:
         custom_id: str,
         *,
         regex: bool = False
-    ) -> Callable:
+    ) -> Callable[[Callable[..., Coroutine[Any, Any, BaseResponse]]], Interaction]:
         """
         Used to register an interaction.
 
@@ -1547,7 +1676,9 @@ class Client:
         regex
             Whether the custom_id is a regex or not
         """
-        def decorator(func: Callable) -> Interaction:
+        _reject_bare_decorator(custom_id, "interaction")
+
+        def decorator(func: Callable[..., Coroutine[Any, Any, BaseResponse]]) -> Interaction:
             return self.add_interaction(Interaction(
                 func,
                 custom_id=custom_id,
@@ -1559,7 +1690,7 @@ class Client:
     def listener(
         self,
         name: str | None = None
-    ) -> Callable:
+    ) -> Callable[[ListenerT], ListenerT]:
         """
         Used to register a listener.
 
@@ -1574,10 +1705,12 @@ class Client:
             - If the listener name is not a string
             - If the listener is not a coroutine function
         """
+        _reject_bare_decorator(name, "listener")
+
         if not isinstance(name, str | type(None)):
             raise TypeError(f"Listener name must be a string, not {type(name)}")
 
-        def decorator(func: utils.NamedCallable) -> None:
+        def decorator(func: ListenerT) -> ListenerT:
             actual = func
             if isinstance(actual, staticmethod):
                 actual = actual.__func__
@@ -1587,6 +1720,7 @@ class Client:
                 name=name or func.__name__,
                 coro=func
             ))
+            return func
 
         return decorator
 
@@ -3218,7 +3352,11 @@ class Client:
         func
             The command to add to the bot.
         """
-        self.commands[func.name] = func
+        key = (func.type, func.name)
+        if self._commands.get(key, func) is not func:
+            _log.warning(f"Command {func.name} was already registered, the new one replaces it")
+
+        self._commands[key] = func
         return func
 
     def remove_command(
@@ -3233,7 +3371,9 @@ class Client:
         func
             The command to remove from the bot.
         """
-        self.commands.pop(func.name, None)
+        key = (func.type, func.name)
+        if self._commands.get(key) is func:
+            del self._commands[key]
 
     def add_global_cmd_check(
         self,
@@ -3241,6 +3381,8 @@ class Client:
     ) -> utils.NamedCallable:
         """
         Add a check that will be run before every command.
+
+        Buttons, selects and modals are not covered, use `@commands.check()` on their interaction.
 
         Parameters
         ----------

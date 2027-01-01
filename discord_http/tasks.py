@@ -167,10 +167,22 @@ class Loop:
     async def _default_after_loop(self) -> None:
         """ The default after_loop handler for the loop. """
 
+    async def _call_hook(self, func: Callable, *args: Exception) -> None:
+        """ Runs one of the loop hooks, with the cog in front if it wants it. """
+        if self._injected is not None and not inspect.ismethod(func):
+            try:
+                inspect.signature(func).bind(self._injected, *args)
+            except TypeError:
+                pass  # Written without self, the only way it used to work in a cog
+            else:
+                args = (self._injected, *args)
+
+        await func(*args)
+
     async def _looper(self, *args, **kwargs) -> None:  # ruff: ignore[unannotated-args]
         """ Internal looper that handles the behaviour of the loop. """
         try:
-            await self._before_loop()
+            await self._call_hook(self._before_loop)
             self._last_loop_failed = False
 
             if self._is_explicit_time():
@@ -232,9 +244,9 @@ class Loop:
             raise
         except Exception as e:
             self._has_faild = True
-            await self._error(e)
+            await self._call_hook(self._error, e)
         finally:
-            await self._after_loop()
+            await self._call_hook(self._after_loop)
             if self._handle:
                 self._handle.cancel()
                 self._handle = None

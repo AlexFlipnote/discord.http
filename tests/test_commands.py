@@ -1,19 +1,24 @@
 import contextlib
+import functools
+import typing
 import unittest
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Annotated, Literal
 
 from discord_http import (
     Attachment, Member, Permissions, Role, TextChannel, User, VoiceChannel,
 )
 from discord_http.commands import (
-    Choice, Command, Range, SubGroup, after_invoke, allow_contexts, bot_has_permissions,
-    check, cooldown, default_permissions, group, has_permissions, locales,
-    _get_meta, _COMMAND_META_ATTR,
+    Choice, Cog, Command, Range, SubGroup, after_invoke, allow_contexts, bot_has_permissions,
+    check, choices, command, cooldown, default_permissions, describe, file_types, group, guild_only,
+    has_permissions, interaction, listener, locales, message_command, user_command,
+    Interaction, _get_meta, _COMMAND_META_ATTR,
 )
-from discord_http.errors import CheckFailed, CommandOnCooldown
+from discord_http.errors import BotMissingPermissions, CheckFailed, CommandOnCooldown, UserMissingPermissions
 from discord_http.enums import ChannelType, CommandOptionType, InteractionContextType
+from discord_http.response import BaseResponse
 
 
 def _make_command(func, **overrides) -> Command:
@@ -332,7 +337,7 @@ class TestLocalesValidation(unittest.TestCase):
         self.assertEqual(keys["_"].name, "ping")
         self.assertEqual(keys["_"].description, "beskrivelse")
         self.assertEqual(keys["value"].name, "verdi")
-        self.assertEqual(keys["value"].description, "...")  # defaulted, only 1 value given
+        self.assertIsNone(keys["value"].description)
 
     def test_unsupported_locale_is_skipped(self) -> None:
         async def f(ctx) -> None:
@@ -553,6 +558,337 @@ class TestIntegrationContexts(unittest.TestCase):
             pass
         _get_meta(f).integration_contexts = [1]
         self.assertEqual(_make_command(f).to_dict()["contexts"], [1])
+
+
+def _types(cmd: Command) -> list[int]:
+    return [opt["type"] for opt in cmd.options]
+
+
+class TestStringAnnotations(unittest.TestCase):
+    """ What `from __future__ import annotations` and quoted types leave behind. """
+
+    def test_future_import(self) -> None:
+        scope = {"__name__": "future_bot", "Member": Member, "Range": Range, "Choice": Choice}
+        exec(  # noqa: S102, the future import applies to a whole file
+            "from __future__ import annotations\n"
+            "async def ban(ctx: Context, member: Member, days: int, r: Range[int, 1, 5], c: Choice[int], s: bool = False): ...",
+            scope
+        )
+        cmd = _make_command(scope["ban"])
+        self.assertEqual(_types(cmd), [6, 4, 4, 4, 5])
+        self.assertEqual(cmd.options[2]["max_value"], 5)
+
+    def test_quoted_types(self) -> None:
+        async def f(self, ctx: "NotImported", who: "Member | None", what: typing.Optional["Role"] = None) -> None:  # noqa: F821, UP045
+            pass
+        self.assertEqual(_types(_make_command(f)), [6, 8])
+
+    def test_partial_and_wrapped_functions(self) -> None:
+        async def f(ctx, days: "int") -> None:
+            pass
+
+        @functools.wraps(f)
+        async def wrapper(*args, **kwargs) -> None:
+            pass
+        self.assertEqual(_types(_make_command(functools.partial(f))), [4])
+        self.assertEqual(_types(_make_command(wrapper)), [4])
+        self.assertEqual(_types(_make_command(staticmethod(f))), [4])
+
+    def test_unresolvable_option_names_the_culprit(self) -> None:
+        async def f(ctx, who: "OnlyForTypeChecking") -> None:  # noqa: F821
+            pass
+        with self.assertRaisesRegex(TypeError, "test.*who.*OnlyForTypeChecking"):
+            _make_command(f)
+
+
+class TestLiteralAndAnnotated(unittest.TestCase):
+    def _choices(self, func) -> tuple[int, list[dict]]:
+        opt = _make_command(func).to_dict()["options"][0]
+        return opt["type"], opt.get("choices")
+
+    def test_optional_literal(self) -> None:
+        async def f(ctx, value: Literal["x", "y"] | None = None) -> None:
+            pass
+        self.assertEqual(self._choices(f), (3, [{"name": "x", "value": "x"}, {"name": "y", "value": "y"}]))
+
+    def test_integer_and_float_literal(self) -> None:
+        async def i(ctx, value: Literal[1, 2]) -> None:
+            pass
+
+        async def n(ctx, value: Literal[1.5]) -> None:
+            pass
+        self.assertEqual(self._choices(i), (4, [{"name": "1", "value": 1}, {"name": "2", "value": 2}]))
+        self.assertEqual(self._choices(n), (10, [{"name": "1.5", "value": 1.5}]))
+
+    def test_mixed_literal_stays_text(self) -> None:
+        async def f(ctx, value: Literal[1, "b"]) -> None:
+            pass
+        self.assertEqual(self._choices(f), (3, [{"name": "1", "value": "1"}, {"name": "b", "value": "b"}]))
+
+    def test_boolean_literal_raises(self) -> None:
+        async def f(ctx, value: Literal[True]) -> None:
+            pass
+        with self.assertRaisesRegex(TypeError, "use bool"):
+            _make_command(f)
+
+    def test_annotated_is_unwrapped(self) -> None:
+        async def f(ctx, a: Annotated[int, "x"], b: Annotated[Member, "x"] | None = None) -> None:
+            pass
+        self.assertEqual(_types(_make_command(f)), [4, 6])
+
+    def test_unknown_type_warns(self) -> None:
+        async def f(ctx, when: datetime, plain) -> None:
+            pass
+        with self.assertLogs("discord_http", level="WARNING") as logs:
+            self.assertEqual(_types(_make_command(f)), [3, 3])
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("option when", logs.output[0])
+
+
+class TestDeclarationMistakes(unittest.TestCase):
+    def test_invalid_names(self) -> None:
+        async def f(ctx) -> None:
+            pass
+        for name in ("my cmd", "bad!", "x" * 33, ""):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    _make_command(f, name=name)
+                with self.assertRaises(ValueError):
+                    SubGroup(name=name)
+
+    def test_every_script_discord_allows(self) -> None:
+        async def f(ctx) -> None:
+            pass
+        for name in ("a-b_c'1", "blåbær", "नमस्ते", "ที่นี่", "日本語"):
+            with self.subTest(name=name):
+                self.assertEqual(_make_command(f, name=name).name, name)
+
+    def test_context_menu_names_are_free(self) -> None:
+        async def f(ctx, user) -> None:
+            pass
+        self.assertEqual(user_command(name="Show Avatar!")(f).name, "Show Avatar!")
+
+    def test_invalid_option_name(self) -> None:
+        async def f(ctx, userName: str) -> None:  # noqa: N803
+            pass
+        with self.assertRaisesRegex(ValueError, "userName"):
+            _make_command(f)
+
+    def test_required_after_optional(self) -> None:
+        async def f(ctx, a: str = "", *, b: str) -> None:
+            pass
+        with self.assertRaisesRegex(ValueError, "required option b"):
+            _make_command(f)
+
+    def test_too_many_options(self) -> None:
+        scope: dict = {}
+        exec(f"async def f(ctx, {', '.join(f'a{i}' for i in range(26))}): ...", scope)  # noqa: S102
+        with self.assertRaisesRegex(ValueError, "limit is 25"):
+            _make_command(scope["f"])
+
+    def test_unknown_option_in_decorators(self) -> None:
+        for decorator in (describe(usr="x"), choices(usr={"a": "b"}), file_types(usr=["image"])):
+            async def f(ctx, user: str) -> None:
+                pass
+            cmd = _make_command(f)
+            for declare in (lambda d=decorator, c=cmd: d(c), lambda d=decorator, g=f: _make_command(d(g))):
+                with self.assertLogs("discord_http", level="WARNING") as logs:
+                    declare()
+                self.assertRegex(logs.output[0], "usr.*valid options: user")
+
+    def test_only_a_real_sync_function_warns(self) -> None:
+        async def f(ctx) -> None:
+            pass
+
+        def plain(ctx) -> None:
+            pass
+
+        @functools.wraps(f)
+        def returns_coroutine(ctx) -> None:
+            return f(ctx)
+
+        with self.assertNoLogs("discord_http", level="WARNING"):
+            _make_command(f)
+            _make_command(returns_coroutine)
+            _make_command(functools.partial(f))
+        with self.assertLogs("discord_http", level="WARNING"):
+            _make_command(plain)
+
+    def test_description_error_names_the_command(self) -> None:
+        async def f(ctx) -> None:
+            pass
+        with self.assertRaisesRegex(ValueError, "test"):
+            _make_command(f, description="x" * 101)
+
+    def test_group_description_comes_from_the_docstring(self) -> None:
+        async def documented(ctx) -> None:
+            """ All the settings """
+
+        async def rambling(ctx) -> None:
+            pass
+        rambling.__doc__ = "x" * 101
+
+        parent = group()(documented)
+        self.assertEqual(parent.description, "All the settings")
+        self.assertEqual(parent.group()(documented).description, "All the settings")
+        self.assertEqual(group(description="mine")(documented).description, "mine")
+        with self.assertLogs("discord_http", level="WARNING"):
+            self.assertEqual(group()(rambling).description, "...")
+
+    def test_decorators_without_parentheses(self) -> None:
+        async def f(ctx) -> None:
+            pass
+        grp = SubGroup(name="grp")
+        for decorator in (command, user_command, message_command, group, listener, interaction, grp.command, grp.group):
+            with self.subTest(decorator=decorator), self.assertRaisesRegex(TypeError, "parentheses"):
+                decorator(f)  # type: ignore[arg-type]
+
+
+class TestNameOnlyLocales(unittest.TestCase):
+    def test_description_is_left_to_discord(self) -> None:
+        async def f(ctx, user: str) -> None:
+            pass
+        data = _make_command(locales({
+            "no": {"_": ("ping",), "user": ["bruker"]},
+            "da": {"_": ("ping", "beskrivelse")},
+        })(f)).to_dict()
+        self.assertEqual(data["name_localizations"], {"no": "ping", "da": "ping"})
+        self.assertEqual(data["description_localizations"], {"da": "beskrivelse"})
+        self.assertEqual(data["options"][0]["name_localizations"], {"no": "bruker"})
+        self.assertEqual(data["options"][0]["description_localizations"], {})
+
+    def test_context_menus_never_get_a_description(self) -> None:
+        async def f(ctx, user) -> None:
+            pass
+        data = user_command()(locales({"no": {"_": ("ping", "beskrivelse")}})(f)).to_dict()
+        self.assertEqual(data["name_localizations"], {"no": "ping"})
+        self.assertEqual(data["description_localizations"], {})
+
+
+class _RunContext(SimpleNamespace):
+    """ Enough of a context to go through run(), keeping what was scheduled. """
+    def __init__(self, **permissions):
+        self.scheduled: list = []
+        super().__init__(
+            user=SimpleNamespace(id=1, **permissions),
+            app_permissions=Permissions.none(),
+            benchmark=SimpleNamespace(measure=lambda *_a, **_k: contextlib.nullcontext()),
+            created_at=datetime.now(UTC),
+            guild=None,
+            channel=None,
+            bot=SimpleNamespace(_create_interaction_task=lambda coro, *, name: self.scheduled.append(coro)),
+        )
+
+
+class TestNestedGroups(unittest.IsolatedAsyncioTestCase):
+    async def test_add_group_keeps_the_parent_guards(self) -> None:
+        async def adm(ctx) -> None:
+            pass
+        nested = group()(has_permissions("administrator")(adm)).add_group("n")
+
+        @nested.command()
+        async def go(ctx) -> None:
+            pass
+        with self.assertRaises(UserMissingPermissions):
+            await go.run(_RunContext(resolved_permissions=Permissions.none()))
+
+    async def test_group_after_invoke_runs_for_a_plain_subcommand(self) -> None:
+        calls: list[str] = []
+
+        async def tools(ctx) -> None:
+            pass
+        grp = group()(after_invoke(lambda ctx: calls.append("group"))(tools))
+
+        @grp.command()
+        async def plain(ctx) -> None:
+            pass
+        ctx = _RunContext()
+        await plain.run(ctx)
+        for coro in ctx.scheduled:
+            await coro
+        self.assertEqual(calls, ["group"])
+
+
+class TestCogWithOutsideGroup(unittest.IsolatedAsyncioTestCase):
+    async def test_nested_commands_get_their_cog(self) -> None:
+        outer = SubGroup(name="settings", description="d")
+
+        class Settings(Cog):
+            @outer.group(name="lang", description="d")
+            async def lang(self, ctx) -> None:
+                pass
+
+            @lang.command(name="set", description="d")
+            async def set_lang(self, ctx) -> None:
+                pass
+
+            @outer.command(name="reset", description="d")
+            async def reset(self, ctx) -> None:
+                pass
+
+        added = []
+        cog = Settings()
+        await cog._inject(SimpleNamespace(_cogs={}, add_command=added.append))  # type: ignore[arg-type]
+        self.assertEqual(added, [])
+        self.assertIs(outer.subcommands["lang"].subcommands["set"].cog, cog)
+        self.assertIs(outer.subcommands["reset"].cog, cog)
+
+
+class TestInteractionGuards(unittest.IsolatedAsyncioTestCase):
+    async def test_guards_run_in_both_decorator_orders(self) -> None:
+        nobody = {"resolved_permissions": Permissions.none()}
+        for decorator, error in (
+            (has_permissions("administrator"), UserMissingPermissions),
+            (bot_has_permissions("embed_links"), BotMissingPermissions),
+            (check(lambda ctx: False), CheckFailed),
+            (guild_only(), CheckFailed),
+        ):
+            async def handler(ctx) -> BaseResponse:
+                return BaseResponse()
+
+            for inter in (
+                decorator(interaction("cid")(handler)),
+                interaction("cid")(decorator(handler)),
+            ):
+                with self.subTest(error=error), self.assertRaises(error):
+                    await inter.run(_RunContext(**nobody))
+
+    async def test_cooldown(self) -> None:
+        async def handler(ctx) -> BaseResponse:
+            return BaseResponse()
+        for inter in (cooldown(1, 60)(interaction("a")(handler)), interaction("b")(cooldown(1, 60)(handler))):
+            ctx = _RunContext()
+            await inter.run(ctx)
+            with self.assertRaises(CommandOnCooldown):
+                await inter.run(ctx)
+
+    async def test_after_invoke_is_scheduled(self) -> None:
+        calls: list[int] = []
+
+        async def handler(ctx) -> BaseResponse:
+            return BaseResponse()
+        ctx = _RunContext()
+        await interaction("a")(after_invoke(lambda ctx: calls.append(1))(handler)).run(ctx)
+        for coro in ctx.scheduled:
+            await coro
+        self.assertEqual(calls, [1])
+
+    async def test_bound_method_handler(self) -> None:
+        class Thing:
+            async def handler(self, ctx) -> BaseResponse:
+                return BaseResponse()
+        self.assertIsInstance(await Interaction(Thing().handler, "x").run(_RunContext()), BaseResponse)
+
+    def test_command_only_decorators_raise(self) -> None:
+        for decorator in (
+            describe(a="b"), choices(a={"b": "c"}), default_permissions("administrator"), locales({"no": {"_": ("a",)}}),
+        ):
+            async def handler(ctx) -> BaseResponse:
+                return BaseResponse()
+            with self.assertRaisesRegex(TypeError, "only works on commands"):
+                decorator(interaction("cid")(handler))
+            with self.assertRaisesRegex(TypeError, "only works on commands"):
+                interaction("cid")(decorator(handler))
 
 
 if __name__ == "__main__":

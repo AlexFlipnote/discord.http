@@ -628,7 +628,10 @@ class Context:
         self.select_values: SelectValues = SelectValues._empty()
         """ The selected values of the interaction, if any. """
 
-        self.modal_values: dict[str, str | bool | Colour | list[Member | Role | BaseChannel | Attachment | str] | None] = {}
+        self.modal_values: dict[
+            str,
+            str | bool | Colour | list[Member | User | Role | BaseChannel | Attachment | str] | None
+        ] = {}
         """ The values of the modal, if any. """
 
         self.options: list[dict] = data_payload.get("options", [])
@@ -746,54 +749,28 @@ class Context:
                 ):
                     self.modal_values[ans["custom_id"]] = Colour(int(ans["value"]))
 
-                if ans.get("values", None):
+                if values := ans.get("values", None):
                     match ComponentType(ans["type"]):
                         case ComponentType.user_select:
-                            self.modal_values[ans["custom_id"]] = [
-                                g for g in resolved.members
-                                if str(g.id) in ans.get("values", [])
-                            ]
-
+                            found = (*resolved.members, *resolved.users)
                         case ComponentType.role_select:
-                            self.modal_values[ans["custom_id"]] = [
-                                r for r in resolved.roles
-                                if str(r.id) in ans.get("values", [])
-                            ]
-
-                        case ComponentType.file_upload:
-                            self.modal_values[ans["custom_id"]] = [
-                                a for a in resolved.attachments
-                                if str(a.id) in ans.get("values", [])
-                            ]
-
-                        case ComponentType.channel_select:
-                            self.modal_values[ans["custom_id"]] = [
-                                c for c in resolved.channels
-                                if str(c.id) in ans.get("values", [])
-                            ]
-
+                            found = resolved.roles
                         case ComponentType.mentionable_select:
-                            collected_values: list[Member | Role | BaseChannel | Attachment | str] = []
-                            allowed_ids = set(ans.get("values", []))
-
-                            for m in resolved.members:
-                                if str(m.id) in allowed_ids:
-                                    collected_values.append(m)
-                            for r in resolved.roles:
-                                if str(r.id) in allowed_ids:
-                                    collected_values.append(r)
-                            for c in resolved.channels:
-                                if str(c.id) in allowed_ids:
-                                    collected_values.append(c)
-                            self.modal_values[ans["custom_id"]] = collected_values
-
+                            found = (*resolved.members, *resolved.users, *resolved.roles)
+                        case ComponentType.channel_select:
+                            found = resolved.channels
+                        case ComponentType.file_upload:
+                            found = resolved.attachments
                         case _:
                             # Probably just strings, default to that
-                            self.modal_values[ans["custom_id"]] = (
-                                ans.get("values", None) or  # If it was text select
-                                ans.get("value", None) or  # If it was text input
-                                "discord.http:INVALID"  # It should never reach here...
-                            )
+                            self.modal_values[ans["custom_id"]] = values
+                            continue
+
+                    by_id: dict[str, Member | User | Role | BaseChannel | Attachment] = {}
+                    for g in found:
+                        by_id.setdefault(str(g.id), g)
+
+                    self.modal_values[ans["custom_id"]] = [by_id[v] for v in values if v in by_id]
 
         return guild
 
@@ -1366,13 +1343,13 @@ class Context:
                         kwargs.update(sub_kwargs)
 
                     case CommandOptionType.user:
-                        if "members" in resolved:
-                            if option["value"] not in resolved["members"]:
-                                raise CheckFailed(
-                                    "It would seem that the user you are trying to get is not within reach. "
-                                    "Please check if the user is in the same channel as the command."
-                                )
+                        if option["value"] not in resolved.get("users", {}):
+                            raise CheckFailed(
+                                "It would seem that the user you are trying to get is not within reach. "
+                                "Please check if the user is in the same channel as the command."
+                            )
 
+                        if option["value"] in resolved.get("members", {}):
                             member_data = resolved["members"][option["value"]]
                             member_data["user"] = resolved["users"][option["value"]]
 

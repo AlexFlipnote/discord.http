@@ -1,17 +1,26 @@
 import asyncio
+import io
 import logging
 import unittest
 import warnings
 
+from types import SimpleNamespace
+
+import orjson
+
 from discord_http import Client
 from discord_http.channel import BaseChannel, ForumChannel, TextChannel
 from discord_http.colour import Colour
+from discord_http.commands import Command
 from discord_http.context import Context, ResolvedValues, SelectValues, channel_types
 from discord_http.enums import (
     CommandOptionType, ComponentType, IntegrationType, InteractionContextType, InteractionType,
 )
+from discord_http.errors import InvalidMember
+from discord_http.file import File
 from discord_http.member import Member
 from discord_http.message import Message
+from discord_http.response import BaseResponse
 from discord_http.user import User
 
 
@@ -213,6 +222,37 @@ class TestResolvedValues(_ClientTestCase):
         self.assertEqual(ctx.modal_values["s"], ["a"])
         self.assertEqual(ctx.modal_values["t"], "text")
 
+    def test_modal_values_keep_the_picked_order(self) -> None:
+        ctx = Context(self.client, _payload(int(InteractionType.modal_submit), {
+            "custom_id": "modal", "resolved": self._resolved(),
+            "components": [{"type": 18, "component": {
+                "type": int(ComponentType.channel_select), "custom_id": "c", "values": ["8", "7"]
+            }}],
+        }))
+        self.assertEqual([c.id for c in ctx.modal_values["c"]], [8, 7])  # type: ignore[union-attr]
+
+    def test_modal_values_users_without_a_member(self) -> None:
+        for type_ in (ComponentType.user_select, ComponentType.mentionable_select):
+            with self.subTest(type=type_):
+                data = _payload(int(InteractionType.modal_submit), {
+                    "custom_id": "modal", "resolved": {"users": {"42": _user("42")}},
+                    "components": [{"type": 18, "component": {
+                        "type": int(type_), "custom_id": "who", "values": ["42"]
+                    }}],
+                })
+                ctx = Context(self.client, data)
+                self.assertEqual([u.id for u in ctx.modal_values["who"]], [42])  # type: ignore[union-attr]
+                self.assertIsInstance(ctx.modal_values["who"][0], User)  # type: ignore[index]
+
+    def test_modal_values_prefer_the_member(self) -> None:
+        ctx = Context(self.client, _payload(int(InteractionType.modal_submit), {
+            "custom_id": "modal", "resolved": self._resolved(),
+            "components": [{"type": 18, "component": {
+                "type": int(ComponentType.mentionable_select), "custom_id": "who", "values": ["42"]
+            }}],
+        }))
+        self.assertEqual([type(u) for u in ctx.modal_values["who"]], [Member])  # type: ignore[union-attr]
+
     def test_modal_values_colour_picker(self) -> None:
         ctx = Context(
             self.client,
@@ -280,6 +320,62 @@ class TestCallAfterCreatesEvent(_ClientTestCase):
 
         self.client.loop.run_until_complete(scenario())
         self.assertEqual(ran, [True])
+
+
+
+class TestSendWithFiles(_ClientTestCase):
+    def test_files_match_their_attachment_ids(self) -> None:
+        calls: list[dict] = []
+
+        async def fake_query(_method: str, _path: str, **kwargs) -> SimpleNamespace:
+            calls.append(kwargs)
+            return SimpleNamespace(response={"resource": {"message": _message()}})
+
+        self.client.state.query = fake_query  # type: ignore[method-assign]
+        ctx = Context(self.client, _payload(int(InteractionType.application_command)))
+        self.client.loop.run_until_complete(ctx.send("hi", file=File(io.BytesIO(b"x"), "a.png", description="ALT")))
+
+        data = calls[0]["data"]
+        self.assertEqual(calls[0]["headers"], {"Content-Type": data.content_type})
+        self.assertIn("files", data._parts[0][0].headers["Content-Disposition"])
+        payload = orjson.loads(data._parts[1][0]._value)
+        self.assertEqual(payload["type"], 4)
+        self.assertEqual(payload["data"]["attachments"], [{"id": 0, "filename": "a.png", "description": "ALT"}])
+
+
+class TestUserOptionsOutsideTheServer(_ClientTestCase):
+    """ Discord only resolves a member for the users that are in the server. """
+
+    def _run(self, annotation: object) -> object:
+        seen: list = []
+
+        async def f(ctx, who) -> BaseResponse:
+            seen.append(who)
+            return BaseResponse()
+        f.__annotations__["who"] = annotation
+
+        resolved_member = _member("42")
+        del resolved_member["user"]
+        ctx = Context(self.client, _payload(int(InteractionType.application_command), {
+            "name": "test", "type": 1,
+            "resolved": {"users": {"42": _user("42"), "43": _user("43")}, "members": {"42": resolved_member}},
+            "options": [{"name": "who", "type": int(CommandOptionType.user), "value": "43"}],
+        }))
+        cmd = Command(command=f, name="test", description="d")
+        ctx.command = cmd
+        self.client.loop.run_until_complete(cmd._make_context_and_run(ctx))
+        return seen[0]
+
+    def test_user_is_used_when_there_is_no_member(self) -> None:
+        for annotation in (User, Member | User):
+            with self.subTest(annotation=annotation):
+                user = self._run(annotation)
+                self.assertIs(type(user), User)
+                self.assertEqual(user.id, 43)
+
+    def test_member_only_is_still_refused(self) -> None:
+        with self.assertRaises(InvalidMember):
+            self._run(Member)
 
 
 if __name__ == "__main__":

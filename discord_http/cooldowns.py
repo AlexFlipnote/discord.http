@@ -38,14 +38,15 @@ class BucketType(BaseEnum):
             The key for the bucket
         """
         match self:
-            case BucketType.user:
-                return ctx.user.id
-
-            case BucketType.member:
+            case BucketType.member if ctx.guild is not None:
                 return (ctx.guild.id, ctx.user.id)
 
-            case BucketType.guild:
+            case BucketType.guild if ctx.guild is not None:
                 return ctx.guild.id
+
+            # No guild in DMs, so the user will have to do
+            case BucketType.user | BucketType.member | BucketType.guild:
+                return ctx.user.id
 
             case BucketType.category:
                 return (

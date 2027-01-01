@@ -1,16 +1,18 @@
+import functools
 import inspect
-import itertools
 import logging
 import re
+import sys
 import time
+import unicodedata
 
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from types import UnionType
+from types import SimpleNamespace, UnionType
 from typing import (
     TYPE_CHECKING, Union, Protocol,
     Generic, TypeVar, Literal, Any,
-    runtime_checkable, get_origin, get_args
+    runtime_checkable, get_origin, get_args, get_type_hints
 )
 
 from . import utils
@@ -43,6 +45,7 @@ if TYPE_CHECKING:
 
 ChoiceT = TypeVar("ChoiceT", str, int, float)
 ConverterT = TypeVar("ConverterT", covariant=True)
+FuncT = TypeVar("FuncT")
 
 LocaleTypes = Literal[
     "id", "da", "de", "en-GB", "en-US", "es-ES", "fr",
@@ -72,6 +75,12 @@ channel_types = {
     ]
 }
 
+_literal_types: dict[type, CommandOptionType] = {
+    str: CommandOptionType.string,
+    int: CommandOptionType.integer,
+    float: CommandOptionType.number
+}
+
 _log = logging.getLogger(__name__)
 
 __all__ = (
@@ -91,10 +100,11 @@ __all__ = (
 
 class Cog:
     """ Represents a cog, a collection of commands, listeners, and interactions. """
-    _cog_commands: dict[str, "Command"]
+    _cog_commands: dict[tuple[int, str], "Command"]
     _cog_interactions: dict[str, "Interaction"]
     _cog_listeners: dict[str, "Listener"]
     _cog_loops: dict[str, Loop]
+    _cog_nested: list["Command"]
 
     def __new__(cls, *args, **kwargs):  # ruff: ignore[unannotated-args, unused-static-method-parameter]
         """ Create a new cog. """
@@ -102,18 +112,24 @@ class Cog:
         listeners = {}
         interactions = {}
         loops = {}
+        nested = []
 
         for base in reversed(cls.__mro__):
             for _, value in base.__dict__.items():
                 match value:
                     case x if isinstance(x, SubCommand):
-                        continue  # Do not overwrite commands just in case
+                        nested.append(x)  # Do not overwrite commands just in case
 
                     case x if isinstance(x, Command):
-                        commands[value.name] = value
+                        if x.parent is not None:
+                            nested.append(x)
+                            continue
 
-                    case x if isinstance(x, SubGroup):
-                        commands[value.name] = value
+                        key = (x.type, x.name)
+                        previous = commands.get(key, x)
+                        if previous is not x and previous in base.__dict__.values():
+                            _log.warning(f"{cls.__name__} has more than one command named {x.name}, only the last one is used")
+                        commands[key] = x
 
                     case x if isinstance(x, Interaction):
                         interactions[value.custom_id] = value
@@ -128,8 +144,16 @@ class Cog:
         cls._cog_interactions = interactions
         cls._cog_listeners = listeners
         cls._cog_loops = loops
+        cls._cog_nested = nested
 
         return super().__new__(cls)
+
+    def _claim_command(self, cmd: "Command") -> None:
+        """ Makes this cog the owner of a command, including everything inside it if it is a group. """
+        cmd.cog = self
+        if isinstance(cmd, SubGroup):
+            for subcmd in cmd.subcommands.values():
+                self._claim_command(subcmd)
 
     async def _inject(self, bot: "Client") -> None:
         await self.cog_load()
@@ -140,13 +164,12 @@ class Cog:
             bot._cogs[module_name] = []
         bot._cogs[module_name].append(self)
 
-        for cmd in self._cog_commands.values():
-            cmd.cog = self
-            bot.add_command(cmd)
+        for cmd in self._cog_nested:
+            self._claim_command(cmd)
 
-            if isinstance(cmd, SubGroup):
-                for subcmd in cmd.subcommands.values():
-                    subcmd.cog = self
+        for cmd in self._cog_commands.values():
+            self._claim_command(cmd)
+            bot.add_command(cmd)
 
         for listener in self._cog_listeners.values():
             listener.cog = self
@@ -219,8 +242,8 @@ class LocaleContainer:
         self.name: str = name
         """ The localized name. """
 
-        self.description: str = description or "..."
-        """ The localized description. """
+        self.description: str | None = description or None
+        """ The localized description, `None` if only the name was translated. """
 
 
 @runtime_checkable
@@ -275,15 +298,27 @@ class _CommandMeta:
     has_permissions: Permissions | None = None
     bot_has_permissions: Permissions | None = None
 
+    def copy(self) -> "_CommandMeta":
+        """ A copy that can be changed without touching the function it came from. """
+        return replace(self, checks=list(self.checks), choices_params=dict(self.choices_params))
+
 
 _COMMAND_META_ATTR = "__discord_http_command_meta__"
 
+_COMMAND_ONLY_META = {
+    "choices_params": "choices",
+    "default_permissions": "default_permissions",
+    "describe_params": "describe",
+    "file_types": "file_types",
+    "locales": "locales",
+}
 
-def _get_meta(func: Callable) -> _CommandMeta:
+
+def _get_meta(func: object) -> _CommandMeta:
     """ Get (or lazily create) the typed `_CommandMeta` attached to a function by decorators. """
     # A decorator placed above `@command()` or `@group()` gets the finished object,
     # write to the metadata it actually reads instead of one nothing looks at
-    if isinstance(func, Command):
+    if isinstance(func, _Guarded):
         return func._meta
 
     meta = getattr(func, _COMMAND_META_ATTR, None)
@@ -293,342 +328,157 @@ def _get_meta(func: Callable) -> _CommandMeta:
     return meta
 
 
-class Command:
-    """ Represents a Discord command. """
-    def __init__(
-        self,
-        command: Callable,
-        name: str,
-        description: str | None = None,
-        guild_ids: list[Snowflake | int] | None = None,
-        guild_install: bool = True,
-        user_install: bool = False,
-        cmd_type: ApplicationCommandType = ApplicationCommandType.chat_input,
-        parent: "SubGroup | None" = None
-    ):
-        self.id: int | None = None
-        """ The ID of the command, None if it's not registered yet. """
+def _get_command_meta(func: object, decorator: str) -> _CommandMeta:
+    """ Same as `_get_meta`, for the decorators that only mean something on a command. """
+    if isinstance(func, Interaction):
+        raise TypeError(f"@{decorator} only works on commands, not on interaction {func.custom_id}")
+    return _get_meta(func)
 
-        self.command: Callable = command
-        """ The function that is called when the command is invoked. """
 
-        self.cog: "Cog | None" = None
-        """ The cog this command belongs to, None if it does not belong to a cog. """
+def _take_meta(func: object) -> _CommandMeta:
+    """ Get a copy of what decorators attached to a function, without attaching anything itself. """
+    meta: _CommandMeta | None = getattr(func, _COMMAND_META_ATTR, None)
+    return _CommandMeta() if meta is None else meta.copy()
 
-        self.type: int = int(cmd_type)
-        """ The type of the command, either 1 for chat input, 2 for user context menu, or 3 for message context menu. """
 
-        self.name: str = name
-        """ The name of the command. """
-
-        self.description: str | None = description
-        """ The description of the command, only applicable for chat input commands. """
-
-        self.options: list[dict] = []
-        """ The options of the command, only applicable for chat input commands. """
-
-        self.parent: "SubGroup | None" = parent
-        """ The parent subcommand group of this command, if it is a subcommand. """
-
-        self.guild_install: bool = guild_install
-        """ Whether this command should be installed in guilds or not. """
-
-        self.user_install: bool = user_install
-        """ Whether this command should be installed for users or not. """
-
-        self.list_autocompletes: dict[str, Callable] = {}
-        """ A mapping of option names to their autocomplete functions. """
-
-        self.guild_ids: list[Snowflake | int] = guild_ids or []
-        """ A list of guild IDs this command is in, empty if it's a global command. """
-
-        self._converters: dict[str, tuple[builtins.type[Converter], bool]] = {}
-
-        self.__list_choices: list[str] = []
-        self.__user_objects: dict[str, builtins.type[Member | User]] = {}
-        self.__user_member_objects: list[str] = []
-
-        meta = _get_meta(command)
-        self._meta: _CommandMeta = replace(meta, choices_params=dict(meta.choices_params))
-
-        self.cooldown: "CooldownCache | None" = self._meta.cooldown
-        """ The cooldown rule of the command, if any. """
-
-        if self.type == ApplicationCommandType.chat_input:
-            if self.description is None:
-                self.description = command.__doc__ or "No description provided."
-                self.description = self.description.strip()  # Strip whitespace mainly due to docstrings
-
-            if self.name != self.name.lower():
-                raise ValueError("Command names must be lowercase.")
-
-            if not 1 <= len(self.description) <= 100:
-                raise ValueError("Command descriptions must be between 1 and 100 characters.")
-
-        else:
-            self.description = None
-
-        if (
-            self.type is ApplicationCommandType.chat_input.value and
-            not self.options
-        ):
-            sig = inspect.signature(self.command)
-            self.options = []
-
-            slicer = 1
-            if sig.parameters.get("self", None):
-                slicer = 2
-
-            for parameter in itertools.islice(sig.parameters.values(), slicer, None):
-                # I am not proud of this, but it works...
-
-                raw_annotation = parameter.annotation
-                annotation = utils.unwrap_optional(parameter.annotation)
-                origin = get_origin(annotation) or annotation
-                args = get_args(annotation)
-
-                option: dict[str, Any] = {}
-                channel_options: list[ChannelType] = []
-
-                # Check if there are multiple types, looking for:
-                # - Union[Any, ...] / Optional[Any] / type | None  # ruff: ignore[commented-out-code]
-
-                if get_origin(annotation) is Union:
-                    # Example: Optional[int] -> Union[int, NoneType]
-                    # or Union[TextChannel, VoiceChannel]
-                    non_none_args = [a for a in args if a is not type(None)]
-
-                    # If it's Optional[T], unwrap to T
-                    if len(non_none_args) == 1:
-                        annotation = non_none_args[0]
-                        origin = get_origin(annotation) or annotation
-                        args = get_args(annotation)
-
-                # If it's a union of channel types, handle accordingly
-                # NoneType is ignored so "TextChannel | VoiceChannel | None" also works
-                channel_args = [
-                    a for a in get_args(raw_annotation)
-                    if a is not type(None)
-                ]
-
-                if get_origin(raw_annotation) in (Union, UnionType) and channel_args and all(
-                    isinstance(a, type) and
-                    a in channel_types for a in channel_args
-                ):
-                    origin = channel_args[0]  # Just pick the first one, does not matter
-                    for a in channel_args:
-                        channel_options.extend(channel_types[a])
-
-                # If it's a union, and first arg is User, then second is Member
-                if (
-                    get_origin(raw_annotation) in (Union, UnionType) and
-                    2 <= len(get_args(raw_annotation)) <= 3 and  # No more than 3 args, no less than 2
-                    (
-                        # Allow "Member | User" and "User | Member"
-                        # But strictly only these two ways
-                        (
-                            get_args(raw_annotation)[0] is User and
-                            get_args(raw_annotation)[1] is Member
-                        ) or
-                        (
-                            get_args(raw_annotation)[1] is User and
-                            get_args(raw_annotation)[0] is Member
-                        )
-                    )
-                ):
-                    origin = get_args(raw_annotation)[0]
-                    self.__user_member_objects.append(parameter.name)
-
-                if origin is User or origin is Member:
-                    ptype = CommandOptionType.user
-                    self.__user_objects[parameter.name] = origin
-
-                elif origin in channel_types:
-                    ptype = CommandOptionType.channel
-
-                    if channel_options:
-                        # Union[] was used for channels
-                        option.update({
-                            "channel_types": [int(i) for i in channel_options]
-                        })
-                    else:
-                        # Just a regular channel type
-                        option.update({
-                            "channel_types": [
-                                int(i) for i in channel_types[origin]
-                            ]
-                        })
-
-                elif origin == Attachment:
-                    ptype = CommandOptionType.attachment
-
-                elif origin == Role:
-                    ptype = CommandOptionType.role
-
-                elif isinstance(annotation, type) and issubclass(annotation, Choice):
-                    self.__list_choices.append(parameter.name)
-
-                    ptype = {
-                        str: CommandOptionType.string,
-                        int: CommandOptionType.integer,
-                        float: CommandOptionType.number
-                    }.get(
-                        getattr(annotation, "__choice_type__", str),
-                        CommandOptionType.string
-                    )
-
-                # If literal, replicate Choice
-                elif get_origin(annotation) is Literal:
-                    ptype = CommandOptionType.string
-
-                    self._meta.choices_params[parameter.name] = {
-                        str(g): str(g) for g in parameter.annotation.__args__
-                    }
-
-                elif isinstance(annotation, type) and issubclass(annotation, _RangeClass):
-                    typ = getattr(annotation, "__range_type__", str)
-                    min_val = getattr(annotation, "__range_min__", None)
-                    max_val = getattr(annotation, "__range_max__", None)
-
-                    if typ is str:
-                        ptype = CommandOptionType.string
-                        option.update({
-                            "min_length": min_val,
-                            "max_length": max_val
-                        })
-
-                    elif typ is int or typ is float:
-                        ptype = CommandOptionType.integer if typ is int else CommandOptionType.number
-                        option.update({
-                            "min_value": min_val,
-                            "max_value": max_val
-                        })
-
-                    else:
-                        raise TypeError(
-                            f"Range type must be str, int, or float, not {typ}"
-                        )
-
-                elif origin is int:
-                    ptype = CommandOptionType.integer
-
-                elif origin is bool:
-                    ptype = CommandOptionType.boolean
-
-                elif origin is float:
-                    ptype = CommandOptionType.number
-
-                elif origin is str:
-                    ptype = CommandOptionType.string
-
-                elif isinstance(origin, type) and issubclass(origin, Converter):
-                    self._converters[parameter.name] = (
-                        origin,
-                        inspect.iscoroutinefunction(origin.convert)
-                    )
-                    ptype = CommandOptionType.string
-
-                else:
-                    ptype = CommandOptionType.string
-
-                option.update({
-                    "name": parameter.name,
-                    "description": "…",
-                    "type": ptype.value,
-                    "required": (parameter.default == parameter.empty),
-                    "autocomplete": False,
-                    "name_localizations": {},
-                    "description_localizations": {},
-                })
-
-                self.options.append(option)
-
-    def __repr__(self) -> str:
-        return f"<Command name='{self.name}'>"
+class _CommandFunc(Protocol):
+    """ A coroutine function that returns a response, which is what every command has to be. """
 
     @property
-    def mention(self) -> str:
-        """ A mentionable string for the command. """
-        if self.id:
-            return f"</{self.name}:{self.id}>"
-        return f"`/{self.name}`"
+    def __name__(self) -> str: ...  # noqa: PLW3201, the attribute every function has
 
-    def mention_sub(self, suffix: str) -> str:
-        """
-        Returns a mentionable string for a subcommand.
+    def __call__(self, *args: Any, **kwargs: Any) -> Coroutine[Any, Any, BaseResponse]: ...  # noqa: ANN401
 
-        Parameters
-        ----------
-        suffix
-            The subcommand name.
 
-        Returns
-        -------
-            The mentionable string.
-        """
-        if self.id:
-            return f"</{self.name} {suffix}:{self.id}>"
-        return f"`/{self.name} {suffix}`"
+def _reject_bare_decorator(value: object, decorator: str) -> None:
+    """ Without parentheses the function arrives as the name, and nothing ever gets registered. """
+    if callable(value):
+        raise TypeError(f"@{decorator} is missing its parentheses, use @{decorator}(...) instead")
 
-    async def _make_context_and_run(
-        self,
-        context: "Context"
-    ) -> BaseResponse:
-        args, kwargs = await context._create_args()
 
-        for name, values in self._meta.choices_params.items():
-            if name not in kwargs:
-                continue
-            if name not in self.__list_choices:
-                continue
-            kwargs[name] = Choice(
-                kwargs[name], values[kwargs[name]]
-            )
+def _unwrap_function(func: Callable) -> Callable:
+    """ Digs out the function somebody actually wrote, from under partials, staticmethods and wrappers. """
+    while True:
+        if isinstance(func, functools.partial):
+            func = func.func
+        elif (inner := getattr(func, "__wrapped__", None)) is not None:
+            func = inner
+        else:
+            return func
 
-        for name, value in self.__user_objects.items():
-            if name not in kwargs:
-                continue
 
-            if name in self.__user_member_objects:
-                # Take whatever was first, go for it
-                # Can be either Member or User
-                continue
+def _is_coroutine_function(func: Callable) -> bool:
+    inner = _unwrap_function(func)
+    return any(
+        inspect.iscoroutinefunction(f)
+        for f in (func, inner, getattr(inner, "__call__", None))  # noqa: B004, callable objects count too
+    )
 
-            if (
-                isinstance(kwargs[name], Member) and
-                value is User
-            ):
-                # Force User if command is expecting a User, but got a Member
-                kwargs[name] = kwargs[name]._user
 
-            if not isinstance(kwargs[name], value):
-                raise InvalidMember(
-                    f"User given by the command `(parameter: {name})` "
-                    "is not a member of a guild."
-                )
+def _option_parameters(func: Callable) -> list[inspect.Parameter]:
+    """ The parameters of a command that are options, so everything after self and ctx. """
+    if sys.version_info >= (3, 14):
+        from annotationlib import Format
 
-        result = await self.run(context, *args, **kwargs)
+        # The default evaluates everything, then dies because ctx was imported under TYPE_CHECKING
+        sig = inspect.signature(func, annotation_format=Format.FORWARDREF)
+    else:
+        sig = inspect.signature(func)
 
-        if not isinstance(result, BaseResponse):
-            raise TypeError(
-                f"Command {self.name} must return a "
-                f"Response object, not {type(result)}."
-            )
+    skip = 2 if "self" in sig.parameters else 1
+    return list(sig.parameters.values())[skip:]
 
-        return result
 
-    def _guard_chain(self) -> list["Command"]:
-        """ The groups this command sits in, outermost first, followed by the command itself. """
-        chain: list[Command] = [self]
-        parent = self.parent
-        while parent is not None:
-            chain.append(parent)
-            parent = parent.parent
-        chain.reverse()
-        return chain
+def _resolve_annotation(
+    func: Callable,
+    parameter: inspect.Parameter,
+    name: str
+) -> Any:  # ruff: ignore[any-type]
+    """
+    Turns the annotation of an option into the real type.
+
+    Quoted annotations and `from __future__ import annotations` leave a string behind.
+    `Annotated[T, ...]` becomes T on the way.
+
+    Parameters
+    ----------
+    func
+        The function of the command
+    parameter
+        The parameter to get the type of
+    name
+        The name of the command, used in the error
+
+    Returns
+    -------
+        The type of the option
+
+    Raises
+    ------
+    TypeError
+        The annotation could not be resolved
+    """
+    if parameter.annotation is parameter.empty:
+        return parameter.empty
+
+    inner = _unwrap_function(func)
+    scope = getattr(inner, "__globals__", None)
+    if scope is None:
+        scope = getattr(inner.__call__, "__globals__", {})
+
+    try:
+        # One at a time, get_type_hints on the whole function chokes on ctx
+        return get_type_hints(
+            SimpleNamespace(__annotations__={parameter.name: parameter.annotation}),
+            globalns=scope
+        )[parameter.name]
+    except Exception as e:
+        raise TypeError(
+            f"Command {name}: could not resolve the type of option {parameter.name} ({e}). "
+            "It has to be importable at runtime, so not only under TYPE_CHECKING or inside another function."
+        ) from e
+
+
+def _validate_name(name: str, what: str) -> None:
+    """ Raises for a name that Discord refuses anyway. """
+    if name != name.lower():
+        raise ValueError(f"{what} must be lowercase.")
+
+    # Thai and Hindi need the marks (M) for normal words, isalnum() doesn't care
+    if not 1 <= len(name) <= 32 or not all(
+        c in "-_'" or unicodedata.category(c)[0] in "LMN"
+        for c in name
+    ):
+        raise ValueError(f"{what} must be 1 to 32 characters, using only letters, numbers, - and _.")
+
+
+def _group_description(func: Callable, description: str | None) -> str | None:
+    """ The description of a group, taken from the docstring of its function if there is none. """
+    if description is not None:
+        return description
+
+    doc: str = (func.__doc__ or "").strip()
+    if len(doc) > 100:
+        _log.warning(f"Group {getattr(func, '__name__', func)}: docstring is over 100 characters, not used as description")
+        return None
+
+    return doc or None
+
+
+class _Guarded:
+    """ The checks, permissions and cooldowns shared by commands and interactions. """
+
+    __slots__ = ()
+
+    _meta: _CommandMeta
+    cooldown: "CooldownCache | None"
+
+    def _guard_chain(self) -> Sequence["_Guarded"]:
+        """ Everything whose guards apply here, outermost first. """
+        return (self,)
 
     def _required_permissions(self, attr: str) -> Permissions | None:
-        """ The permissions required by this command and every group above it, combined. """
+        """ The permissions required here and by every group above it, combined. """
         required: Permissions | None = None
         for cmd in self._guard_chain():
             perms: Permissions | None = getattr(cmd._meta, attr)
@@ -732,6 +582,404 @@ class Command:
         for bucket in buckets:
             bucket.update_rate_limit(current)
 
+    async def _run_guards(self, ctx: "Context") -> None:
+        """ Raises a `CheckFailed` if anything says no. """
+        await self._before_invoke(ctx)
+        await self._command_checks(ctx)
+
+        if perms_user := self._has_permissions(ctx):
+            raise UserMissingPermissions(perms_user)
+
+        if perms_bot := self._bot_has_permissions(ctx):
+            raise BotMissingPermissions(perms_bot)
+
+        self._cooldown_checker(ctx)
+
+    def _schedule_after_invoke(self, ctx: "Context") -> None:
+        if all(cmd._meta.after_invoke is None for cmd in self._guard_chain()):
+            return
+
+        ctx.bot._create_interaction_task(
+            self._after_invoke(ctx),
+            name=f"discord.http/after-invoke:{int(time.time())}"
+        )
+
+
+class Command(_Guarded):
+    """ Represents a Discord command. """
+    def __init__(
+        self,
+        command: Callable,
+        name: str,
+        description: str | None = None,
+        guild_ids: list[Snowflake | int] | None = None,
+        guild_install: bool = True,
+        user_install: bool = False,
+        cmd_type: ApplicationCommandType = ApplicationCommandType.chat_input,
+        parent: "SubGroup | None" = None
+    ):
+        self.id: int | None = None
+        """ The ID of the command, None if it's not registered yet. """
+
+        self.command: Callable = command
+        """ The function that is called when the command is invoked. """
+
+        self.cog: "Cog | None" = None
+        """ The cog this command belongs to, None if it does not belong to a cog. """
+
+        self.type: int = int(cmd_type)
+        """ The type of the command, either 1 for chat input, 2 for user context menu, or 3 for message context menu. """
+
+        self.name: str = name
+        """ The name of the command. """
+
+        self.description: str | None = description
+        """ The description of the command, only applicable for chat input commands. """
+
+        self.options: list[dict] = []
+        """ The options of the command, only applicable for chat input commands. """
+
+        self.parent: "SubGroup | None" = parent
+        """ The parent subcommand group of this command, if it is a subcommand. """
+
+        self.guild_install: bool = guild_install
+        """ Whether this command should be installed in guilds or not. """
+
+        self.user_install: bool = user_install
+        """ Whether this command should be installed for users or not. """
+
+        self.list_autocompletes: dict[str, Callable] = {}
+        """ A mapping of option names to their autocomplete functions. """
+
+        self.guild_ids: list[Snowflake | int] = guild_ids or []
+        """ A list of guild IDs this command is in, empty if it's a global command. """
+
+        self._converters: dict[str, tuple[builtins.type[Converter], bool]] = {}
+
+        self.__list_choices: list[str] = []
+        self.__user_objects: dict[str, builtins.type[Member | User]] = {}
+        self.__user_member_objects: list[str] = []
+
+        self._meta: _CommandMeta = _take_meta(command)
+
+        self.cooldown: "CooldownCache | None" = self._meta.cooldown
+        """ The cooldown rule of the command, if any. """
+
+        if self.type == ApplicationCommandType.chat_input:
+            if self.description is None:
+                self.description = command.__doc__ or "No description provided."
+                self.description = self.description.strip()  # Strip whitespace mainly due to docstrings
+
+            _validate_name(self.name, f"Command name '{self.name}'")
+
+            if not 1 <= len(self.description) <= 100:
+                raise ValueError(f"Command {self.name}: descriptions must be between 1 and 100 characters.")
+
+        else:
+            self.description = None
+
+        if not _is_coroutine_function(command):
+            _log.warning(f"Command {self.name}: the function is not async, it will fail unless it returns a coroutine")
+
+        if (
+            self.type is ApplicationCommandType.chat_input.value and
+            not self.options
+        ):
+            self.options = []
+
+            for parameter in _option_parameters(self.command):
+                # I am not proud of this, but it works...
+
+                raw_annotation = _resolve_annotation(self.command, parameter, self.name)
+                annotation = utils.unwrap_optional(raw_annotation)
+                origin = get_origin(annotation) or annotation
+                args = get_args(annotation)
+
+                option: dict[str, Any] = {}
+                channel_options: list[ChannelType] = []
+
+                # Check if there are multiple types, looking for:
+                # - Union[Any, ...] / Optional[Any] / type | None  # ruff: ignore[commented-out-code]
+
+                if get_origin(annotation) is Union:
+                    # Example: Optional[int] -> Union[int, NoneType]
+                    # or Union[TextChannel, VoiceChannel]
+                    non_none_args = [a for a in args if a is not type(None)]
+
+                    # If it's Optional[T], unwrap to T
+                    if len(non_none_args) == 1:
+                        annotation = non_none_args[0]
+                        origin = get_origin(annotation) or annotation
+                        args = get_args(annotation)
+
+                # If it's a union of channel types, handle accordingly
+                # NoneType is ignored so "TextChannel | VoiceChannel | None" also works
+                channel_args = [
+                    a for a in get_args(raw_annotation)
+                    if a is not type(None)
+                ]
+
+                if get_origin(raw_annotation) in (Union, UnionType) and channel_args and all(
+                    isinstance(a, type) and
+                    a in channel_types for a in channel_args
+                ):
+                    origin = channel_args[0]  # Just pick the first one, does not matter
+                    for a in channel_args:
+                        channel_options.extend(channel_types[a])
+
+                # If it's a union, and first arg is User, then second is Member
+                if (
+                    get_origin(raw_annotation) in (Union, UnionType) and
+                    2 <= len(get_args(raw_annotation)) <= 3 and  # No more than 3 args, no less than 2
+                    (
+                        # Allow "Member | User" and "User | Member"
+                        # But strictly only these two ways
+                        (
+                            get_args(raw_annotation)[0] is User and
+                            get_args(raw_annotation)[1] is Member
+                        ) or
+                        (
+                            get_args(raw_annotation)[1] is User and
+                            get_args(raw_annotation)[0] is Member
+                        )
+                    )
+                ):
+                    origin = get_args(raw_annotation)[0]
+                    self.__user_member_objects.append(parameter.name)
+
+                if origin is User or origin is Member:
+                    ptype = CommandOptionType.user
+                    self.__user_objects[parameter.name] = origin
+
+                elif origin in channel_types:
+                    ptype = CommandOptionType.channel
+
+                    if channel_options:
+                        # Union[] was used for channels
+                        option.update({
+                            "channel_types": [int(i) for i in channel_options]
+                        })
+                    else:
+                        # Just a regular channel type
+                        option.update({
+                            "channel_types": [
+                                int(i) for i in channel_types[origin]
+                            ]
+                        })
+
+                elif origin == Attachment:
+                    ptype = CommandOptionType.attachment
+
+                elif origin == Role:
+                    ptype = CommandOptionType.role
+
+                elif isinstance(annotation, type) and issubclass(annotation, Choice):
+                    self.__list_choices.append(parameter.name)
+
+                    ptype = _literal_types.get(
+                        getattr(annotation, "__choice_type__", str),
+                        CommandOptionType.string
+                    )
+
+                # If literal, replicate Choice
+                elif origin is Literal:
+                    kinds = {type(g) for g in args}
+                    if kinds == {bool}:
+                        raise TypeError(
+                            f"Command {self.name}: option {parameter.name} is a Literal of booleans, use bool instead"
+                        )
+
+                    kind = kinds.pop() if len(kinds) == 1 else str
+                    if kind not in _literal_types:
+                        kind = str
+
+                    ptype = _literal_types[kind]
+                    self._meta.choices_params[parameter.name] = {
+                        kind(g): str(g) for g in args
+                    }
+
+                elif isinstance(annotation, type) and issubclass(annotation, _RangeClass):
+                    typ = getattr(annotation, "__range_type__", str)
+                    min_val = getattr(annotation, "__range_min__", None)
+                    max_val = getattr(annotation, "__range_max__", None)
+
+                    if typ is str:
+                        ptype = CommandOptionType.string
+                        option.update({
+                            "min_length": min_val,
+                            "max_length": max_val
+                        })
+
+                    elif typ is int or typ is float:
+                        ptype = CommandOptionType.integer if typ is int else CommandOptionType.number
+                        option.update({
+                            "min_value": min_val,
+                            "max_value": max_val
+                        })
+
+                    else:
+                        raise TypeError(
+                            f"Range type must be str, int, or float, not {typ}"
+                        )
+
+                elif origin is int:
+                    ptype = CommandOptionType.integer
+
+                elif origin is bool:
+                    ptype = CommandOptionType.boolean
+
+                elif origin is float:
+                    ptype = CommandOptionType.number
+
+                elif origin is str:
+                    ptype = CommandOptionType.string
+
+                elif isinstance(origin, type) and issubclass(origin, Converter):
+                    self._converters[parameter.name] = (
+                        origin,
+                        inspect.iscoroutinefunction(origin.convert)
+                    )
+                    ptype = CommandOptionType.string
+
+                else:
+                    ptype = CommandOptionType.string
+                    if annotation is not parameter.empty and annotation is not Any:
+                        _log.warning(
+                            f"Command {self.name}: option {parameter.name} has the unsupported type "
+                            f"{annotation!r}, the command will receive a string"
+                        )
+
+                _validate_name(parameter.name, f"Command {self.name}: option name '{parameter.name}'")
+
+                option.update({
+                    "name": parameter.name,
+                    "description": "…",
+                    "type": ptype.value,
+                    "required": (parameter.default == parameter.empty),
+                    "autocomplete": False,
+                    "name_localizations": {},
+                    "description_localizations": {},
+                })
+
+                self.options.append(option)
+
+            self._validate_options()
+            self._warn_unknown_options("describe", self._meta.describe_params)
+            self._warn_unknown_options("choices", self._meta.choices_params)
+            self._warn_unknown_options("file_types", self._meta.file_types)
+
+    def _validate_options(self) -> None:
+        """ Raises for a list of options that Discord refuses anyway. """
+        if len(self.options) > 25:
+            raise ValueError(f"Command {self.name}: has {len(self.options)} options, the limit is 25")
+
+        optional: str | None = None
+        for option in self.options:
+            if not option["required"]:
+                optional = option["name"]
+            elif optional is not None:
+                raise ValueError(
+                    f"Command {self.name}: required option {option['name']} "
+                    f"must come before the optional {optional}"
+                )
+
+    def _warn_unknown_options(self, decorator: str, names: Iterable[str]) -> None:
+        """ Warns if a decorator was given an option that the command does not have. """
+        if isinstance(self, SubGroup) or self.type != ApplicationCommandType.chat_input:
+            return
+
+        if unknown := [name for name in names if not self._find_option(name)]:
+            valid = ", ".join(option["name"] for option in self.options) or "none"
+            # Not worth killing a bot over an option someone removed ages ago
+            _log.warning(
+                f"Command {self.name}: @{decorator} has unknown options "
+                f"{', '.join(unknown)} (valid options: {valid})"
+            )
+
+    def __repr__(self) -> str:
+        return f"<Command name='{self.name}'>"
+
+    @property
+    def mention(self) -> str:
+        """ A mentionable string for the command. """
+        if self.id:
+            return f"</{self.name}:{self.id}>"
+        return f"`/{self.name}`"
+
+    def mention_sub(self, suffix: str) -> str:
+        """
+        Returns a mentionable string for a subcommand.
+
+        Parameters
+        ----------
+        suffix
+            The subcommand name.
+
+        Returns
+        -------
+            The mentionable string.
+        """
+        if self.id:
+            return f"</{self.name} {suffix}:{self.id}>"
+        return f"`/{self.name} {suffix}`"
+
+    async def _make_context_and_run(
+        self,
+        context: "Context"
+    ) -> BaseResponse:
+        args, kwargs = await context._create_args()
+
+        for name, values in self._meta.choices_params.items():
+            if name not in kwargs:
+                continue
+            if name not in self.__list_choices:
+                continue
+            kwargs[name] = Choice(
+                kwargs[name], values[kwargs[name]]
+            )
+
+        for name, value in self.__user_objects.items():
+            if name not in kwargs:
+                continue
+
+            if name in self.__user_member_objects:
+                # Take whatever was first, go for it
+                # Can be either Member or User
+                continue
+
+            if (
+                isinstance(kwargs[name], Member) and
+                value is User
+            ):
+                # Force User if command is expecting a User, but got a Member
+                kwargs[name] = kwargs[name]._user
+
+            if not isinstance(kwargs[name], value):
+                raise InvalidMember(
+                    f"User given by the command `(parameter: {name})` "
+                    "is not a member of a guild."
+                )
+
+        result = await self.run(context, *args, **kwargs)
+
+        if not isinstance(result, BaseResponse):
+            raise TypeError(
+                f"Command {self.name} must return a "
+                f"Response object, not {type(result)}."
+            )
+
+        return result
+
+    def _guard_chain(self) -> Sequence["Command"]:
+        """ The groups this command sits in, outermost first, followed by the command itself. """
+        chain: list[Command] = [self]
+        parent = self.parent
+        while parent is not None:
+            chain.append(parent)
+            parent = parent.parent
+        chain.reverse()
+        return chain
+
     async def run(
         self,
         context: "Context",
@@ -761,22 +1009,7 @@ class Command:
         BotMissingPermissions
             Bot is missing permissions.
         """
-        # Check before invoke
-        await self._before_invoke(context)
-
-        # Check custom checks
-        await self._command_checks(context)
-
-        # Check user permissions
-        if perms_user := self._has_permissions(context):
-            raise UserMissingPermissions(perms_user)
-
-        # Check bot permissions
-        if perms_bot := self._bot_has_permissions(context):
-            raise BotMissingPermissions(perms_bot)
-
-        # Check cooldown
-        self._cooldown_checker(context)
+        await self._run_guards(context)
 
         with context.benchmark.measure("command"):
             if self.cog is not None:
@@ -784,15 +1017,7 @@ class Command:
             else:
                 response = await self.command(context, *args, **kwargs)
 
-        # Execute after invoke
-        if self._meta.after_invoke is not None:
-            task = context.bot.loop.create_task(
-                self._after_invoke(context),
-                name=f"discord.http/after-invoke:{int(time.time())}"
-            )
-            context.bot._background_tasks.add(task)
-            task.add_done_callback(context.bot._cleanup_task)
-
+        self._schedule_after_invoke(context)
         return response
 
     async def run_autocomplete(
@@ -868,7 +1093,8 @@ class Command:
             for loc in value:
                 if loc.key == "_":
                     data["name_localizations"][key] = loc.name
-                    data["description_localizations"][key] = loc.description
+                    if loc.description and self.type == ApplicationCommandType.chat_input:
+                        data["description_localizations"][key] = loc.description
                     continue
 
                 opt = self._find_option(loc.key)
@@ -880,7 +1106,8 @@ class Command:
                     continue
 
                 opt["name_localizations"][key] = loc.name
-                opt["description_localizations"][key] = loc.description
+                if loc.description:
+                    opt["description_localizations"][key] = loc.description
 
         if default_permissions_:
             data["default_member_permissions"] = str(default_permissions_.value)
@@ -915,6 +1142,9 @@ class Command:
         Decorator to set an option as an autocomplete.
 
         The function must at the end, return a `Response.send_autocomplete()` object.
+
+        Checks, permissions and cooldowns of the command are not used here,
+        so look at `ctx.user` yourself if the suggestions are not for everyone.
 
         Example usage
 
@@ -991,6 +1221,8 @@ class SubGroup(Command):
         user_install: bool = False,
         parent: "SubGroup | None" = None
     ):
+        _validate_name(name, f"Group name '{name}'")
+
         self.name: str = name
         """ The name of the subcommand group. """
 
@@ -1037,8 +1269,7 @@ class SubGroup(Command):
         func
             The function decorated with `group()`
         """
-        meta = _get_meta(func)
-        self._meta = replace(meta, choices_params=dict(meta.choices_params))
+        self._meta = _take_meta(func)
         self.cooldown = self._meta.cooldown
 
     def command(
@@ -1049,7 +1280,7 @@ class SubGroup(Command):
         guild_ids: list[Snowflake | int] | None = None,
         guild_install: bool = True,
         user_install: bool = False,
-    ) -> Callable[[utils.NamedCallable], SubCommand]:
+    ) -> Callable[[_CommandFunc], SubCommand]:
         """
         Decorator to add a subcommand to a subcommand group.
 
@@ -1066,7 +1297,9 @@ class SubGroup(Command):
         guild_install
             Whether the command can be installed by guilds or not
         """
-        def decorator(func: utils.NamedCallable) -> SubCommand:
+        _reject_bare_decorator(name, "command")
+
+        def decorator(func: _CommandFunc) -> SubCommand:
             subcommand = SubCommand(
                 func,
                 name=name or func.__name__,
@@ -1097,10 +1330,12 @@ class SubGroup(Command):
         description
             Description of the subcommand group (defaults to the function docstring)
         """
+        _reject_bare_decorator(name, "group")
+
         def decorator(func: utils.NamedCallable) -> "SubGroup":
             subgroup = SubGroup(
                 name=name or func.__name__,
-                description=description,
+                description=_group_description(func, description),
                 parent=self
             )
             subgroup._adopt_meta(func)
@@ -1122,7 +1357,7 @@ class SubGroup(Command):
         -------
             The subcommand group
         """
-        subgroup = SubGroup(name=name)
+        subgroup = SubGroup(name=name, parent=self)
         self.subcommands[subgroup.name] = subgroup
         return subgroup
 
@@ -1154,8 +1389,14 @@ class SubGroup(Command):
         raise AttributeError("The options of a subcommand group are built from its subcommands and cannot be set")
 
 
-class Interaction:
-    """ Represents a Discord interaction, usually from a component or modal. """
+class Interaction(_Guarded):
+    """
+    Represents a Discord interaction, usually from a component or modal.
+
+    Checks, permissions, cooldowns and invoke hooks work the same as on commands.
+    They only cover what this handler receives: clicks caught by `View.wait()` never get here,
+    and checks from `Client.add_global_cmd_check()` are for commands only.
+    """
     def __init__(
         self,
         func: Callable,
@@ -1174,6 +1415,14 @@ class Interaction:
 
         self.cog: "Cog | None" = None
         """ The cog this interaction belongs to, None if it does not belong to a cog. """
+
+        self._meta: _CommandMeta = _take_meta(func)
+        for attr, decorator in _COMMAND_ONLY_META.items():
+            if getattr(self._meta, attr):
+                raise TypeError(f"@{decorator} only works on commands, not on interaction {custom_id}")
+
+        self.cooldown: "CooldownCache | None" = self._meta.cooldown
+        """ The cooldown rule of the interaction, if any. """
 
         self._pattern: re.Pattern | None = (
             re.compile(custom_id)
@@ -1222,7 +1471,11 @@ class Interaction:
         ------
         TypeError
             Interaction must be a Response object
+        CheckFailed
+            A check, permission or cooldown refused the interaction
         """
+        await self._run_guards(context)
+
         with context.benchmark.measure("interaction"):
             if self.cog is not None:
                 result = await self.func(self.cog, context)
@@ -1235,6 +1488,7 @@ class Interaction:
                 f"Response object, not {type(result)}."
             )
 
+        self._schedule_after_invoke(context)
         return result
 
 
@@ -1378,7 +1632,7 @@ def command(
     guild_ids: list[Snowflake | int] | None = None,
     guild_install: bool = True,
     user_install: bool = False,
-) -> Callable[[utils.NamedCallable], Command]:
+) -> Callable[[_CommandFunc], Command]:
     """
     Decorator to register a command.
 
@@ -1395,7 +1649,9 @@ def command(
     guild_install
         Whether the command can be installed by guilds or not
     """
-    def decorator(func: utils.NamedCallable) -> Command:
+    _reject_bare_decorator(name, "command")
+
+    def decorator(func: _CommandFunc) -> Command:
         return Command(
             func,
             name=name or func.__name__,
@@ -1414,7 +1670,7 @@ def user_command(
     guild_ids: list[Snowflake | int] | None = None,
     guild_install: bool = True,
     user_install: bool = False,
-) -> Callable[[utils.NamedCallable], Command]:
+) -> Callable[[_CommandFunc], Command]:
     """
     Decorator to register a user command.
 
@@ -1437,7 +1693,9 @@ def user_command(
     guild_install
         Whether the command can be installed by guilds or not
     """
-    def decorator(func: utils.NamedCallable) -> Command:
+    _reject_bare_decorator(name, "user_command")
+
+    def decorator(func: _CommandFunc) -> Command:
         return Command(
             func,
             name=name or func.__name__,
@@ -1455,9 +1713,9 @@ def cooldown(
     per: float,
     *,
     type: BucketType | None = None  # ruff: ignore[builtin-parameter-shadowing]
-) -> Callable[[Callable], Callable]:
+) -> Callable[[FuncT], FuncT]:
     """
-    Decorator to set a cooldown for a command.
+    Decorator to set a cooldown for a command or interaction.
 
     Example usage
 
@@ -1483,10 +1741,10 @@ def cooldown(
     if not isinstance(type, BucketType):
         raise TypeError("Key must be a BucketType")
 
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         cache = CooldownCache(Cooldown(rate, per), type)
         _get_meta(func).cooldown = cache
-        if isinstance(func, Command):
+        if isinstance(func, (Command, Interaction)):
             func.cooldown = cache
         return func
 
@@ -1499,7 +1757,7 @@ def message_command(
     guild_ids: list[Snowflake | int] | None = None,
     guild_install: bool = True,
     user_install: bool = False,
-) -> Callable[[utils.NamedCallable], Command]:
+) -> Callable[[_CommandFunc], Command]:
     """
     Decorator to register a message command.
 
@@ -1522,7 +1780,9 @@ def message_command(
     guild_install
         Whether the command can be installed by guilds or not
     """
-    def decorator(func: utils.NamedCallable) -> Command:
+    _reject_bare_decorator(name, "message_command")
+
+    def decorator(func: _CommandFunc) -> Command:
         return Command(
             func,
             name=name or func.__name__,
@@ -1535,26 +1795,26 @@ def message_command(
     return decorator
 
 
-def before_invoke(invoke: Callable) -> Callable:
+def before_invoke(invoke: Callable) -> Callable[[FuncT], FuncT]:
     """
     Decorator to register a function to be called before the command is invoked.
 
     If it returns anything other than `True`, the command will not be invoked.
-    However if you raise a `CheckFailure` exception, it will fail and you can add a message to it.
+    However if you raise a `CheckFailed` exception, it will fail and you can add a message to it.
 
     Parameters
     ----------
     invoke
         The function to be called before the command is invoked.
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         _get_meta(func).before_invoke = (invoke, inspect.iscoroutinefunction(invoke))
         return func
 
     return decorator
 
 
-def after_invoke(invoke: Callable) -> Callable:
+def after_invoke(invoke: Callable) -> Callable[[FuncT], FuncT]:
     """
     Decorator to register a function to be called after the command is invoked.
 
@@ -1565,7 +1825,7 @@ def after_invoke(invoke: Callable) -> Callable:
     invoke
         The function to be called after the command is invoked.
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         _get_meta(func).after_invoke = (invoke, inspect.iscoroutinefunction(invoke))
         return func
 
@@ -1580,11 +1840,13 @@ def locales(
             list[str] | tuple[str] | tuple[str, str]
         ]
     ]
-) -> Callable[[utils.NamedCallable], Callable]:
+) -> Callable[[FuncT], FuncT]:
     """
     Decorator to set translations for a command.
 
     _ = Reserved for the root command name and description.
+
+    The description can be left out, Discord then shows the untranslated one.
 
     Example usage:
 
@@ -1606,8 +1868,8 @@ def locales(
     translations
         The translations for the command name, description, and options.
     """
-    def decorator(func: utils.NamedCallable) -> Callable:
-        name = func.__name__
+    def decorator(func: FuncT) -> FuncT:
+        name = getattr(func, "__name__", None) or getattr(func, "name", func)
         container = {}
 
         for key, value in translations.items():
@@ -1651,7 +1913,7 @@ def locales(
 
             container[key] = temp_value
 
-        _get_meta(func).locales = container
+        _get_command_meta(func, "locales").locales = container
         return func
 
     return decorator
@@ -1681,10 +1943,12 @@ def group(
     guild_install
         Whether the command group can be installed by guilds or not
     """
+    _reject_bare_decorator(name, "group")
+
     def decorator(func: utils.NamedCallable) -> SubGroup:
         subgroup = SubGroup(
             name=name or func.__name__,
-            description=description,
+            description=_group_description(func, description),
             guild_ids=guild_ids,
             guild_install=guild_install,
             user_install=user_install
@@ -1695,7 +1959,7 @@ def group(
     return decorator
 
 
-def describe(**kwargs: str) -> Callable:
+def describe(**kwargs: str) -> Callable[[FuncT], FuncT]:
     """
     Decorator to set descriptions for a command.
 
@@ -1708,14 +1972,17 @@ def describe(**kwargs: str) -> Callable:
         async def ping(ctx, user: Member):
             return ctx.response.send_message(f"Pinged {user.mention}")
     """
-    def decorator(func: Callable) -> Callable:
-        _get_meta(func).describe_params = kwargs
+    def decorator(func: FuncT) -> FuncT:
+        meta = _get_command_meta(func, "describe")
+        if isinstance(func, Command):
+            func._warn_unknown_options("describe", kwargs)
+        meta.describe_params = kwargs
         return func
 
     return decorator
 
 
-def file_types(**kwargs: list[str]) -> Callable:
+def file_types(**kwargs: list[str]) -> Callable[[FuncT], FuncT]:
     """
     Decorator to set the allowed file types for attachments added to commands.
 
@@ -1730,8 +1997,11 @@ def file_types(**kwargs: list[str]) -> Callable:
         async def upload(ctx, file: Attachment):
             ...
     """
-    def decorator(func: Callable) -> Callable:
-        _get_meta(func).file_types = kwargs
+    def decorator(func: FuncT) -> FuncT:
+        meta = _get_command_meta(func, "file_types")
+        if isinstance(func, Command):
+            func._warn_unknown_options("file_types", kwargs)
+        meta.file_types = kwargs
         return func
 
     return decorator
@@ -1742,7 +2012,7 @@ def allow_contexts(
     guild: bool = True,
     bot_dm: bool = True,
     private_dm: bool = True
-) -> Callable:
+) -> Callable[[FuncT], FuncT]:
     """
     Decorator to set the places you are allowed to use the command.
 
@@ -1757,7 +2027,7 @@ def allow_contexts(
     private_dm
         Weather the command can be used in private DMs.
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         contexts: list[InteractionContextType | int] = []
 
         if guild:
@@ -1778,7 +2048,7 @@ def choices(
         str | int | float,
         str | int | float
     ]
-) -> Callable:
+) -> Callable[[FuncT], FuncT]:
     """
     Decorator to set choices for a command.
 
@@ -1797,20 +2067,23 @@ def choices(
         async def ping(ctx, options: Choice[str]):
             return ctx.response.send_message(f"You chose {choice.value}")
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         for k, v in kwargs.items():
             if not isinstance(v, dict):
                 raise TypeError(
                     f"Choice {k} must be a dict, not a {type(v)}"
                 )
 
-        _get_meta(func).choices_params = kwargs
+        meta = _get_command_meta(func, "choices")
+        if isinstance(func, Command):
+            func._warn_unknown_options("choices", kwargs)
+        meta.choices_params = kwargs
         return func
 
     return decorator
 
 
-def guild_only() -> Callable:
+def guild_only() -> Callable[[FuncT], FuncT]:
     """
     Decorator to set a command as guild only.
 
@@ -1823,7 +2096,7 @@ def guild_only() -> Callable:
             raise CheckFailed("Command can only be used in servers")
         return True
 
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         meta = _get_meta(func)
         meta.checks.append((_guild_only_check, inspect.iscoroutinefunction(_guild_only_check)))
         meta.integration_contexts = [InteractionContextType.guild]
@@ -1832,23 +2105,23 @@ def guild_only() -> Callable:
     return decorator
 
 
-def is_nsfw() -> Callable:
+def is_nsfw() -> Callable[[FuncT], FuncT]:
     """ Decorator to set a command as NSFW. """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         _get_meta(func).nsfw = True
         return func
 
     return decorator
 
 
-def default_permissions(*args: Permissions | str) -> Callable:
+def default_permissions(*args: Permissions | str) -> Callable[[FuncT], FuncT]:
     """ Decorator to set default permissions for a command. """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         if not args:
             return func
 
         if isinstance(args[0], Permissions):
-            _get_meta(func).default_permissions = args[0]
+            _get_command_meta(func, "default_permissions").default_permissions = args[0]
         else:
             names = [arg for arg in args if isinstance(arg, str)]
             if len(names) != len(args):
@@ -1857,16 +2130,16 @@ def default_permissions(*args: Permissions | str) -> Callable:
                     "or only 1 Permissions object"
                 )
 
-            _get_meta(func).default_permissions = Permissions.from_names(*names)
+            _get_command_meta(func, "default_permissions").default_permissions = Permissions.from_names(*names)
 
         return func
 
     return decorator
 
 
-def has_permissions(*args: Permissions | str) -> Callable:
+def has_permissions(*args: Permissions | str) -> Callable[[FuncT], FuncT]:
     """
-    Decorator to set permissions for a command.
+    Decorator to set permissions for a command or interaction.
 
     Example usage:
 
@@ -1877,7 +2150,7 @@ def has_permissions(*args: Permissions | str) -> Callable:
         async def ban(ctx, user: Member):
             ...
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         if not args:
             return func
 
@@ -1898,9 +2171,9 @@ def has_permissions(*args: Permissions | str) -> Callable:
     return decorator
 
 
-def bot_has_permissions(*args: Permissions | str) -> Callable:
+def bot_has_permissions(*args: Permissions | str) -> Callable[[FuncT], FuncT]:
     """
-    Decorator to set permissions for a command.
+    Decorator to set permissions for a command or interaction.
 
     Example usage:
 
@@ -1911,7 +2184,7 @@ def bot_has_permissions(*args: Permissions | str) -> Callable:
         async def cat(ctx):
             ...
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         if not args:
             return func
 
@@ -1932,23 +2205,23 @@ def bot_has_permissions(*args: Permissions | str) -> Callable:
     return decorator
 
 
-def check(predicate: utils.NamedCallable) -> Callable:
+def check(predicate: utils.NamedCallable) -> Callable[[FuncT], FuncT]:
     """
-    Decorator to set a check for a command.
+    Decorator to set a check for a command or interaction.
 
     Example usage:
 
     .. code-block:: python
 
         def is_owner(ctx):
-            return ctx.author.id == 123456789
+            return ctx.user.id == 123456789
 
         @commands.command()
         @commands.check(is_owner)
         async def foo(ctx):
             ...
     """
-    def decorator(func: Callable) -> Callable:
+    def decorator(func: FuncT) -> FuncT:
         _get_meta(func).checks.append((predicate, inspect.iscoroutinefunction(predicate)))
         return func
 
@@ -1959,7 +2232,7 @@ def interaction(
     custom_id: str,
     *,
     regex: bool = False
-) -> Callable:
+) -> Callable[[Callable[..., Coroutine[Any, Any, BaseResponse]]], Interaction]:
     """
     Decorator to register an interaction.
 
@@ -1972,7 +2245,9 @@ def interaction(
     regex
         Whether the custom_id is a regex or not
     """
-    def decorator(func: Callable) -> Interaction:
+    _reject_bare_decorator(custom_id, "interaction")
+
+    def decorator(func: Callable[..., Coroutine[Any, Any, BaseResponse]]) -> Interaction:
         return Interaction(
             func,
             custom_id=custom_id,
@@ -1982,7 +2257,7 @@ def interaction(
     return decorator
 
 
-def listener(name: str | None = None) -> Callable:
+def listener(name: str | None = None) -> Callable[[utils.NamedCallable], Listener]:
     """
     Decorator to register a listener.
 
@@ -1997,6 +2272,8 @@ def listener(name: str | None = None) -> Callable:
         - If name was not a string
         - If the listener was not a coroutine function
     """
+    _reject_bare_decorator(name, "listener")
+
     if name is not None and not isinstance(name, str):
         raise TypeError(f"Listener name must be a string, not {type(name)}")
 

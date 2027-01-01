@@ -1,3 +1,4 @@
+import asyncio
 import itertools
 import unittest
 import unittest.mock
@@ -5,7 +6,7 @@ import unittest.mock
 from datetime import time as dtime
 from datetime import timedelta, datetime, UTC
 
-from discord_http.tasks import Loop
+from discord_http.tasks import Loop, loop
 
 
 async def _dummy() -> None:
@@ -295,6 +296,79 @@ class TestLoopMisc(unittest.TestCase):
     def test_is_being_cancelled_starts_false(self) -> None:
         loop = _make_loop()
         self.assertFalse(loop.is_being_cancelled())
+
+
+class TestHooksInsideACog(unittest.IsolatedAsyncioTestCase):
+    async def _run(self, cog: object) -> list[str]:
+        await cog.lp.start()  # type: ignore[attr-defined]
+        return cog.calls  # type: ignore[attr-defined]
+
+    async def test_hooks_receive_self(self) -> None:
+        class Cog:
+            def __init__(self) -> None:
+                self.calls: list[str] = []
+
+            @loop(seconds=1, count=1)
+            async def lp(self) -> None:
+                self.calls.append("body")
+                raise ValueError("oh no")
+
+            @lp.before_loop()
+            async def before(self) -> None:
+                self.calls.append("before")
+
+            @lp.on_error()
+            async def failed(self, e: Exception) -> None:
+                self.calls.append(str(e))
+
+            @lp.after_loop()
+            async def after(self) -> None:
+                self.calls.append("after")
+
+        self.assertEqual(await self._run(Cog()), ["before", "body", "oh no", "after"])
+
+    async def test_hooks_without_self_still_work(self) -> None:
+        calls: list[str] = []
+
+        class Cog:
+            def __init__(self) -> None:
+                self.calls = calls
+
+            @loop(seconds=1, count=1)
+            async def lp(self) -> None:
+                raise ValueError("oh no")
+
+            @lp.before_loop()
+            async def before() -> None:  # type: ignore[misc]
+                calls.append("before")
+
+            @lp.on_error()
+            async def failed(e: Exception) -> None:  # type: ignore[misc]  # noqa: N805
+                calls.append(str(e))
+
+        self.assertEqual(await self._run(Cog()), ["before", "oh no"])
+
+    async def test_bound_method_hook_gets_self_once(self) -> None:
+        class Cog:
+            def __init__(self) -> None:
+                self.calls: list[str] = []
+                self.lp.before_loop()(self.before)
+
+            async def before(self) -> None:
+                self.calls.append("before")
+
+            @loop(seconds=1, count=1)
+            async def lp(self) -> None:
+                self.calls.append("body")
+
+        cog = Cog()
+        task = cog.lp.start()
+        while "body" not in cog.calls:
+            await asyncio.sleep(0)
+        cog.lp.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertEqual(cog.calls, ["before", "body"])
 
 
 if __name__ == "__main__":

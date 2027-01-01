@@ -1257,6 +1257,13 @@ class DiscordAPI:
         Returns
         -------
             The response from the request
+
+        Raises
+        ------
+        ValueError
+            If the application is not known yet
+        HTTPException
+            If Discord refused the request
         """
         app_id = self.bot.application_id
 
@@ -1267,14 +1274,7 @@ class DiscordAPI:
         if guild_id:
             url = f"/applications/{app_id}/guilds/{guild_id}/commands"
 
-        try:
-            r = await self.query(method, url, res_method="json", **kwargs)
-        except Unauthorized:
-            raise
-        except HTTPException as e:
-            r = e.request
-
-        return r
+        return await self.query(method, url, res_method="json", **kwargs)
 
     async def update_commands(
         self,
@@ -1294,6 +1294,11 @@ class DiscordAPI:
         Returns
         -------
             The response from the request
+
+        Raises
+        ------
+        HTTPException
+            If Discord refused the commands, none of them are updated then
         """
         r = await self._app_command_query(
             "PUT",
@@ -1303,10 +1308,7 @@ class DiscordAPI:
 
         target = f"for Guild:{guild_id}" if guild_id else "globally"
 
-        if r.status >= 200 and r.status <= 299:
-            _log.info(f"Successfully synced commands {target}")
-        else:
-            _log.warning(f"Failed to sync commands {target}: {r.response}")
+        _log.info(f"Successfully synced commands {target}")
 
         return r.response
 
@@ -1329,15 +1331,12 @@ class DiscordAPI:
         Raises
         ------
         HTTPException
-            If the request returned anything other than 200.
+            If Discord refused the request.
             Typically this means the guild is not found.
         """
         r = await self._app_command_query(
             "GET",
             guild_id=guild_id
         )
-
-        if r.status != 200:
-            raise HTTPException(r)
 
         return r.response

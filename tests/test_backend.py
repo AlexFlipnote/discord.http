@@ -631,5 +631,121 @@ class TestConnectionMode(unittest.TestCase):
         self.assertTrue(loop.is_closed())
 
 
+class TestErrorReplies(unittest.TestCase):
+    """ A failed check reaches the user no matter where it was raised. """
+
+    def setUp(self) -> None:
+        from tests.test_context import _make_client
+        self.client = _make_client()
+        self.reported: list[Exception] = []
+        self.ran: list[str] = []
+
+        @self.client.listener()
+        async def on_interaction_error(ctx, e):
+            self.reported.append(e)
+
+        @self.client.command()
+        async def ping(ctx):
+            self.ran.append("ping")
+            return ctx.response.send_message("Pong!")
+
+        @self.client.interaction("btn")
+        async def on_btn(ctx):
+            self.ran.append("btn")
+            raise self.error
+
+        from discord_http import CheckFailed
+        self.error: Exception = CheckFailed("not your button")
+
+    def tearDown(self) -> None:
+        from tests.test_context import close_client
+        close_client(self.client)
+
+    def _run(self, type_: int, inner: dict):
+        import asyncio
+        from discord_http.context import Context
+        from tests.test_context import _message, _payload
+
+        data = _payload(type_, inner, message=_message("500") if type_ == 3 else None)
+        ctx = Context(self.client, data)
+        result = self.client.loop.run_until_complete(self.client.backend._run_interaction(ctx, data))
+        self.client.loop.run_until_complete(asyncio.sleep(0.01))
+        return self.client.backend._to_http_response(result)
+
+    def _assert_told(self, resp, text: str) -> None:
+        self.assertEqual(resp.status, 200)
+        payload = orjson.loads(resp.body)
+        self.assertEqual(payload["type"], 4)
+        self.assertEqual(payload["data"]["content"], text)
+        self.assertEqual(payload["data"]["flags"], 64)
+        self.assertEqual(len(self.reported), 1)
+
+    def _maintenance(self) -> None:
+        from discord_http import CheckFailed
+
+        @self.client.before_invoke()
+        async def before(ctx):
+            raise CheckFailed("maintenance")
+
+    def test_component_check(self) -> None:
+        self._assert_told(self._run(3, {"custom_id": "btn", "component_type": 2}), "not your button")
+
+    def test_modal_check(self) -> None:
+        self._assert_told(self._run(5, {"custom_id": "btn", "components": []}), "not your button")
+
+    def test_before_invoke_on_command(self) -> None:
+        self._maintenance()
+        self._assert_told(self._run(2, {"id": "1", "name": "ping", "type": 1}), "maintenance")
+        self.assertEqual(self.ran, [])
+
+    def test_before_invoke_on_component(self) -> None:
+        self._maintenance()
+        self._assert_told(self._run(3, {"custom_id": "btn", "component_type": 2}), "maintenance")
+        self.assertEqual(self.ran, [])
+
+    def test_other_component_errors_stay_a_500(self) -> None:
+        self.error = RuntimeError("boom")
+        self.assertEqual(self._run(3, {"custom_id": "btn", "component_type": 2}).status, 500)
+        self.assertEqual(self.reported, [self.error])
+
+    def test_only_real_errors_are_loud(self) -> None:
+        button = {"custom_id": "btn", "component_type": 2}
+        self.client.listeners.clear()
+
+        with self.assertNoLogs("discord_http.backend", level="INFO"):
+            self.assertEqual(self._run(3, button).status, 200)
+
+        # Nobody was told about this one, so the log has to
+        self.client.backend.error_messages = lambda ctx, e: None
+        with self.assertLogs("discord_http.backend", level="ERROR"):
+            self._run(3, button)
+
+        self.error = RuntimeError("boom")
+        with self.assertLogs("discord_http.backend", level="ERROR"):
+            self._run(3, button)
+
+    def test_broken_error_messages_is_logged(self) -> None:
+        self.client.backend.error_messages = lambda ctx, e: ctx.command.name
+
+        with self.assertLogs("discord_http.backend", level="ERROR") as logs:
+            resp = self._run(3, {"custom_id": "btn", "component_type": 2})
+
+        self.assertEqual(resp.status, 500)
+        self.assertIn("Error in error_messages", logs.output[0])
+
+    def test_autocomplete_never_gets_a_message(self) -> None:
+        from aiohttp.web_exceptions import HTTPInternalServerError
+
+        async def fail(*_):
+            raise self.error
+
+        self.client.commands["ping"].run_autocomplete = fail
+        with self.assertRaises(HTTPInternalServerError):
+            self._run(4, {
+                "id": "1", "name": "ping", "type": 1,
+                "options": [{"name": "q", "type": 3, "value": "x", "focused": True}]
+            })
+
+
 if __name__ == "__main__":
     unittest.main()

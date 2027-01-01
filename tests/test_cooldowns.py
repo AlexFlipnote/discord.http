@@ -46,6 +46,11 @@ class TestBucketType(unittest.TestCase):
         self.assertEqual(BucketType.category.get_key(self.ctx), 44)  # pyright: ignore[reportArgumentType]
         self.assertEqual(BucketType.channel.get_key(self.ctx), 33)  # pyright: ignore[reportArgumentType]
 
+    def test_guild_buckets_fall_back_to_the_user_in_dms(self) -> None:
+        self.ctx.guild = None
+        self.assertEqual(BucketType.member.get_key(self.ctx), 11)  # pyright: ignore[reportArgumentType]
+        self.assertEqual(BucketType.guild.get_key(self.ctx), 11)  # pyright: ignore[reportArgumentType]
+
 
 class TestCooldownCache(unittest.TestCase):
     def setUp(self) -> None:

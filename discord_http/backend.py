@@ -334,18 +334,56 @@ class DiscordHTTP(web.Application):
             name=f"discord.http/global-after-invoke:{int(time.time())}"
         )
 
+    def _handle_error(self, ctx: "Context", e: Exception, label: str) -> BaseResponse | None:
+        """
+        Reports an error raised while handling an interaction, and finds what to tell the user.
+
+        Parameters
+        ----------
+        ctx
+            The context of the interaction
+        e
+            The exception that was raised
+        label
+            What was running, used in the log
+
+        Returns
+        -------
+            The message to show the user, `None` if there is nothing to show
+        """
+        has_listener = self.bot.has_any_dispatch("interaction_error")
+        if has_listener:
+            self.bot.dispatch("interaction_error", ctx, e)
+
+        response = None
+        if ctx.type != InteractionType.application_command_autocomplete:
+            try:
+                response = self.error_messages(ctx, e)
+            except Exception as error:
+                _log.error(f"Error in error_messages for {label}", exc_info=error)
+
+        if not isinstance(response, BaseResponse):
+            response = None
+
+        if not has_listener:
+            if response and isinstance(e, CheckFailed):
+                # The user was already told why, no need to scream about every cooldown
+                _log.debug(f"Refused {label}: {e}")
+            else:
+                _log.error(f"Error while running {label}", exc_info=e)
+
+        return response
+
     async def _handle_application_command(
         self,
         ctx: "Context",
         data: dict
     ) -> "InteractionResult":
         """ Used to handle application commands. """
-        await self._run_before_invoke(ctx)
-
         _log.debug("Received slash command, processing...")
 
         command_name = data["data"]["name"]
-        cmd = self.bot.commands.get(command_name, None)
+        cmd = self.bot._commands.get((data["data"].get("type", 1), command_name), None)
 
         if not cmd:
             _log.warning(f"Unhandled command: {command_name}")
@@ -355,6 +393,7 @@ class DiscordHTTP(web.Application):
         ctx.command = cmd
 
         try:
+            await self._run_before_invoke(ctx)
             await self.bot._run_global_checks(ctx)
 
             payload = await cmd._make_context_and_run(context=ctx)
@@ -364,15 +403,7 @@ class DiscordHTTP(web.Application):
             return payload
 
         except Exception as e:
-            if self.bot.has_any_dispatch("interaction_error"):
-                self.bot.dispatch("interaction_error", ctx, e)
-            else:
-                _log.error(
-                    f"Error while running command {getattr(cmd, 'name', None)}",
-                    exc_info=e
-                )
-
-            if (send_error := self.error_messages(ctx, e)) and isinstance(send_error, BaseResponse):
+            if send_error := self._handle_error(ctx, e, f"command {getattr(cmd, 'name', None)}"):
                 return send_error
 
             raise HTTPInternalServerError()
@@ -383,12 +414,12 @@ class DiscordHTTP(web.Application):
         data: dict
     ) -> "InteractionResult":
         """ Used to handle interactions. """
-        await self._run_before_invoke(ctx)
-
         _log.debug("Received interaction, processing...")
         custom_id = data["data"]["custom_id"]
 
         try:
+            await self._run_before_invoke(ctx)
+
             local_view = None
 
             if ctx.custom_id:
@@ -430,10 +461,8 @@ class DiscordHTTP(web.Application):
             return payload
 
         except Exception as e:
-            if self.bot.has_any_dispatch("interaction_error"):
-                self.bot.dispatch("interaction_error", ctx, e)
-            else:
-                _log.error(f"Error while running interaction {custom_id}", exc_info=e)
+            if send_error := self._handle_error(ctx, e, f"interaction {custom_id}"):
+                return send_error
 
             return self.jsonify({"error": "internal server error"}, status=500)
 
@@ -446,7 +475,7 @@ class DiscordHTTP(web.Application):
         _log.debug("Received autocomplete interaction, processing...")
 
         command_name = data.get("data", {}).get("name", None)
-        cmd = self.bot.commands.get(command_name)
+        cmd = self.bot._commands.get((data.get("data", {}).get("type", 1), command_name), None)
 
         if not cmd:
             _log.warning(f"Unhandled autocomplete received (name: {command_name})")
@@ -463,10 +492,7 @@ class DiscordHTTP(web.Application):
             return await cmd.run_autocomplete(ctx, find_focused["name"], find_focused["value"])
 
         except Exception as e:
-            if self.bot.has_any_dispatch("interaction_error"):
-                self.bot.dispatch("interaction_error", ctx, e)
-            else:
-                _log.error(f"Error while running autocomplete {getattr(cmd, 'name', None)}", exc_info=e)
+            self._handle_error(ctx, e, f"autocomplete {getattr(cmd, 'name', None)}")
             raise HTTPInternalServerError()
 
     async def _index_interactions_endpoint(self, request: web.Request) -> web.Response:
@@ -861,10 +887,12 @@ class DiscordHTTP(web.Application):
         By default, it will only cover CheckFailed errors.
         You can overwrite this function to return your own error messages.
 
+        Used for commands, components and modals, so `ctx.command` can be `None`.
+
         Parameters
         ----------
         ctx
-            The context of the command
+            The context of the interaction
         e
             The exception that was raised
 
