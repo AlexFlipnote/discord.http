@@ -203,6 +203,17 @@ class TestShutdown(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(run_app.call_args.kwargs["shutdown_timeout"], 0)
 
 
+class TestEmptyToken(unittest.IsolatedAsyncioTestCase):
+    async def test_refused_at_start_and_not_before(self) -> None:
+        for token in (None, "", "  "):
+            with self.subTest(token=token):
+                client = Client(token=token, logging_level=logging.CRITICAL)  # type: ignore[arg-type]
+                self.addCleanup(lambda c=client: [task.cancel() for task in c._background_tasks])
+                with self.assertRaisesRegex(RuntimeError, "environment variable"):
+                    await client._fetch_application()
+                self.assertIsNone(client.state.http.session)
+
+
 async def _answer(*_) -> BaseResponse:
     return BaseResponse()
 

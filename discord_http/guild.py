@@ -2131,11 +2131,11 @@ class PartialGuild(Snowflake):
 
         # Boolean parameters
         if mention_everyone is not None:
-            base_params["mention_everyone"] = bool(mention_everyone)
+            base_params["mention_everyone"] = "true" if mention_everyone else "false"
         if pinned is not None:
-            base_params["pinned"] = bool(pinned)
+            base_params["pinned"] = "true" if pinned else "false"
         if include_nsfw is not None:
-            base_params["include_nsfw"] = bool(include_nsfw)
+            base_params["include_nsfw"] = "true" if include_nsfw else "false"
 
         # Array parameters
         if channel_id is not None:

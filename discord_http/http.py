@@ -21,7 +21,7 @@ from .flags import ApplicationFlags
 from .utils import MultipartData
 from .errors import (
     NotFound, DiscordServerError,
-    Forbidden, HTTPException, Ratelimited,
+    Forbidden, HTTPException, LoginFailed, Ratelimited,
     AutomodBlock, Unauthorized
 )
 
@@ -47,6 +47,11 @@ _HTTP_400_ERROR_TABLE: dict[int, type[HTTPException]] = {
     200000: AutomodBlock,
     200001: AutomodBlock,
 }
+
+# Discord most likely never got to it, so even a POST can go again (52x are Cloudflare's own)
+_RETRY_STATUSES = frozenset({500, 502, 503, 521, 522, 523})
+# It might have worked anyway, and nobody wants the same message twice
+_AMBIGUOUS_STATUSES = frozenset({504, 520, 524})
 
 _MAJOR_PARAM_ROOTS = ("guilds", "channels", "webhooks", "stage-instances")
 
@@ -964,6 +969,9 @@ class DiscordAPI:
             The bot token is invalid or has been revoked
         HTTPException
             Something went wrong
+        TimeoutError
+            Discord took too long to answer. A `POST` is not sent again after this,
+            since Discord may already have handled it.
         """
         self._validate_path(path)
 
@@ -1007,6 +1015,8 @@ class DiscordAPI:
 
         async def _sleep(tries: int) -> None:
             await asyncio.sleep(1 + (tries * 2) + self.create_jitter())
+
+        safe_to_repeat: bool = method.upper() != "POST"
 
         error_tries = 0
         ratelimit_tries = 0
@@ -1083,8 +1093,11 @@ class DiscordAPI:
 
                                 continue
 
-                            case x if x in (500, 502, 503, 504):
-                                if error_tries >= 4:  # Give up after 5 tries
+                            case x if x >= 500:
+                                retryable = x in _RETRY_STATUSES or (
+                                    safe_to_repeat and x in _AMBIGUOUS_STATUSES
+                                )
+                                if not retryable or error_tries >= 4:  # Give up after 5 tries
                                     raise DiscordServerError(r)
 
                                 _log.debug(
@@ -1106,7 +1119,8 @@ class DiscordAPI:
                                 )(r)
 
                             case 401:
-                                _log.error("HTTP 401: The bot token is invalid or was revoked")
+                                if path != "/applications/@me":
+                                    _log.error("HTTP 401: The bot token is invalid or was revoked")
                                 raise Unauthorized(r)
 
                             case 403:
@@ -1121,7 +1135,8 @@ class DiscordAPI:
                     except OSError as e:
                         retryable = (
                             e.errno in (errno.ECONNRESET, errno.ECONNABORTED, 54) or
-                            isinstance(e, (aiohttp.ConnectionTimeoutError, aiohttp.SocketTimeoutError))
+                            isinstance(e, aiohttp.ConnectionTimeoutError) or
+                            (safe_to_repeat and isinstance(e, aiohttp.SocketTimeoutError))
                         )
                         if error_tries < 4 and retryable:
                             _log.debug(
@@ -1139,23 +1154,52 @@ class DiscordAPI:
             if _one_shot_route_re.match(base_path):
                 self._release_bucket(ratelimit)
 
+    @staticmethod
+    def _login_failed_reason(e: HTTPException) -> str:
+        """
+        Explains why logging in failed, so nobody resets a token that was fine.
+
+        Parameters
+        ----------
+        e
+            The error Discord answered with
+
+        Returns
+        -------
+            The explanation
+        """
+        details = f"HTTP {e.status}: {e.text[:200]}"
+
+        if isinstance(e, Unauthorized):
+            return f"Bot token is not valid, please check your token and try again. ({details})"
+
+        if isinstance(e, DiscordServerError):
+            return f"Discord is having problems and could not check the bot token, try again later. ({details})"
+
+        if isinstance(e, (Forbidden, Ratelimited)) and not isinstance(_try_json(e.request.response), dict):
+            return (
+                "Cloudflare blocked this IP address before Discord saw the bot token, so the token is not the problem. "
+                f"Wait a while before starting again, restarting in a loop can make it last longer. ({details})"
+            )
+
+        return f"Could not log in to Discord, the bot token might be fine. ({details})"
+
     async def me(self) -> "Application":
         """
         Fetches the bot's user information.
 
         Raises
         ------
+        LoginFailed
+            If the bot token is not valid, or Discord could not check it.
+            This is also a `RuntimeError`.
         RuntimeError
-            - If the bot token is not valid
-            - If the bot is not allowed to use the some intents
+            If the bot is not allowed to use the some intents
         """
         try:
             r = await self.query("GET", "/applications/@me")
         except HTTPException as e:
-            raise RuntimeError(
-                "Bot token is not valid, please check your token and try again. "
-                f"({e.text})"
-            )
+            raise LoginFailed(self._login_failed_reason(e), e) from None
 
         flags = ApplicationFlags(r.response["flags"])
         denied_intents: Intents = Intents(0)

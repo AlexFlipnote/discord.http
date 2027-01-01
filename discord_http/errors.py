@@ -20,6 +20,7 @@ __all__ = (
     "Forbidden",
     "HTTPException",
     "InvalidMember",
+    "LoginFailed",
     "NotFound",
     "OpusError",
     "OpusNotLoaded",
@@ -163,6 +164,16 @@ class Forbidden(HTTPException):
 
 class AutomodBlock(HTTPException):
     """ Raised whenever a HTTP request was blocked by Discord. """
+
+
+class LoginFailed(DiscordException, RuntimeError):  # ruff: ignore[exception-class-without-error-suffix]
+    """ Raised when the bot could not log in, because of its token or because Discord could not be reached. """
+
+    def __init__(self, message: str, original: HTTPException | None = None):
+        self.original: HTTPException | None = original
+        """ What Discord answered with, `None` if it was never asked. An `Unauthorized` means the token is wrong. """
+
+        super().__init__(message)
 
 
 class Ratelimited(HTTPException):

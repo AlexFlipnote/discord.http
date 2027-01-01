@@ -21,7 +21,7 @@ from .context import Context
 from .emoji import PartialEmoji, Emoji
 from .entitlements import PartialSKU, SKU, PartialEntitlements, Entitlements
 from .enums import ApplicationCommandType
-from .errors import CheckFailed
+from .errors import CheckFailed, LoginFailed
 from .file import File
 from .gateway.cache import Cache
 from .guild import PartialGuild, Guild, PartialScheduledEvent, ScheduledEvent
@@ -445,13 +445,19 @@ class Client:
 
     async def _fetch_application(self) -> None:
         """ Creates the HTTP session and fetches the application, needed before anything else can run. """
-        await self.state.http._create_session()
-
         try:
+            if not self.token or not self.token.strip():
+                raise LoginFailed(
+                    "No bot token was given. If it comes from an environment variable "
+                    "or a .env file, check that it is set and loaded"
+                )
+
+            await self.state.http._create_session()
             await self.update_me()
         except RuntimeError as e:
             # If this failed, kill the bot, it will fail..
             _log.error(e)
+            await self.state.http._close_session()
             raise
 
     async def _prepare_bot(self, _app: web.Application | None = None) -> None:

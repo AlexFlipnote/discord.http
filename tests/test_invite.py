@@ -37,13 +37,16 @@ class TestFetchTargetUsersCSVParsing(unittest.IsolatedAsyncioTestCase):
 
 
 class RecordingState:
-    def __init__(self):
+    cache = None
+
+    def __init__(self, response=""):
+        self.response = response
         self.calls = []
         self.bot = FakeBot(self)
 
     async def query(self, method, path, **kwargs):
         self.calls.append((method, path, kwargs))
-        return FakeResponse("")
+        return FakeResponse(self.response)
 
 
 class TestTargetUserEndpoints(unittest.IsolatedAsyncioTestCase):
@@ -69,6 +72,18 @@ class TestTargetUserEndpoints(unittest.IsolatedAsyncioTestCase):
         invite = PartialInvite(state=RecordingState(), code="abc")
         with self.assertRaises(ValueError):
             await invite.bulk_add_target_users(list(range(1001)))
+
+
+
+class TestFetchInvite(unittest.IsolatedAsyncioTestCase):
+    async def test_asks_for_counts_by_default(self) -> None:
+        state = RecordingState({"code": "abc", "type": 0, "approximate_member_count": 5})
+        invite = PartialInvite(state=state, code="abc")
+        self.assertEqual((await invite.fetch()).approximate_member_count, 5)
+        await invite.fetch(with_counts=False, scheduled_event_id=9)
+        self.assertEqual([c[2]["params"] for c in state.calls], [
+            {"with_counts": "true"}, {"with_counts": "false", "guild_scheduled_event_id": "9"},
+        ])
 
 
 if __name__ == "__main__":

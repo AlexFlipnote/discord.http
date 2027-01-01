@@ -1,9 +1,12 @@
+import aiohttp
 import asyncio
 import time
 import unittest
 
 from types import SimpleNamespace
+from unittest import mock
 
+from discord_http.errors import DiscordServerError, HTTPException, LoginFailed, Unauthorized
 from discord_http.http import DiscordAPI, GlobalRatelimit, HTTPResponse, Ratelimit
 from discord_http.utils import MultipartData
 
@@ -825,3 +828,103 @@ class TestQueryServerErrorBackoff(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual((await asyncio.wait_for(first, timeout=2)).status, 200)
         self.assertEqual(api.http.calls, 3)
+
+
+class _ScriptedHTTPClient:
+    """ Answers with one status or error for every request, counting them. """
+    def __init__(self, outcome: int | Exception, response: str | dict = ""):
+        self.outcome = outcome
+        self.response = response
+        self.calls = 0
+
+    async def request(self, method, url, *, res_method="json", **kwargs) -> HTTPResponse:
+        self.calls += 1
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return HTTPResponse(status=self.outcome, response=self.response, reason=None, res_method="text", headers={})
+
+
+def _scripted_api(outcome: int | Exception, response: str | dict = "") -> DiscordAPI:
+    api = object.__new__(DiscordAPI)
+    api._default_headers = {}
+    api.api_url = "https://discord.test/api/v10"
+    api.base_url = "https://discord.test/api"
+    api._buckets = {}
+    api._bucket_hashes = {}
+    api._global_ratelimit = GlobalRatelimit()
+    api.http = _ScriptedHTTPClient(outcome, response)
+    api.create_jitter = lambda: 0.0
+    return api
+
+
+class TestQueryRetries(unittest.IsolatedAsyncioTestCase):
+    """ A request Discord may already have handled is only sent again if that is harmless. """
+
+    async def _attempts(self, method: str, outcome: int | Exception, error: type[Exception]) -> int:
+        api = _scripted_api(outcome)
+        real_sleep = asyncio.sleep
+        with (
+            mock.patch("discord_http.http.asyncio.sleep", lambda _: real_sleep(0)),
+            self.assertRaises(error)
+        ):
+            await api.query(method, "/channels/1/messages", res_method="text")
+        return api.http.calls
+
+    async def test_read_timeout(self) -> None:
+        for method, attempts in (("POST", 1), ("GET", 5), ("PATCH", 5), ("PUT", 5), ("DELETE", 5)):
+            with self.subTest(method=method):
+                self.assertEqual(await self._attempts(method, aiohttp.SocketTimeoutError(), TimeoutError), attempts)
+
+    async def test_connect_timeout_is_always_retried(self) -> None:
+        self.assertEqual(await self._attempts("POST", aiohttp.ConnectionTimeoutError(), TimeoutError), 5)
+
+    async def test_gateway_timeouts_share_one_rule(self) -> None:
+        for status in (504, 520, 524):
+            with self.subTest(status=status):
+                self.assertEqual(await self._attempts("POST", status, DiscordServerError), 1)
+                self.assertEqual(await self._attempts("PATCH", status, DiscordServerError), 5)
+
+    async def test_requests_that_never_arrived_are_retried(self) -> None:
+        for status in (500, 502, 503, 521, 522, 523):
+            with self.subTest(status=status):
+                self.assertEqual(await self._attempts("POST", status, DiscordServerError), 5)
+
+    async def test_every_5xx_is_a_server_error(self) -> None:
+        self.assertEqual(await self._attempts("GET", 530, DiscordServerError), 1)
+
+
+class TestLoginErrors(unittest.IsolatedAsyncioTestCase):
+    """ Only a 401 is the token's fault. """
+
+    async def _login(self, status: int, response: str | dict) -> LoginFailed:
+        api = _scripted_api(status, response)
+        real_sleep = asyncio.sleep
+        with (
+            mock.patch("discord_http.http.asyncio.sleep", lambda _: real_sleep(0)),
+            self.assertRaises(RuntimeError) as caught
+        ):
+            await api.me()
+        self.assertIsInstance(caught.exception, LoginFailed)
+        return caught.exception
+
+    async def test_unauthorized_blames_the_token_once(self) -> None:
+        with self.assertNoLogs("discord_http.http", level="ERROR"):
+            e = await self._login(401, {"message": "401: Unauthorized", "code": 0})
+        self.assertIn("token is not valid", str(e))
+        self.assertIsInstance(e.original, Unauthorized)
+        self.assertTrue(e.__suppress_context__)
+
+    async def test_cloudflare_block(self) -> None:
+        for status in (403, 429):
+            with self.subTest(status=status):
+                e = await self._login(status, "<html>error code: 1015</html>" + "x" * 5000)
+                self.assertIn("blocked this IP address", str(e))
+                self.assertNotIn("not valid", str(e))
+                self.assertLess(len(str(e)), 600)
+
+    async def test_outage(self) -> None:
+        e = await self._login(503, "")
+        self.assertIn("try again later", str(e))
+        self.assertIsInstance(e.original, DiscordServerError)
+
+

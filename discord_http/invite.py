@@ -86,11 +86,34 @@ class PartialInvite:
 
         return self._state.bot.get_partial_channel(self.channel_id, guild_id=self.guild_id)
 
-    async def fetch(self) -> "Invite":
-        """ Fetches the invite details. """
+    async def fetch(
+        self,
+        *,
+        with_counts: bool = True,
+        scheduled_event_id: int | None = None
+    ) -> "Invite":
+        """
+        Fetches the invite details.
+
+        Parameters
+        ----------
+        with_counts
+            Whether to include the approximate member and presence counts
+        scheduled_event_id
+            The ID of the scheduled event to include with the invite
+
+        Returns
+        -------
+            The invite object
+        """
+        params = {"with_counts": "true" if with_counts else "false"}
+        if scheduled_event_id is not None:
+            params["guild_scheduled_event_id"] = str(int(scheduled_event_id))
+
         r = await self._state.query(
             "GET",
-            f"/invites/{utils.quote_path(self.code)}"
+            f"/invites/{utils.quote_path(self.code)}",
+            params=params
         )
 
         return self._state.bot.create_invite_from_data(r.response)

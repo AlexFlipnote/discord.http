@@ -371,6 +371,8 @@ class TestGuildChannelPosition(unittest.TestCase):
 
 
 class FakeResponse:
+    status = 200
+
     def __init__(self, response):
         self.response = response
 
@@ -392,6 +394,16 @@ class TestPartialGuildEndpoints(unittest.IsolatedAsyncioTestCase):
         counts = await PartialGuild(state=state, id=1).fetch_role_member_counts()
         self.assertEqual(counts, {10: 1337, 11: 2})
         self.assertEqual(state.calls[0][1], "/guilds/1/roles/member-counts")
+
+    async def test_search_messages_bools_survive_the_url(self) -> None:
+        from yarl import URL
+
+        state = _QueryState({"messages": [], "total_results": 0})
+        search = PartialGuild(state=state, id=1).search_messages(pinned=True, mention_everyone=False, include_nsfw=True)
+        self.assertEqual([m async for m in search], [])
+
+        query = URL("https://x").with_query(state.calls[0][2]["params"]).query
+        self.assertEqual((query["pinned"], query["mention_everyone"], query["include_nsfw"]), ("true", "false", "true"))
 
     async def test_fetch_vanity_url(self) -> None:
         state = _QueryState({"code": "abc", "uses": 12})
