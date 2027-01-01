@@ -1,9 +1,14 @@
+import asyncio
 import json
 import time
 import unittest
 import zlib
 
+from types import SimpleNamespace
+from unittest import mock
+
 from discord_http.gateway.client import GatewayClient
+from discord_http.gateway.object import PlayingStatus
 from discord_http.gateway.shard import GatewayRatelimiter, Shard, Status
 
 
@@ -80,12 +85,15 @@ class TestStatus(unittest.TestCase):
         status._last_send = 1.0
         self.assertEqual(status.ping, 0.0)
 
-    def test_ping_is_recv_minus_send_when_resumable(self) -> None:
+    def test_ping_is_the_latency_once_there_is_one(self) -> None:
         status = Status(shard_id=0)
         status.session_id = "abc"
         status._last_send = 1.0
         status._last_recv = 3.5
-        self.assertEqual(status.ping, 2.5)
+        self.assertEqual(status.ping, 0.0)
+
+        status.latency = 0.2
+        self.assertEqual(status.ping, 0.2)
 
     def test_is_zombied_false_before_any_heartbeat_sent(self) -> None:
         status = Status(shard_id=0)
@@ -132,16 +140,25 @@ class TestStatus(unittest.TestCase):
         payload = status.get_payload()
         self.assertEqual(payload["d"], 42)
 
-    def test_ack_computes_latency_from_last_send(self) -> None:
+    def test_ack_computes_latency_from_the_heartbeat(self) -> None:
+        """ Anything sent between the heartbeat and its ACK used to make the latency look better. """
         status = Status(shard_id=0)
-        status._last_send = time.perf_counter() - 0.05
+        status._last_heartbeat = time.perf_counter() - 2
+        status.update_send()
         status.ack(ignore_warning=True)
-        self.assertGreater(status.latency, 0.0)
+        self.assertGreaterEqual(status.latency, 2.0)
         self.assertLess(status.latency, 5.0)
+
+    def test_unexpected_ack_has_no_latency(self) -> None:
+        status = Status(shard_id=0)
+        status._last_ack = 0.0
+        status.ack()
+        self.assertEqual(status.latency, float("inf"))
+        self.assertGreater(status._last_ack, 0.0)
 
     def test_ack_warns_on_high_latency_unless_ignored(self) -> None:
         status = Status(shard_id=0)
-        status._last_send = time.perf_counter() - 15
+        status._last_heartbeat = time.perf_counter() - 15
         with self.assertLogs("discord_http", level="WARNING"):
             status.ack()
 
@@ -209,6 +226,8 @@ class FakeGatewayBot:
         self.gateway_capabilities = None
         self.playing_status = None
         self.guild_ready_timeout = 5
+        self.gateway = None
+        self.cache = SimpleNamespace(guilds=[])
 
     def has_any_dispatch(self, _name) -> bool:
         return False
@@ -311,6 +330,108 @@ class TestShardZlibStream(unittest.IsolatedAsyncioTestCase):
         # Stream context carries over into the next single-frame message
         await shard.received_message(self._frame(compressor, 8))
         self.assertEqual(self.seen, [7, 8])
+
+
+class TestIdentifyPacing(unittest.IsolatedAsyncioTestCase):
+    """ Only the launch used to be paced, shards that lost their sessions together all identified at once. """
+
+    def setUp(self) -> None:
+        patcher = mock.patch("discord_http.gateway.client._IDENTIFY_EVERY", 0.2)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    async def _identify_all(self, client: GatewayClient, shard_ids: list[int]) -> list[float]:
+        start = time.monotonic()
+
+        async def one(shard_id: int) -> float:
+            await client._wait_to_identify(shard_id)
+            return time.monotonic() - start
+
+        return sorted(await asyncio.gather(*(one(i) for i in shard_ids)))
+
+    async def test_without_max_concurrency_they_go_one_at_a_time(self) -> None:
+        times = await self._identify_all(GatewayClient(bot=FakeBot(), shard_count=3), [0, 1, 2])
+        self.assertLess(times[0], 0.1)
+        self.assertGreaterEqual(times[1], 0.18)
+        self.assertGreaterEqual(times[2], 0.38)
+
+    async def test_buckets_do_not_wait_for_each_other(self) -> None:
+        client = GatewayClient(bot=FakeBot(), shard_count=4, max_concurrency=2)
+        times = await self._identify_all(client, [0, 1, 2, 3])
+        self.assertLess(times[1], 0.1)
+        self.assertGreaterEqual(times[2], 0.18)
+
+    async def test_single_shard_never_waits(self) -> None:
+        times = await self._identify_all(GatewayClient(bot=FakeBot(), shard_count=1), [0, 0, 0])
+        self.assertLess(times[2], 0.1)
+
+    async def test_slow_connection_pushes_the_next_one_back(self) -> None:
+        client = GatewayClient(bot=FakeBot(), shard_count=2)
+        await client._wait_to_identify(0)
+        start = time.monotonic()
+        waiting = asyncio.ensure_future(client._wait_to_identify(1))
+        await asyncio.sleep(0.1)
+        client._mark_identify(0)
+        await waiting
+        self.assertGreaterEqual(time.monotonic() - start, 0.28)
+
+    async def test_cancelled_wait_lets_the_next_one_through(self) -> None:
+        client = GatewayClient(bot=FakeBot(), shard_count=3)
+        await client._wait_to_identify(0)
+        waiting = asyncio.ensure_future(client._wait_to_identify(1))
+        await asyncio.sleep(0.01)
+        waiting.cancel()
+        await asyncio.wait_for(client._wait_to_identify(2), timeout=1)
+
+    async def test_launching_waits_before_the_identify_timeout_starts(self) -> None:
+        client = GatewayClient(bot=mock.Mock(), shard_count=2)
+        client._mark_identify(0)
+        connected: list[float] = []
+
+        def connect(*, paced: bool = False) -> None:
+            self.assertTrue(paced)
+            connected.append(time.monotonic())
+
+        shard = SimpleNamespace(connect=connect, _connection=asyncio.Future(), _identified=asyncio.Event())
+        shard._identified.set()
+        start = time.monotonic()
+        with mock.patch("discord_http.gateway.client.Shard", return_value=shard):
+            await client._launch_shard(1)
+
+        self.assertGreaterEqual(connected[0] - start, 0.18)
+        self.assertIs(client.get_shard(1), shard)
+
+    async def test_only_a_shard_without_a_session_waits(self) -> None:
+        bot = FakeGatewayBot()
+        bot.gateway = SimpleNamespace(_wait_to_identify=mock.AsyncMock(side_effect=asyncio.CancelledError))
+        bot.state._default_headers = {"User-Agent": "test"}
+        shard = Shard(bot=bot, intents=None, shard_id=3, api_version=10)
+
+        with self.assertRaises(asyncio.CancelledError):
+            await shard._socket_manager()
+        bot.gateway._wait_to_identify.assert_awaited_once_with(3)
+
+        shard.status.session_id = "session"
+        shard.session = SimpleNamespace(ws_connect=mock.Mock(side_effect=asyncio.CancelledError))
+        with self.assertRaises(asyncio.CancelledError):
+            await shard._socket_manager()
+        bot.gateway._wait_to_identify.assert_awaited_once()
+
+
+class TestGatewayClientPresence(unittest.IsolatedAsyncioTestCase):
+    async def test_one_dead_shard_does_not_stop_the_others(self) -> None:
+        bot = FakeBot()
+        client = GatewayClient(bot=bot, shard_count=2)
+        dead = SimpleNamespace(shard_id=0, change_presence=mock.AsyncMock(side_effect=ConnectionResetError))
+        alive = SimpleNamespace(shard_id=1, change_presence=mock.AsyncMock())
+        client._GatewayClient__shards.update({0: dead, 1: alive})
+
+        status = PlayingStatus(name="hi")
+        with self.assertLogs("discord_http", level="WARNING"):
+            await client.change_presence(status)
+
+        alive.change_presence.assert_awaited_once_with(status)
+        self.assertIs(bot.playing_status, status)
 
 
 if __name__ == "__main__":

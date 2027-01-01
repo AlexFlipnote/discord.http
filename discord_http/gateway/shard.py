@@ -188,7 +188,7 @@ class Status:
         """ The gateway URL for the shard. """
 
         self.latency: float = float("inf")
-        """ The latency of the shard, in seconds. """
+        """ Seconds between the last heartbeat and its acknowledgement, infinite before the first one. """
 
         now = time.perf_counter()
         self._last_ack: float = now
@@ -198,10 +198,10 @@ class Status:
 
     @property
     def ping(self) -> float:
-        """ The round-trip latency between the last send and receive, or 0.0 if not connected. """
-        if not self.can_resume():
+        """ Same as `latency`, but 0.0 if not connected or no heartbeat has been acknowledged yet. """
+        if not self.can_resume() or self.latency == float("inf"):
             return 0.0
-        return self._last_recv - self._last_send
+        return self.latency
 
     def reset(self) -> None:
         """ Resets the shard status, clearing the session and sequence. """
@@ -226,6 +226,19 @@ class Status:
         if self._last_heartbeat is None:
             return False
         return self._last_ack < self._last_heartbeat
+
+    def next_heartbeat_in(self, interval: float) -> float:
+        """
+        Returns the number of seconds until the next heartbeat is due, 0.0 or less if it already is.
+
+        Parameters
+        ----------
+        interval
+            The heartbeat interval in seconds
+        """
+        if self._last_heartbeat is None:
+            return 0.0
+        return interval - (time.perf_counter() - self._last_heartbeat)
 
     def reset_heartbeat(self) -> None:
         """ Clears heartbeat/ack tracking, used when a new physical connection is established. """
@@ -282,7 +295,11 @@ class Status:
         """
         ack_time = time.perf_counter()
         self._last_ack = ack_time
-        self.latency = ack_time - self._last_send
+
+        if self._last_heartbeat is None:
+            return
+
+        self.latency = ack_time - self._last_heartbeat
 
         if (
             self.latency > 10 and
@@ -352,7 +369,7 @@ class Shard:
         self._ready_task: asyncio.Task | None = None
         self._guild_ready_timeout: float = float(bot.guild_ready_timeout)
         self._expected_guild_count: int = 0
-        self._guild_create_queue: "asyncio.Queue[Guild | PartialGuild]" = asyncio.Queue()
+        self._guild_create_queue: "asyncio.Queue[tuple[Guild | PartialGuild, str]]" = asyncio.Queue()
         self._ratelimiter: GatewayRatelimiter = GatewayRatelimiter(shard_id)
 
         self._connection = None
@@ -509,7 +526,17 @@ class Shard:
         code = code or 1000
         self._close_code = code
         self._should_kill = kill
-        await self.ws.close(code=code)
+        try:
+            if self.ws is not None:
+                await self.ws.close(code=code)
+        finally:
+            # It might be asleep between reconnects, closing a dead socket won't stop that
+            if (
+                kill and
+                self._connection is not None and
+                self._connection is not asyncio.current_task()
+            ):
+                self._connection.cancel()
 
     async def received_message(self, raw_msg: str | bytes) -> None:
         """
@@ -582,6 +609,8 @@ class Shard:
 
                     else:
                         _log.debug(f"Shard {self.shard_id} identifying...")
+                        if self.bot.gateway is not None:
+                            self.bot.gateway._mark_identify(self.shard_id)
                         await self.send_message(PayloadType.identify)
 
                 case PayloadType.invalidate_session:
@@ -607,7 +636,9 @@ class Shard:
                 self._replaying = False
                 self.status.update_sequence(msg["s"])
                 self.status.update_ready_data(data)
-                self._expected_guild_count = len(data.get("guilds") or [])
+                guilds = data.get("guilds") or []
+                self._forget_missing_guilds({int(g["id"]) for g in guilds})
+                self._expected_guild_count = len(guilds)
                 self._identified.set()
                 self._was_ready = True
                 self._reconnect_attempts = 0
@@ -749,7 +780,8 @@ class Shard:
         self,
         guild_id: Snowflake | int,
         *,
-        wait: bool = False
+        wait: bool = False,
+        timeout: float | None = None
     ) -> asyncio.Future[list["Member"]]:
         ...
 
@@ -758,7 +790,8 @@ class Shard:
         self,
         guild_id: Snowflake | int,
         *,
-        wait: bool = True
+        wait: bool = True,
+        timeout: float | None = None
     ) -> list["Member"]:
         ...
 
@@ -766,7 +799,8 @@ class Shard:
         self,
         guild_id: Snowflake | int,
         *,
-        wait: bool = True
+        wait: bool = True,
+        timeout: float | None = None
     ) -> list["Member"] | asyncio.Future[list["Member"]]:
         """
         Chunks the guild.
@@ -777,16 +811,29 @@ class Shard:
             The guild id to chunk
         wait
             Whether to wait for the chunk to be ready or not
+        timeout
+            How many seconds Discord gets to send every member,
+            by default 30 seconds or more depending on the size of the guild
 
         Returns
         -------
             The chunk of members
+
+        Raises
+        ------
+        TimeoutError
+            If Discord did not send every member in time, raised by the future if `wait` is `False`
         """
         chunker = GuildMembersChunk(
             state=self.bot.state, guild_id=int(guild_id),
             cache=True, collect=False
         )
-        self.parser._chunk_requests[chunker.nonce] = chunker
+        requests = self.parser._chunk_requests
+        requests[chunker.nonce] = chunker
+
+        if timeout is None:
+            guild = self.bot.cache.get_guild(int(guild_id))
+            timeout = max(30.0, self._chunk_timeout(guild) if guild else 0.0)
 
         try:
             await self.send_guild_members_chunk(
@@ -795,16 +842,33 @@ class Shard:
                 limit=0,
                 nonce=chunker.nonce
             )
-        except Exception:
-            self.parser._chunk_requests.pop(chunker.nonce, None)
+        except BaseException:
+            requests.pop(chunker.nonce, None)
             raise
 
         if wait:
             try:
-                return await chunker.wait()
+                return await asyncio.wait_for(chunker.wait(), timeout=timeout)
+            except TimeoutError:
+                _log.warning(f"Timed out while waiting for guild members chunk (guild_id={int(guild_id)})")
+                raise
             finally:
-                self.parser._chunk_requests.pop(chunker.nonce, None)
-        return chunker.get_future()
+                requests.pop(chunker.nonce, None)
+
+        future = chunker.get_future()
+        timer = self.bot.loop.call_later(
+            timeout, chunker.fail,
+            TimeoutError(f"Timed out while waiting for guild members chunk (guild_id={int(guild_id)})")
+        )
+
+        def _forget(done: asyncio.Future) -> None:
+            timer.cancel()
+            requests.pop(chunker.nonce, None)
+            if not done.cancelled():
+                done.exception()  # Or asyncio complains about it never being retrieved
+
+        future.add_done_callback(_forget)
+        return future
 
     def _dispatch_close_reason(
         self,
@@ -824,8 +888,11 @@ class Shard:
         else:
             _log.warning(reason)
 
-    async def _socket_manager(self) -> None:
+    async def _socket_manager(self, *, paced: bool = False) -> None:
         try:
+            if not paced and not self.status.can_resume() and self.bot.gateway is not None:
+                await self.bot.gateway._wait_to_identify(self.shard_id)
+
             keep_waiting: bool = True
             self._reset_buffer()
             self._ratelimiter.reset()
@@ -839,34 +906,28 @@ class Shard:
                 compress=0,
             ) as ws:
                 self.ws = ws
+                self._close_code = None
                 self.status.reset_heartbeat()
 
                 try:
                     while keep_waiting:
-                        if (
-                            not self.status._last_heartbeat or
-                            time.perf_counter() - self.status._last_heartbeat > self._heartbeat_interval
-                        ):
+                        if self.status.next_heartbeat_in(self._heartbeat_interval) <= 0:
                             if self.status.is_zombied():
                                 raise ConnectionAbortedError(
                                     f"Shard {self.shard_id} did not receive a heartbeat ACK, connection is zombied"
                                 )
 
-                            _log.debug(f"Shard {self.shard_id} heartbeat from if-case")
+                            _log.debug(f"Shard {self.shard_id} sending heartbeat")
                             await self.send_message(PayloadType.heartbeat)
 
                         try:
-                            evt = await self.ws.receive(timeout=self._heartbeat_interval)
+                            # aiohttp reads a timeout of 0 as "wait forever", because why not
+                            evt = await self.ws.receive(timeout=max(
+                                self.status.next_heartbeat_in(self._heartbeat_interval), 0.01
+                            ))
 
                         except TimeoutError:
-                            if self.status.is_zombied():
-                                raise ConnectionAbortedError(
-                                    f"Shard {self.shard_id} did not receive a heartbeat ACK, connection is zombied"
-                                )
-
-                            # No event received, send in case..
-                            _log.debug(f"Shard {self.shard_id} heartbeat from except-case")
-                            await self.send_message(PayloadType.heartbeat)
+                            continue
 
                         except asyncio.CancelledError:
                             await self.ws.ping()
@@ -878,7 +939,8 @@ class Shard:
                                     await self.received_message(evt.data)
 
                                 case WSMsgType.CLOSE | WSMsgType.CLOSED | WSMsgType.CLOSING:
-                                    self._close_code = evt.data
+                                    if evt.data is not None:
+                                        self._close_code = evt.data
                                     raise ConnectionAbortedError(
                                         f"Shard {self.shard_id} received close frame with code {evt.data}"
                                     )
@@ -905,6 +967,15 @@ class Shard:
 
                     _log.debug(f"Shard {self.shard_id} error", exc_info=e)
 
+                    if self._close_code is None:
+                        self._close_code = ws.close_code or 4000
+
+                    # aiohttp would say goodbye with 1000, and then Discord throws the whole session away
+                    try:
+                        await asyncio.wait_for(ws.close(code=4000), timeout=1.0)
+                    except Exception as close_error:
+                        _log.debug(f"Shard {self.shard_id} did not close cleanly", exc_info=close_error)
+
                     if self._can_handle_close():
                         self._reset_buffer()
                         self._dispatch_close_reason(
@@ -914,8 +985,9 @@ class Shard:
                         )
 
                     else:  # Something went wrong, reset the instance
+                        was_normal = self._was_normal_close()  # The reset forgets the close code
                         self._reset_instance()
-                        if self._was_normal_close():
+                        if was_normal:
                             # Possibly Discord closed the connection due to load balancing
                             self._dispatch_close_reason(
                                 f"Shard {self.shard_id} closed, attempting new connection due to normal close.",
@@ -1017,6 +1089,8 @@ class Shard:
                 f"Timed out while waiting for guild members chunk "
                 f"(guild_id={guild.id}, timeout={timeout})"
             )
+        except Exception as e:
+            _log.warning(f"Could not chunk guild members (guild_id={guild.id}): {e!r}")
 
         self._send_dispatch(event_name, guild)
 
@@ -1030,13 +1104,14 @@ class Shard:
         The timeout is only a fallback for a guild stuck unavailable.
         """
         loop_start = time.perf_counter()
+        received = 0
+        chunk_time = 0.0
 
         try:
             states: list[tuple[Guild | PartialGuild, asyncio.Future[list[Member]]]] = []
-            received = 0
             while received < self._expected_guild_count:
                 try:
-                    parsed_guild = await asyncio.wait_for(
+                    parsed_guild, _ = await asyncio.wait_for(
                         self._guild_create_queue.get(),
                         timeout=self._guild_ready_timeout
                     )
@@ -1046,25 +1121,34 @@ class Shard:
                     received += 1
 
                     if self._guild_needs_chunking(parsed_guild):
-                        future = await self.chunk_guild(parsed_guild.id, wait=False)
-                        states.append((parsed_guild, future))
+                        try:
+                            future = await self.chunk_guild(parsed_guild.id, wait=False)
+                        except Exception as e:
+                            _log.warning(f"Could not chunk guild members (guild_id={parsed_guild.id}): {e!r}")
+                        else:
+                            states.append((parsed_guild, future))
 
             chunk_start = time.perf_counter()
             for guild, future in states:
                 timeout = self._chunk_timeout(guild)
 
-                if not future.done():
-                    try:
-                        await asyncio.wait_for(future, timeout=timeout)
-                    except TimeoutError:
-                        _log.warning(
-                            f"Timed out while waiting for guild members chunk "
-                            f"(guild_id={guild.id}, timeout={timeout})"
-                        )
+                try:
+                    await asyncio.wait_for(future, timeout=timeout)
+                except TimeoutError:
+                    _log.warning(
+                        f"Timed out while waiting for guild members chunk "
+                        f"(guild_id={guild.id}, timeout={timeout})"
+                    )
+                except Exception as e:
+                    _log.warning(f"Could not chunk guild members (guild_id={guild.id}): {e!r}")
+
             chunk_time = time.perf_counter() - chunk_start
 
         except asyncio.CancelledError:
             return
+
+        except Exception as e:
+            _log.error(f"Shard {self.shard_id} failed to sync its guilds", exc_info=e)
 
         total_time = time.perf_counter() - loop_start
         _log.debug(
@@ -1074,7 +1158,6 @@ class Shard:
         )
 
         self._ready.set()
-        self.parser._chunk_requests.clear()
 
         if self.bot.has_any_dispatch("shard_ready"):
             self.bot.dispatch(
@@ -1086,6 +1169,16 @@ class Shard:
             )
         else:
             _log.info(f"Shard {self.shard_id} ready")
+
+        while not self._guild_create_queue.empty():
+            self._announce_guild(*self._guild_create_queue.get_nowait())
+
+    def _forget_missing_guilds(self, guild_ids: set[int]) -> None:
+        """ Drop the guilds the bot left while disconnected, as Discord never sends GUILD_DELETE for those. """
+        shard_count = int(self.shard_count or 1)
+        for guild in self.bot.cache.guilds:
+            if (guild.id >> 22) % shard_count == self.shard_id and guild.id not in guild_ids:
+                self._parse_guild_delete({"id": guild.id})
 
     async def wait_until_ready(self) -> None:
         """ Waits until the shard is ready. """
@@ -1171,9 +1264,13 @@ class Shard:
             event_name = "guild_create"
 
         if not self._ready.is_set():
-            self._guild_create_queue.put_nowait(guild)
+            self._guild_create_queue.put_nowait((guild, event_name))
             return
 
+        self._announce_guild(guild, event_name)
+
+    def _announce_guild(self, guild: "Guild | PartialGuild", event_name: str) -> None:
+        """ Dispatch a guild that arrived after the shard was ready, chunking its members first if needed. """
         if self._guild_needs_chunking(guild):
             task = asyncio.create_task(
                 self._chunk_and_dispatch(guild, event_name),
@@ -1237,8 +1334,15 @@ class Shard:
         if self.bot.has_any_dispatch("guild_members_chunk"):
             self._send_dispatch("guild_members_chunk", *result)
 
-    def connect(self) -> None:
-        """ Connect the websocket. """
+    def connect(self, *, paced: bool = False) -> None:
+        """
+        Connect the websocket.
+
+        Parameters
+        ----------
+        paced
+            Whether the shard already waited for its turn to identify
+        """
         current_task = asyncio.current_task()
         if (
             self._connection is not None and
@@ -1246,7 +1350,7 @@ class Shard:
             not self._connection.done()
         ):
             self._connection.cancel()
-        self._connection = asyncio.ensure_future(self._socket_manager())
+        self._connection = asyncio.ensure_future(self._socket_manager(paced=paced))
 
     async def change_presence(self, status: PlayingStatus) -> None:
         """
@@ -1258,6 +1362,7 @@ class Shard:
             The status to change to.
         """
         _log.debug(f"Changing presence in Shard {self.shard_id} to {status}")
+        self.playing_status = status
         await self.send_message({
             "op": int(PayloadType.presence),
             "d": status.to_dict()

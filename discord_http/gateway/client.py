@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import operator
+import time
 
 from aiohttp import web
 from collections.abc import Coroutine
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
     from .flags import GatewayCacheFlags, Intents
 
 _log = logging.getLogger("discord_http")
+_IDENTIFY_EVERY = 5.0
 
 __all__ = (
     "GatewayClient",
@@ -61,9 +63,11 @@ class GatewayClient:
         """ A list of shard IDs to launch, or `None` to launch all shards from 0 to `shard_count - 1`. """
 
         self.max_concurrency: int | None = max_concurrency
-        """ The maximum number of shards to launch concurrently, or `None` to launch all shards at once. """
+        """ The number of shards that may identify every 5 seconds, or `None` for one at a time. """
 
         self.__shards: dict[int, Shard] = {}
+        self._identify_locks: dict[int, asyncio.Lock] = {}
+        self._last_identify: dict[int, float] = {}
 
         self.bot.backend.router.add_get(
             "/shards",
@@ -94,8 +98,16 @@ class GatewayClient:
         status
             The status to change to.
         """
-        for shard in self.__shards.values():
-            await shard.change_presence(status)
+        self.bot.playing_status = status
+
+        for shard in list(self.__shards.values()):
+            try:
+                await shard.change_presence(status)
+            except Exception as e:
+                _log.warning(
+                    f"Could not change the presence of Shard {shard.shard_id}, "
+                    f"it will be used the next time it identifies: {e!r}"
+                )
 
     async def request_soundboard_sounds(self, *guild_ids: "Snowflake | int") -> None:
         """
@@ -169,6 +181,34 @@ class GatewayClient:
             r.response["session_start_limit"]["max_concurrency"]
         )
 
+    def _identify_bucket(self, shard_id: int) -> int:
+        return shard_id % (self.max_concurrency or 1)
+
+    def _mark_identify(self, shard_id: int) -> None:
+        self._last_identify[self._identify_bucket(shard_id)] = time.monotonic()
+
+    async def _wait_to_identify(self, shard_id: int) -> None:
+        """
+        Waits until it is the shard's turn to identify, Discord rejects the session if it is too early.
+
+        Parameters
+        ----------
+        shard_id
+            The shard ID that is about to identify
+        """
+        if self.shard_count == 1:
+            return
+
+        bucket = self._identify_bucket(shard_id)
+        async with self._identify_locks.setdefault(bucket, asyncio.Lock()):
+            # Check again after sleeping, the shard before us might have been slow to identify
+            while bucket in self._last_identify and (
+                delay := self._last_identify[bucket] + _IDENTIFY_EVERY - time.monotonic()
+            ) > 0:
+                await asyncio.sleep(delay)
+
+            self._mark_identify(shard_id)
+
     async def _launch_shard(self, shard_id: int) -> None:
         """
         Individual shard launching.
@@ -182,6 +222,8 @@ class GatewayClient:
         while True:
             shard = None
             try:
+                await self._wait_to_identify(shard_id)
+
                 shard = Shard(
                     bot=self.bot,
                     intents=self.intents,
@@ -192,7 +234,7 @@ class GatewayClient:
                     debug_events=self.bot.debug_events
                 )
 
-                shard.connect()
+                shard.connect(paced=True)
                 if (connection := shard._connection) is None:
                     raise RuntimeError(f"Shard {shard_id} connection was not established")
 
