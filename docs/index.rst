@@ -27,6 +27,8 @@ Getting started
 Visit :doc:`pages/getting_started` page and get yourself familiar using the library.
 This tutorial should give you a good head-start on the library and how to use it.
 
+Already have a bot in discord.py? :doc:`pages/migrating` shows what is different here.
+
 You can also visit :doc:`pages/api` if you already know what you're doing
 or wish to simply look up something.
 
@@ -55,6 +57,7 @@ Automatically generated documentation index for your convenience:
   :hidden:
 
   pages/getting_started
+  pages/migrating
   pages/api
   pages/events
   pages/gateway

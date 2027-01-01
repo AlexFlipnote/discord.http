@@ -45,6 +45,51 @@ Don't like the default behaviour, you can simply change it by doing the followin
 Instead of then showing the default JSON value in there, it will then instead return ``HTTP 405: Method not allowed``.
 
 
+.. _error-messages:
+
+Error messages
+--------------
+When a check, permission or cooldown refuses a command, button, select or modal,
+the user gets an ephemeral message that says why. Any other error only shows Discord's own failure message.
+
+Overwrite ``error_messages`` to change that, and return ``None`` for errors you do not want to show:
+
+.. code-block:: python
+
+  from discord_http import CheckFailed, Client, CommandOnCooldown, Context, DiscordHTTP, MessageResponse
+
+  class CustomBackend(DiscordHTTP):
+      def error_messages(self, ctx: Context, e: Exception) -> MessageResponse | None:
+          if isinstance(e, CommandOnCooldown):
+              return ctx.response.send_message(f"Slow down, {e.retry_after:.0f}s left", ephemeral=True)
+          if isinstance(e, CheckFailed):
+              return ctx.response.send_message(str(e), ephemeral=True)
+          return ctx.response.send_message("Something broke, sorry!", ephemeral=True)
+
+  client = Client(token="Your bot token here")
+  client.set_backend(cls=CustomBackend)
+
+``ctx.command`` is ``None`` for buttons, selects and modals. Call ``set_backend()`` before adding your own paths,
+as it replaces the whole server.
+
+Size limit
+----------
+Interactions and webhook events over 2 MiB are refused with ``HTTP 413``.
+Files are never part of them, so Discord should not come close. If it does, you get a warning in the log
+and can raise ``max_body_size``:
+
+.. code-block:: python
+
+  from discord_http import Client, DiscordHTTP
+
+  class CustomBackend(DiscordHTTP):
+      max_body_size = 5 * 1024 * 1024  # In bytes
+
+  client = Client(token="Your bot token here")
+  client.set_backend(cls=CustomBackend)
+
+The paths you add yourself are not affected by this.
+
 Adding paths
 ------------
 A very simplified example of how you can add your own paths to the server.

@@ -1,6 +1,6 @@
 from discord_http import (
     Client, Context, View,
-    SeparatorComponent, MessageFlags,
+    SeparatorComponent,
     SectionComponent, ThumbnailComponent, Member,
     AllowedMentions, DiscordTimestamp
 )
@@ -29,11 +29,12 @@ async def profile(ctx: Context):
 
     if isinstance(ctx.user, Member):
         pretty_roles = "".join([g.mention for g in ctx.user.roles])
+        joined = DiscordTimestamp(ctx.user.joined_at) if ctx.user.joined_at else "Unknown"
         split = SeparatorComponent(divider=True)
         guild_data = SectionComponent(
             "## Guild details\n"
             f"Nickname: {ctx.user.nick or 'None'}\n"
-            f"Joined: {DiscordTimestamp(ctx.user.joined_at)}\n"
+            f"Joined: {joined}\n"
             f"Roles ({len(ctx.user.roles)}): {pretty_roles}\n",
             accessory=ThumbnailComponent(
                 ctx.user.display_avatar
@@ -45,7 +46,6 @@ async def profile(ctx: Context):
 
     return ctx.response.send_message(
         view=view,
-        flags=MessageFlags.is_components_v2,
         allowed_mentions=AllowedMentions.none()
     )
 
@@ -78,7 +78,7 @@ async def demo_conversation(ctx: Context):
     view.add_item(split)
     view.add_item(bot)
 
-    return ctx.response.send_message(view=view, flags=MessageFlags.is_components_v2)
+    return ctx.response.send_message(view=view)
 
 
 client.start(host="127.0.0.1", port=8080)

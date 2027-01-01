@@ -42,6 +42,7 @@ html_theme_options = {
         ("Events", "pages/events"),
     ],
     "nav_more": [
+        ("Coming from discord.py", "pages/migrating"),
         ("Gateway", "pages/gateway"),
         ("HTTP backend", "pages/backend"),
         ("Style guide", "pages/format"),

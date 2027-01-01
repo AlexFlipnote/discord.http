@@ -10,7 +10,7 @@ An HTTP-first Python library for Discord bots, running on HTTP interactions, the
 - Supports guild and user installs, fully type-hinted and kept in sync with the Discord API.
 - Voice support, play and receive audio with Discord's end-to-end encryption (DAVE) built in.
 - Small, deliberate dependency set, every dependency has to earn its place.
-- Familiar API for anyone coming from [discord.py](https://github.com/Rapptz/discord.py), so there is little to relearn.
+- Familiar if you come from [discord.py](https://github.com/Rapptz/discord.py), the [migration guide](https://discordhttp.org/pages/migrating.html) shows what is different.
 
 ## Requirements
 - Python 3.11 to 3.14
@@ -129,6 +129,7 @@ Automated tests use Python's built-in `unittest` module, run them from the proje
 
 ## Resources
 - [Library documentation](https://discordhttp.org)
+- [Coming from discord.py](https://discordhttp.org/pages/migrating.html)
 - [Discord API documentation](https://docs.discord.com/developers/intro)
 - [Discord server](https://discord.gg/yqb7vATbjH)
 - [discord.http Bot example](https://github.com/AlexFlipnote/discord_bot.py)
