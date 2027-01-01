@@ -130,6 +130,10 @@ class Client:
     voice_reconnect_max_delay: float
         The maximum delay, in seconds, for the voice reconnect exponential
         backoff, if not provided, it will use `30.0`.
+    shutdown_timeout: float
+        How many seconds commands and their `call_after` get to finish when the bot is stopped,
+        before they are cancelled, if not provided, it will use `8.0`. Use `0` to not wait at all.
+        Docker kills a container after 10 seconds by default, so raise its limit too if you go higher.
     """
     def __init__(
         self,
@@ -158,7 +162,8 @@ class Client:
         debug_events: bool = False,
         voice_reconnect_attempts: int = 5,
         voice_reconnect_base: float = 1.0,
-        voice_reconnect_max_delay: float = 30.0
+        voice_reconnect_max_delay: float = 30.0,
+        shutdown_timeout: float = 8.0
     ):
         self._raw_boot_time: float = time.perf_counter()
 
@@ -178,6 +183,8 @@ class Client:
         self._after_invoke: tuple[Callable, bool] | None = None
         self._waiting_listeners: dict[str, list[tuple[asyncio.Future, Callable]]] = {}
         self._background_tasks: set[asyncio.Task] = set()
+        self._interaction_tasks: set[asyncio.Task] = set()
+        self._shutdown_deadline: float | None = None
         self._voice_clients: dict[int, "VoiceClient"] = {}
 
         self._global_cmd_checks: list[tuple[utils.NamedCallable, bool]] = []
@@ -229,6 +236,11 @@ class Client:
             raise ValueError("voice_reconnect_max_delay must be > 0")
         self.voice_reconnect_max_delay: float = voice_reconnect_max_delay
         """ The maximum delay, in seconds, for the voice reconnect exponential backoff. """
+
+        if shutdown_timeout < 0:
+            raise ValueError("shutdown_timeout must be >= 0")
+        self.shutdown_timeout: float = shutdown_timeout
+        """ How many seconds running commands get to finish when the bot is stopped. """
 
         self.playing_status: "PlayingStatus | None" = playing_status
         """ The playing status used when connecting to the gateway, if any. """
@@ -307,11 +319,33 @@ class Client:
     def _cleanup_task(self, task: asyncio.Task) -> None:
         """ A helper function to clean up asyncio tasks properly. """
         self._background_tasks.discard(task)
+        self._interaction_tasks.discard(task)
         try:
             if not task.cancelled() and task.exception():
                 _log.error(f"Task failed: {task.get_name()}", exc_info=task.exception())
         except Exception:
             pass
+
+    def _create_interaction_task(self, coro: Coroutine, *, name: str) -> asyncio.Task:
+        """
+        Runs part of an interaction in the background, a shutdown waits for it unlike other tasks.
+
+        Parameters
+        ----------
+        coro
+            The coroutine to run
+        name
+            The name of the task, logged if a shutdown has to wait for it
+
+        Returns
+        -------
+            The task that was created
+        """
+        task: asyncio.Task = self.loop.create_task(coro, name=name)
+        self._background_tasks.add(task)
+        self._interaction_tasks.add(task)
+        task.add_done_callback(self._cleanup_task)
+        return task
 
     def get_voice_client(self, guild_id: int) -> "VoiceClient | None":
         """
@@ -513,16 +547,46 @@ class Client:
         replayed
             Whether the interaction was replayed by Discord after a resume
         """
-        task: asyncio.Task = self.loop.create_task(
+        if self._shutdown_deadline is not None:
+            _log.debug("Ignored a gateway interaction, the bot is shutting down")
+            return
+
+        self._create_interaction_task(
             self.backend.handle_gateway_interaction(data, replayed=replayed),
-            name=f"discord.http/gateway/interaction:{data.get('id')}"
+            name=f"discord.http/gateway/{self.backend._interaction_label(data)}"
         )
-        self._background_tasks.add(task)
-        task.add_done_callback(self._cleanup_task)
+
+    async def _begin_shutdown(self, _: web.Application | None = None) -> None:
+        """ Starts the clock of `shutdown_timeout`, shared by the HTTP server and the background work. """
+        if self._shutdown_deadline is None:
+            self._shutdown_deadline = self.loop.time() + self.shutdown_timeout
+
+    async def _drain_interactions(self) -> None:
+        """ Lets interactions that are still running finish, until the shutdown deadline. """
+        await self._begin_shutdown()
+
+        def pending() -> str:
+            names = sorted(task.get_name() for task in self._interaction_tasks)
+            more = ", ..." if len(names) > 10 else ""
+            return f"{len(names)} running interaction task(s): {', '.join(names[:10])}{more}"
+
+        if self._interaction_tasks and self.shutdown_timeout:
+            _log.info(f"Shutting down, waiting up to {self.shutdown_timeout:g}s for {pending()}")
+
+            for storage in list(self._view_storage.values()):
+                self._create_interaction_task(storage._end_wait(), name="discord.http/view:end_wait")
+
+        while self._interaction_tasks and (remaining := self._shutdown_deadline - self.loop.time()) > 0:
+            await asyncio.wait(self._interaction_tasks, timeout=remaining)
+
+        if self._interaction_tasks:
+            _log.warning(f"Shutting down without waiting any longer, cancelled {pending()}")
 
     async def __cleanup(self, _: web.Application | None = None) -> None:
         """ Called when the bot is shutting down. """
         _log.debug("Shutting down discord.http...")
+
+        await self._drain_interactions()
 
         if self.gateway:
             _log.debug("Shutting down discord.http/gateway...")
@@ -534,6 +598,8 @@ class Client:
             await asyncio.gather(*self._background_tasks, return_exceptions=True)
 
         await self.state.http._close_session()
+
+        self._shutdown_deadline = None
 
     def _update_command_ids(self, data: dict) -> None:
         for g in data:
@@ -924,6 +990,7 @@ class Client:
             return
 
         self.backend.on_startup.append(self._prepare_bot)
+        self.backend.on_shutdown.append(self._begin_shutdown)
         self.backend.on_cleanup.append(self.__cleanup)
         self.backend.start(host=host, port=port)
 

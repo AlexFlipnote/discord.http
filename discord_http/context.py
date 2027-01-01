@@ -1,7 +1,6 @@
 import asyncio
 import inspect
 import logging
-import time
 
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
@@ -262,12 +261,10 @@ class InteractionResponse:
             # Create the event now, the backend only tracks the response flush when it exists
             self._parent._ensure_response_sent_event()
 
-            task = self._parent.bot.loop.create_task(
+            self._parent.bot._create_interaction_task(
                 self._parent._background_task_manager(call_after),
-                name=f"discord.http/call_after:{int(time.time())}"
+                name=f"discord.http/call_after:{getattr(call_after, '__qualname__', call_after)}"
             )
-            self._parent.bot._background_tasks.add(task)
-            task.add_done_callback(self._parent.bot._cleanup_task)
 
     def pong(self) -> dict:
         """ Only used to acknowledge a ping from Discord Developer portal Interaction URL. """
@@ -804,7 +801,9 @@ class Context:
         try:
             try:
                 # Give Discord enough time to close their connection
-                await asyncio.wait_for(self._ensure_response_sent_event().wait(), timeout=5.0)
+                # Not wait_for(), Python 3.11 can swallow the cancel and then we never shut down
+                async with asyncio.timeout(5.0):
+                    await self._ensure_response_sent_event().wait()
             except TimeoutError:
                 self._ensure_response_sent_event().set()
                 _log.error(

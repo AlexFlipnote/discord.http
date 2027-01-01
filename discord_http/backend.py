@@ -1,4 +1,6 @@
+import asyncio
 import copy
+import hashlib
 import logging
 import orjson
 import time
@@ -12,7 +14,7 @@ from aiohttp import MultipartWriter, web
 from aiohttp.http_exceptions import BadHttpMessage
 from aiohttp.web_exceptions import (
     HTTPUnauthorized, HTTPBadRequest,
-    HTTPInternalServerError
+    HTTPInternalServerError, HTTPRequestEntityTooLarge
 )
 
 from . import utils
@@ -27,6 +29,8 @@ if TYPE_CHECKING:
 
 InteractionResult = BaseResponse | dict | web.Response
 _INTERACTION_RESPONSE_TIMEOUT = 3.0
+_BODY_READ_TIMEOUT = 5.0  # Discord hangs up after 3 seconds, anyone slower is not Discord
+_WEBHOOK_EVENT_MEMORY = 900.0  # Discord retries an event for up to 10 minutes
 _PING_TYPE = int(InteractionType.ping)  # Converted once, the enum is compared on every interaction
 
 _log = logging.getLogger(__name__)
@@ -55,6 +59,14 @@ class DiscordHTTP(web.Application):
     A request older than this is refused even with a valid signature, so a
     captured request can't be sent again later. The default leaves plenty of
     room for a drifting system clock, `None` turns the check off.
+    """
+
+    max_body_size: int = 2 * 1024 * 1024
+    """
+    The largest request body accepted from Discord, in bytes.
+
+    Only used for interactions and webhook events, paths you add yourself
+    keep the limit of the aiohttp application.
     """
 
     def __init__(self, *, client: "Client"):
@@ -88,6 +100,9 @@ class DiscordHTTP(web.Application):
         self._seen_interactions: set[int] = set()
         self._seen_interactions_expiry: deque[tuple[float, int]] = deque()
         self._stale_warned_at: float | None = None
+        self._oversized_warned_at: float | None = None
+
+        self._seen_webhook_events: dict[bytes, float] = {}
 
         # Silence aiohttp access logs
         logging.getLogger("aiohttp.server").setLevel(logging.ERROR)
@@ -125,8 +140,16 @@ class DiscordHTTP(web.Application):
         if len(signature) != 128 or not timestamp.isascii() or not timestamp.isdigit():
             raise HTTPUnauthorized(text="invalid request signature")
 
+        if (request.content_length or 0) > self.max_body_size:
+            self._warn_oversized()
+            raise HTTPRequestEntityTooLarge(self.max_body_size)
+
+        # Chunked bodies never say how big they are, and aiohttp has no public way to limit one request
+        request._client_max_size = self.max_body_size
+
         try:
-            data = await request.read()
+            async with asyncio.timeout(_BODY_READ_TIMEOUT):
+                data = await request.read()
             self.verify_key.verify(
                 bytes.fromhex(signature),
                 timestamp.encode() + data
@@ -134,6 +157,9 @@ class DiscordHTTP(web.Application):
         except InvalidSignature as e:
             _log.debug("Invalid request signature, rejecting request", exc_info=e)
             raise HTTPUnauthorized(text="invalid request signature")
+        except HTTPRequestEntityTooLarge:
+            self._warn_oversized()
+            raise
         except Exception as e:
             _log.debug("Failed to read request body for signature verification", exc_info=e)
             raise HTTPBadRequest(text="invalid request body")
@@ -150,6 +176,45 @@ class DiscordHTTP(web.Application):
                         "If every interaction is refused, check the system clock (NTP)"
                     )
                 raise HTTPUnauthorized(text="request timestamp is too old")
+
+    def _warn_oversized(self) -> None:
+        """ Warns about a refused body, only now and then since anyone can send one. """
+        now = time.monotonic()
+        if self._oversized_warned_at is None or now - self._oversized_warned_at > 300:
+            self._oversized_warned_at = now
+            _log.warning(
+                f"Refused a request with a body over {self.max_body_size:,} bytes. "
+                "If it came from Discord, raise max_body_size on the backend"
+            )
+
+    def _is_repeated_event(self, body: bytes) -> bool:
+        """
+        Whether a webhook event was already received, remembers it if not.
+
+        Discord sends an event again when our answer was late or got lost.
+
+        Parameters
+        ----------
+        body
+            The verified body of the request
+
+        Returns
+        -------
+            Whether the event was already received
+        """
+        now = time.monotonic()
+        for digest, expires in list(self._seen_webhook_events.items()):
+            if expires > now:
+                break
+            del self._seen_webhook_events[digest]
+
+        # Not the signature, a retry might be signed again
+        digest = hashlib.blake2b(body, digest_size=16).digest()
+        if digest in self._seen_webhook_events:
+            return True
+
+        self._seen_webhook_events[digest] = now + _WEBHOOK_EVENT_MEMORY
+        return False
 
     def _reject_replay(self, data: dict) -> None:
         """
@@ -264,12 +329,10 @@ class DiscordHTTP(web.Application):
             func, is_coro = self.bot._after_invoke
             await func(ctx) if is_coro else func(ctx)
 
-        task = self.bot.loop.create_task(
+        self.bot._create_interaction_task(
             _run_background(),
             name=f"discord.http/global-after-invoke:{int(time.time())}"
         )
-        self.bot._background_tasks.add(task)
-        task.add_done_callback(self.bot._cleanup_task)
 
     async def _handle_application_command(
         self,
@@ -440,9 +503,64 @@ class DiscordHTTP(web.Application):
         if result is None:
             return self.jsonify({"error": "invalid request body"}, status=400)
 
+        elapsed = time.perf_counter() - received_at
+        if elapsed > _INTERACTION_RESPONSE_TIMEOUT and not isinstance(result, EmptyResponse):
+            self._warn_too_slow(data, elapsed)
+
         response: web.Response = self._to_http_response(result)
         self._attach_tracking(response, context)
         return response
+
+    @staticmethod
+    def _interaction_label(data: dict) -> str:
+        """
+        A short name for an interaction, like `command settings language`.
+
+        Parameters
+        ----------
+        data
+            The raw interaction payload
+
+        Returns
+        -------
+            The name to use in logs
+        """
+        inner: dict = data.get("data") or {}
+        if "name" not in inner:
+            return f"interaction {inner.get('custom_id')}"
+
+        names: list[str] = [inner["name"]]
+        options: list[dict] = inner.get("options") or []
+        while options and options[0].get("type") in (
+            int(CommandOptionType.sub_command),
+            int(CommandOptionType.sub_command_group)
+        ):
+            names.append(options[0]["name"])
+            options = options[0].get("options") or []
+
+        is_autocomplete = data.get("type") == int(InteractionType.application_command_autocomplete)
+        return f"{'autocomplete' if is_autocomplete else 'command'} {' '.join(names)}"
+
+    def _warn_too_slow(self, data: dict, elapsed: float) -> None:
+        """
+        Warns that Discord already gave up on an interaction, since nothing else shows it.
+
+        Parameters
+        ----------
+        data
+            The raw interaction payload
+        elapsed
+            How many seconds it took to get a response
+        """
+        advice = (
+            "Autocomplete can't be deferred, so it has to be faster"
+            if data.get("type") == int(InteractionType.application_command_autocomplete) else
+            "Return ctx.response.defer(call_after=...) and do the slow part in there"
+        )
+        _log.warning(
+            f"The {self._interaction_label(data)} took {elapsed:.2f}s to respond, "
+            f"but Discord only waits {_INTERACTION_RESPONSE_TIMEOUT:.0f}s. {advice}"
+        )
 
     async def _run_interaction(
         self,
@@ -638,10 +756,18 @@ class DiscordHTTP(web.Application):
         # Validate signature
         await self._validate_request(request)
 
+        body = await request.read()
         try:
-            data = orjson.loads(await request.read())
+            data = orjson.loads(body)
         except Exception:
             return self.jsonify({"error": "invalid json"}, status=400)
+
+        if not isinstance(data, dict):
+            return self.jsonify({"error": "invalid json"}, status=400)
+
+        if self._is_repeated_event(body):
+            _log.debug("Ignoring a webhook event that was already received")
+            return web.Response(status=204, content_type="application/json")
 
         if self.debug_events and self.bot.has_any_dispatch("raw_webhook_event"):
             self.bot.dispatch("raw_webhook_event", copy.deepcopy(data))
@@ -932,7 +1058,8 @@ class DiscordHTTP(web.Application):
                 port=port,
                 print=lambda *_, **__: None,
                 loop=self.bot.loop,
-                backlog=self.bot.max_pending_connections
+                backlog=self.bot.max_pending_connections,
+                shutdown_timeout=max(self.bot.shutdown_timeout / 2, 0.01)
             )
         except KeyboardInterrupt:
             pass
