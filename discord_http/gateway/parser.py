@@ -138,11 +138,19 @@ class GuildMembersChunk:
 
             if GatewayCacheFlags.members in self._cache_level:
                 for m in members:
+                    if (
+                        m.presence is None and
+                        (old := guild._cache_members.get(m.id)) is not None
+                    ):
+                        m.presence = old.presence
                     guild._cache_members[m.id] = m
 
             elif GatewayCacheFlags.partial_members in self._cache_level:
                 for m in members:
-                    guild._cache_members[m.id] = self._state.cache._to_partial_member(m)
+                    if (old := guild._cache_members.get(m.id)) is None:
+                        guild._cache_members[m.id] = self._state.cache._to_partial_member(m)
+                    elif m.presence is not None:
+                        old._update_presence(m.presence)
 
     async def wait(self) -> list["Member"]:
         """ Waits for the chunk to be ready. """
@@ -552,7 +560,7 @@ class Parser:
                     self.bot.get_partial_member(int(g["user"]["id"]), guild_id)
                     for g in data.get("members", [])
                 ]
-                self._apply_chunk_presences(guild_id, partial_members, data)
+                self._apply_chunk_presences(partial_members, data)
                 self._process_chunk_request(guild_id, nonce, partial_members, completed)
                 return _NOT_DISPATCHED
 
@@ -563,7 +571,7 @@ class Parser:
             for g in data.get("members", [])
         ]
 
-        self._apply_chunk_presences(guild_id, members, data)
+        self._apply_chunk_presences(members, data)
         self._process_chunk_request(guild_id, nonce, members, completed)
 
         if not has_listener:
@@ -580,25 +588,13 @@ class Parser:
 
     def _apply_chunk_presences(
         self,
-        guild_id: int,
         members: "list[Member] | list[PartialMember]",
         data: dict
     ) -> None:
         if not members or not (presences := data.get("presences")):
             return
 
-        temp_dict = {m.id: m for m in members}
-        for g in presences:
-            user_id = int(g["user"]["id"])
-            if not (find_member := temp_dict.get(user_id)):
-                continue
-
-            find_member._update_presence(Presence(
-                state=self.bot.state,
-                data=g,
-                user_id=user_id,
-                guild_id=guild_id
-            ))
+        self.bot.cache._apply_presences({m.id: m for m in members}, presences)
 
     def rate_limited(self, data: dict) -> tuple[GatewayRateLimited]:
         """
@@ -1303,7 +1299,16 @@ class Parser:
         -------
             The thread list sync payload.
         """
-        return (ThreadListSyncPayload(state=self.bot.state, data=data),)
+        payload = ThreadListSyncPayload(state=self.bot.state, data=data)
+
+        # Missing means the whole guild, an empty list means no channels, not confusing at all
+        self.bot.cache.sync_threads(
+            payload.guild_id,
+            data["threads"],
+            channel_ids=payload.channel_ids if data.get("channel_ids") is not None else None
+        )
+
+        return (payload,)
 
     def thread_member_update(self, data: dict) -> tuple[PartialThreadMember]:
         """

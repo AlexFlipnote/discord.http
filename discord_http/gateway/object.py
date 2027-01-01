@@ -104,25 +104,24 @@ class PlayingStatus:
         payload = {
             "afk": False,
             "since": self.since,
-            "status": str(self.status),
-            "activities": [{}]
+            "status": str(self.status if self.status is not None else StatusType.online),
+            "activities": []
         }
 
-        if self.url:
-            payload["activities"][0]["url"] = self.url
-
-        if self.type is not None:
-            payload["activities"][0]["type"] = int(self.type)
-
         if self.name is not None:
-            payload["activities"][0]["name"] = self.name
+            activity: dict[str, str | int] = {
+                "name": self.name,
+                # Fallback to playing if no type is provided but name is
+                "type": int(self.type if self.type is not None else ActivityType.playing)
+            }
+
+            if self.url:
+                activity["url"] = self.url
 
             if self.type is ActivityType.custom:
-                payload["activities"][0]["state"] = self.name
+                activity["state"] = self.name
 
-            elif self.type is None:
-                # Fallback to playing if no type is provided but name is
-                payload["activities"][0]["type"] = int(ActivityType.playing)
+            payload["activities"].append(activity)
 
         return payload
 
@@ -212,8 +211,8 @@ class Presence:
     """
 
     __slots__ = (
+        "_activities",
         "_state",
-        "activities",
         "desktop",
         "guild_id",
         "mobile",
@@ -241,11 +240,10 @@ class Presence:
         self.status: StatusType = StatusType[data["status"]]
         """ The status of the presence update. """
 
-        self.activities: list[Activity] = [
+        self._activities: tuple[Activity, ...] = tuple([
             Activity(state=self._state, data=g)
             for g in data.get("activities", [])
-        ]
-        """ The activities of the presence update. """
+        ])
 
         self.desktop: StatusType | None = None
         """ The desktop status of the presence update, if applicable. """
@@ -261,7 +259,7 @@ class Presence:
     def __repr__(self) -> str:
         return (
             f"<Presence user_id={self.user_id} "
-            f"guild_id={self.guild_id} activities={len(self.activities)}>"
+            f"guild_id={self.guild_id} activities={len(self._activities)}>"
         )
 
     def _from_data(self, data: dict) -> None:
@@ -276,6 +274,11 @@ class Presence:
 
         if web := client_status.get("web", None):
             self.web = StatusType[web]
+
+    @property
+    def activities(self) -> list[Activity]:
+        """ The activities of the presence update. """
+        return list(self._activities)
 
     @property
     def guild(self) -> "Guild | PartialGuild":

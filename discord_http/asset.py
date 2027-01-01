@@ -382,7 +382,7 @@ class Asset:
     ) -> Self:
         url = f"{cls.BASE}/app-assets/{activity_id}/{image}.png"
         if image.startswith("mp:"):
-            url = f"{cls.PROXY}/{image}"
+            url = f"{cls.PROXY}/{image.removeprefix('mp:')}"
 
         return cls(
             state=state,

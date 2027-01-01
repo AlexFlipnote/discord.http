@@ -431,5 +431,149 @@ class TestChannelInfo(unittest.TestCase):
         self.assertIsNone(channels[1].voice_start_time)
 
 
+class TestGuildCreatePresences(unittest.TestCase):
+    """ Presences in GUILD_CREATE used to be ignored, so everyone had none until they changed status. """
+
+    def _create(self, flags) -> Guild:
+        bot = FakeBot(cache_flags=GatewayCacheFlags.guilds | flags)
+        (guild,) = Parser(bot=bot).guild_create(_guild_data(
+            members=[_member_data(5), _member_data(6)],
+            presences=[
+                {"user": {"id": "5"}, "status": "idle", "activities": []},
+                {"user": {"id": "7"}, "status": "dnd", "activities": []},
+            ],
+        ))
+        return guild
+
+    def test_full_and_partial_members_get_theirs(self) -> None:
+        for members in (GatewayCacheFlags.members, GatewayCacheFlags.partial_members):
+            guild = self._create(members | GatewayCacheFlags.presences)
+            self.assertEqual(guild._cache_members[5].presence.status, StatusType.idle)
+            self.assertIsNone(guild._cache_members[6].presence)
+            self.assertNotIn(7, guild._cache_members)
+
+    def test_ignored_without_the_flag(self) -> None:
+        self.assertIsNone(self._create(GatewayCacheFlags.members)._cache_members[5].presence)
+
+
+class TestChunkKeepsPresences(unittest.IsolatedAsyncioTestCase):
+    """ A member chunk used to replace the cached members and forget their presences. """
+
+    async def _chunk(self, members_flag, presences: list | None = None) -> tuple[PartialMember, PartialMember]:
+        bot = FakeBot(cache_flags=GatewayCacheFlags.guilds | GatewayCacheFlags.presences | members_flag)
+        bot.loop = asyncio.get_running_loop()
+        parser = Parser(bot=bot)
+        (guild,) = parser.guild_create(_guild_data(members=[_member_data(5)]))
+        parser.presence_update(_presence_data())
+        before = guild._cache_members[5]
+
+        req = GuildMembersChunk(state=bot.state, guild_id=1, cache=True, collect=False)
+        parser._chunk_requests[req.nonce] = req
+        data = {"guild_id": "1", "nonce": req.nonce, "members": [_member_data(5, nick="new")]}
+        if presences is not None:
+            data["presences"] = presences
+        parser.guild_members_chunk(data)
+        return before, guild._cache_members[5]
+
+    async def test_full_member_is_refreshed_but_keeps_it(self) -> None:
+        before, after = await self._chunk(GatewayCacheFlags.members)
+        self.assertIsNotNone(after.presence)
+        self.assertIs(after.presence, before.presence)
+        self.assertEqual(after.nick, "new")
+
+    async def test_partial_member_is_left_alone(self) -> None:
+        before, after = await self._chunk(GatewayCacheFlags.partial_members)
+        self.assertIs(after, before)
+        self.assertIsNotNone(after.presence)
+
+    async def test_presence_in_the_chunk_wins(self) -> None:
+        for flag in (GatewayCacheFlags.members, GatewayCacheFlags.partial_members):
+            _, after = await self._chunk(flag, presences=[_presence_data(status="dnd")])
+            self.assertEqual(after.presence.status, StatusType.dnd)
+
+
+class TestThreadListSync(unittest.TestCase):
+    """ THREAD_LIST_SYNC used to leave the thread cache as it was. """
+
+    def _sync(self, flag, **data) -> dict:
+        bot = FakeBot(cache_flags=GatewayCacheFlags.guilds | flag)
+        parser = Parser(bot=bot)
+        (guild,) = parser.guild_create(_guild_data(threads=[
+            self._thread(30, 20), self._thread(40, 21)
+        ]))
+        (payload,) = parser.thread_list_sync({"guild_id": "1", "members": [], **data})
+        self.assertEqual(payload.channel_ids, [int(c) for c in data.get("channel_ids", [])])
+        return guild._cache_threads
+
+    def _thread(self, thread_id: int, parent_id: int) -> dict:
+        return {
+            "id": str(thread_id), "type": 11, "guild_id": "1", "name": "t",
+            "parent_id": str(parent_id), "thread_metadata": {},
+        }
+
+    def test_only_replaces_the_synced_channels(self) -> None:
+        for flag in (GatewayCacheFlags.threads, GatewayCacheFlags.partial_threads):
+            threads = self._sync(flag, channel_ids=["20"], threads=[self._thread(31, 20)])
+            self.assertEqual(set(threads), {31, 40})
+            self.assertEqual(threads[31].parent_id, 20)
+
+    def test_no_channel_ids_means_the_whole_guild(self) -> None:
+        threads = self._sync(GatewayCacheFlags.threads, threads=[self._thread(31, 20)])
+        self.assertEqual(set(threads), {31})
+
+    def test_empty_channel_ids_means_no_channels(self) -> None:
+        threads = self._sync(GatewayCacheFlags.threads, channel_ids=[], threads=[])
+        self.assertEqual(set(threads), {30, 40})
+
+    def test_nothing_is_stored_without_the_flag(self) -> None:
+        self.assertEqual(self._sync(GatewayCacheFlags.channels, threads=[self._thread(31, 20)]), {})
+
+
+class TestActivityAssetsWithoutApplication(unittest.TestCase):
+    """ Assets used to be dropped when the activity had no application, which is every Spotify one. """
+
+    def _assets(self, flags=None, **assets):
+        return Activity(state=FakeBot(cache_flags=flags).state, data={
+            "type": 2, "name": "Spotify", "created_at": 1, "assets": assets,
+        }).assets
+
+    def test_spotify_cover_and_album(self) -> None:
+        for flags in (None, GatewayCacheFlags.presences):
+            assets = self._assets(flags, large_image="spotify:ab67", large_text="Album")
+            self.assertEqual(assets.large_text, "Album")
+            self.assertEqual(assets.large_image.url, "https://i.scdn.co/image/ab67")
+            self.assertIsNone(assets.small_image)
+
+    def test_plain_key_needs_an_application(self) -> None:
+        assets = self._assets(large_image="123", small_image="mp:external/a.png")
+        self.assertIsNone(assets.large_image)
+        self.assertEqual(assets.small_image.url, "https://media.discordapp.net/external/a.png")
+
+    def test_equal_assets_share_the_application_id(self) -> None:
+        bot = FakeBot(cache_flags=GatewayCacheFlags.presences)
+        first, second = (Activity(state=bot.state, data={
+            "type": 0, "name": "x", "created_at": 1, "application_id": "175928847299117063",
+            "assets": {"large_image": "1"},
+        }) for _ in range(2))
+        self.assertIs(first.application_id, second.application_id)
+
+
+class TestUnreadablePresence(unittest.TestCase):
+    def test_only_that_presence_is_lost(self) -> None:
+        bot = FakeBot(cache_flags=GatewayCacheFlags.guilds | GatewayCacheFlags.members
+                      | GatewayCacheFlags.presences | GatewayCacheFlags.roles)
+        bad, good = _presence_data(user_id=5), _presence_data(user_id=6)
+        bad["status"] = "brand_new_status"
+        (guild,) = Parser(bot=bot).guild_create(_guild_data(
+            members=[_member_data(5), _member_data(6)],
+            presences=[bad, good],
+            roles=[{"id": "1", "name": "r", "permissions": "0", "position": 0, "color": 0,
+                    "hoist": False, "managed": False, "mentionable": False, "flags": 0}],
+        ))
+        self.assertIsNone(guild.get_member(5).presence)
+        self.assertIsNotNone(guild.get_member(6).presence)
+        self.assertEqual(len(guild.roles), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

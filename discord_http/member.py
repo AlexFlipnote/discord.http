@@ -77,6 +77,8 @@ class PartialMember(Snowflake):
         return self._state.bot.get_partial_user(self.id)
 
     def _update_presence(self, obj: "Presence | None") -> None:
+        if obj is not None:
+            obj.user_id, obj.guild_id = self.id, self.guild_id
         self.presence = obj
 
     @property
@@ -480,6 +482,8 @@ class _MemberExtra(NamedTuple):
     avatar_decoration: dict | None
     name_style: dict | None
     nameplate: dict | None
+    pending: bool | None
+    permissions: int | None
 
 
 class Member(PartialMember):
@@ -488,11 +492,9 @@ class Member(PartialMember):
     __slots__ = (
         "_extra",
         "_raw_flags",
-        "_raw_permissions",
         "_raw_timestamps",
         "_user",
         "nick",
-        "pending",
         "role_ids",
     )
 
@@ -513,15 +515,10 @@ class Member(PartialMember):
 
         self._user: User = real_user
 
-        self._raw_permissions: int | None = utils.get_int(data, "permissions")
-
         self.role_ids: tuple[int, ...] = state.cache.intern_role_ids(guild.id, data["roles"])
         """ The role IDs of the member. """
 
         self._raw_flags: int = data["flags"]
-
-        self.pending: bool = data.get("pending", False)
-        """ Whether the member is pending or not. """
 
         self.nick: str | None = data.get("nick")
         """ The nickname of the member, if available. """
@@ -553,6 +550,8 @@ class Member(PartialMember):
             get("avatar_decoration_data"),
             get("display_name_styles"),
             (get("collectibles") or _NO_COLLECTIBLES).get("nameplate"),
+            get("pending"),
+            utils.get_int(data, "permissions"),
         )
         self._extra: _MemberExtra | None = _MemberExtra._make(extra) if any(extra) else None
 
@@ -566,10 +565,8 @@ class Member(PartialMember):
             The raw member data, including the user
         """
         self._user = self._state.bot.create_user_from_data(data["user"])
-        self._raw_permissions = utils.get_int(data, "permissions")
         self.role_ids = self._state.cache.intern_role_ids(self.guild_id, data["roles"])
         self._raw_flags = data["flags"]
-        self.pending = data.get("pending", False)
         self.nick = data.get("nick")
         self._from_data(data)
 
@@ -577,6 +574,15 @@ class Member(PartialMember):
     def flags(self) -> GuildMemberFlags:
         """ The flags of the member. """
         return GuildMemberFlags(self._raw_flags)
+
+    @property
+    def _raw_permissions(self) -> int | None:
+        return self._extra.permissions if self._extra else None
+
+    @property
+    def pending(self) -> bool:
+        """ Whether the member is pending or not. """
+        return bool(self._extra and self._extra.pending)
 
     @property
     def avatar(self) -> Asset | None:
@@ -726,9 +732,7 @@ class Member(PartialMember):
 
         Will always be `Permissions.none()` if used in `Member.fetch()`
         """
-        if self._raw_permissions is None:
-            return Permissions(0)
-        return Permissions(self._raw_permissions)
+        return Permissions(self._raw_permissions or 0)
 
     def has_permissions(self, *args: str) -> bool:
         """

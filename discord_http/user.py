@@ -476,6 +476,9 @@ class _UserExtra(NamedTuple):
     nameplate: dict | None
     name_style: dict | None
     primary_guild: dict | None
+    discriminator: str | None
+    system: bool | None
+    verified: bool | None
 
 
 class User(PartialUser):
@@ -487,11 +490,8 @@ class User(PartialUser):
         "_raw_avatar",
         "_raw_public_flags",
         "bot",
-        "discriminator",
         "global_name",
         "name",
-        "system",
-        "verified",
     )
 
     def __init__(
@@ -508,18 +508,6 @@ class User(PartialUser):
 
         self.bot: bool = get("bot", False)
         """ Whether the user is a bot. """
-
-        self.system: bool = get("system", False)
-        """ Whether the user is a system user. """
-
-        self.verified: bool = get("verified", False)
-        """ Whether the user is verified (usually for bots). """
-
-        # This section is ONLY here because bots still have a discriminator,
-        # everyone else gets "0" which is shown as None instead
-        discriminator: str | None = get("discriminator")
-        self.discriminator: str | None = discriminator if discriminator != "0" else None
-        """ The discriminator of the user, if any. """
 
         self.global_name: str | None = get("global_name") or None
         """ The global name of the user, if any. """
@@ -544,6 +532,10 @@ class User(PartialUser):
         self._raw_avatar: str | None = get("avatar")
         self._raw_public_flags: int | None = get("public_flags")
 
+        # This section is ONLY here because bots still have a discriminator,
+        # everyone else gets "0" which is shown as None instead
+        discriminator: str | None = get("discriminator")
+
         # Checked as a plain tuple first, most users have none of these
         extra = (
             get("banner"),
@@ -553,6 +545,9 @@ class User(PartialUser):
             (get("collectibles") or _NO_COLLECTIBLES).get("nameplate"),
             get("display_name_styles"),
             get("primary_guild"),
+            discriminator if discriminator != "0" else None,
+            get("system"),
+            get("verified"),
         )
         self._extra: _UserExtra | None = _UserExtra._make(extra) if any(extra) else None
 
@@ -569,14 +564,23 @@ class User(PartialUser):
 
         self.name = data["username"]
         self.bot = get("bot", False)
-        self.system = get("system", False)
-        self.verified = get("verified", False)
-
-        discriminator: str | None = get("discriminator")
-        self.discriminator = discriminator if discriminator != "0" else None
-
         self.global_name = get("global_name") or None
         self._from_data(data)
+
+    @property
+    def discriminator(self) -> str | None:
+        """ The discriminator of the user, if any. """
+        return self._extra.discriminator if self._extra else None
+
+    @property
+    def system(self) -> bool:
+        """ Whether the user is a system user. """
+        return bool(self._extra and self._extra.system)
+
+    @property
+    def verified(self) -> bool:
+        """ Whether the user is verified (usually for bots). """
+        return bool(self._extra and self._extra.verified)
 
     @property
     def avatar(self) -> Asset | None:

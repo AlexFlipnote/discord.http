@@ -2,7 +2,7 @@ import asyncio
 import sys
 
 from base64 import b64encode
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, NamedTuple, ClassVar, Literal, Any, get_args
@@ -91,6 +91,11 @@ SearchHasType = Literal[
 SearchEmbedType = Literal[
     "image", "video", "gif", "sound", "article"
 ]
+
+
+def _by_id(objects: Iterable[Any]) -> dict[int, Any]:
+    """ Key objects by their own ID, parsing it again from the payload would store every ID twice. """
+    return {obj.id: obj for obj in objects}
 
 
 @dataclass
@@ -1287,23 +1292,23 @@ class PartialGuild(Snowflake):
 
         if "channels" in data:
             if GatewayCacheFlags.channels in flags:
-                self._cache_channels = {
-                    int(g["id"]): BaseChannel.from_dict(
+                self._cache_channels = _by_id(
+                    BaseChannel.from_dict(
                         state=self._state,
                         data=g,
                         guild_id=guild_id
                     )
                     for g in data["channels"]
-                }
+                )
             elif GatewayCacheFlags.partial_channels in flags:
-                self._cache_channels = {
-                    int(g["id"]): self._state.bot.get_partial_channel(
+                self._cache_channels = _by_id(
+                    self._state.bot.get_partial_channel(
                         int(g["id"]),
                         guild_id=guild_id,
                         parent_id=utils.get_int(g, "parent_id")
                     )
                     for g in data["channels"]
-                }
+                )
 
         if "members" in data:
             if GatewayCacheFlags.members in flags:
@@ -1313,13 +1318,13 @@ class PartialGuild(Snowflake):
                     member = create_member(g, guild=self)
                     self._cache_members[member.id] = member
             elif GatewayCacheFlags.partial_members in flags:
-                self._cache_members = {
-                    int(g["user"]["id"]): self._state.bot.get_partial_member(
+                self._cache_members = _by_id(
+                    self._state.bot.get_partial_member(
                         g["user"]["id"],
                         guild_id=guild_id
                     )
                     for g in data["members"]
-                }
+                )
             else:
                 # Still cache the only member which is the bot
                 cache = self._state.bot.cache
@@ -1331,86 +1336,89 @@ class PartialGuild(Snowflake):
                     cache._dedupe_user(member)
                     self._cache_members[member.id] = member
 
+        if GatewayCacheFlags.presences in flags and (presences := data.get("presences")):
+            self._state.bot.cache._apply_presences(self._cache_members, presences)
+
         if "roles" in data:
             if GatewayCacheFlags.roles in flags:
-                self._cache_roles = {
-                    int(g["id"]): self._state.bot.create_role_from_data(g, guild=self)
+                self._cache_roles = _by_id(
+                    self._state.bot.create_role_from_data(g, guild=self)
                     for g in data["roles"]
-                }
+                )
             elif GatewayCacheFlags.partial_roles in flags:
-                self._cache_roles = {
-                    int(g["id"]): self._state.bot.get_partial_role(
+                self._cache_roles = _by_id(
+                    self._state.bot.get_partial_role(
                         int(g["id"]), guild_id
                     )
                     for g in data["roles"]
-                }
+                )
             else:
                 self._cache_roles = {}
 
         if "emojis" in data:
             if GatewayCacheFlags.emojis in flags:
-                self._cache_emojis = {
-                    int(g["id"]): self._state.bot.create_emoji_from_data(g, guild=self)
+                self._cache_emojis = _by_id(
+                    self._state.bot.create_emoji_from_data(g, guild=self)
                     for g in data["emojis"]
-                }
+                )
             elif GatewayCacheFlags.partial_emojis in flags:
-                self._cache_emojis = {
-                    int(g["id"]): self._state.bot.get_partial_emoji(
+                self._cache_emojis = _by_id(
+                    self._state.bot.get_partial_emoji(
                         int(g["id"]), guild_id=guild_id
                     )
                     for g in data["emojis"]
-                }
+                )
             else:
                 self._cache_emojis = {}
 
         if "stickers" in data:
             if GatewayCacheFlags.stickers in flags:
-                self._cache_stickers = {
-                    int(g["id"]): self._state.bot.create_sticker_from_data(g, guild=self)
+                self._cache_stickers = _by_id(
+                    self._state.bot.create_sticker_from_data(g, guild=self)
                     for g in data["stickers"]
-                }
+                )
             elif GatewayCacheFlags.partial_stickers in flags:
-                self._cache_stickers = {
-                    int(g["id"]): self._state.bot.get_partial_sticker(
+                self._cache_stickers = _by_id(
+                    self._state.bot.get_partial_sticker(
                         int(g["id"]), guild_id=guild_id
                     )
                     for g in data["stickers"]
-                }
+                )
             else:
                 self._cache_stickers = {}
 
         if "threads" in data:
             if GatewayCacheFlags.threads in flags:
-                self._cache_threads = {
-                    int(g["id"]): BaseChannel.from_dict(
+                self._cache_threads = _by_id(
+                    BaseChannel.from_dict(
                         state=self._state,
                         data=g,
                         guild_id=guild_id
                     )
                     for g in data["threads"]
-                }
+                )
             elif GatewayCacheFlags.partial_threads in flags:
-                self._cache_threads = {
-                    int(g["id"]): self._state.bot.get_partial_channel(
+                self._cache_threads = _by_id(
+                    self._state.bot.get_partial_channel(
                         int(g["id"]),
                         guild_id=guild_id,
                         parent_id=utils.get_int(g, "parent_id")
                     )
                     for g in data["threads"]
-                }
+                )
             else:
                 self._cache_threads = {}
 
         if "voice_states" in data:
             if GatewayCacheFlags.voice_states in flags:
-                self._cache_voice_states = {
-                    int(g["user_id"]): VoiceState(
+                self._cache_voice_states = _by_id(
+                    VoiceState(
                         state=self._state,
                         data=g,
                         guild_id=guild_id
                     )
                     for g in data["voice_states"]
-                }
+                )
 
                 if GatewayCacheFlags.members in flags:
                     from .member import Member  # Circular import
@@ -1422,14 +1430,14 @@ class PartialGuild(Snowflake):
                             vs._member_data = None
 
             elif GatewayCacheFlags.partial_voice_states in flags:
-                self._cache_voice_states = {
-                    int(g["user_id"]): self._state.bot.get_partial_voice_state(
+                self._cache_voice_states = _by_id(
+                    self._state.bot.get_partial_voice_state(
                         int(g["user_id"]),
                         guild_id=guild_id,
                         channel_id=int(g["channel_id"])
                     )
                     for g in data["voice_states"]
-                }
+                )
             else:
                 self._cache_voice_states = {}
 

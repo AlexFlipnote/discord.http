@@ -1,8 +1,9 @@
 import asyncio
+import logging
 import sys
 import weakref
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from ..channel import BaseChannel
 from ..guild import Guild, PartialGuild
@@ -11,9 +12,10 @@ from ..user import User
 from ..voice import VoiceState, PartialVoiceState
 
 from .flags import GatewayCacheFlags
+from .object import Presence
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Hashable, Mapping
 
     from ..channel import PartialChannel
     from ..client import Client
@@ -22,15 +24,19 @@ if TYPE_CHECKING:
     from ..sticker import Sticker
 
     from .activity import ActivityAssets
-    from .object import Presence
+
+_log = logging.getLogger(__name__)
 
 __all__ = (
     "Cache",
 )
 
+T = TypeVar("T")
+
 _SHARED_STATE_ATTR = "_state"
 _YIELD_EVERY = 2000
 _POOL_REBUILD_MIN = 1024
+_SHARED_POOL_MAX = 2048
 _IMMUTABLE_LEAF_TYPES = (str, bytes, int, float, bool, complex, type(None))
 _GUILD_CACHE_ATTRS = (
     "_cache_members",
@@ -55,6 +61,18 @@ def _iter_slots(cls: type) -> "Generator[str, None, None]":
             if name not in yielded:
                 yielded.add(name)
                 yield name
+
+
+def _share(pool: "dict[Hashable, T]", key: "Hashable", value: T) -> T:
+    """ Returns the value already pooled for the key, or pools this one. """
+    if (pooled := pool.get(key)) is not None:
+        return pooled
+
+    if len(pool) >= _SHARED_POOL_MAX:
+        pool.clear()
+
+    pool[key] = value
+    return value
 
 
 async def _deep_sizeof(
@@ -114,6 +132,8 @@ class Cache:
 
     __slots__ = (
         "__activity_assets_pool",
+        "__activity_name_pool",
+        "__cosmetic_pool",
         "__feature_pool",
         "__guilds",
         "__overwrite_pool_limits",
@@ -146,7 +166,10 @@ class Cache:
         # Per guild: one shared int object per role ID, and one shared tuple per role combination
         self.__role_int_pools: dict[int, dict[int, int]] = {}
         self.__role_tuple_pools: dict[int, dict[tuple[int, ...], tuple[int, ...]]] = {}
-        self.__feature_pool: dict[tuple[str, ...], tuple[str, ...]] = {}
+        # Only fill these through `_share`, or they grow forever
+        self.__activity_name_pool: "dict[Hashable, str]" = {}
+        self.__cosmetic_pool: "dict[Hashable, dict]" = {}
+        self.__feature_pool: "dict[Hashable, tuple[str, ...]]" = {}
         self.__overwrite_pools: dict[
             int, dict[tuple[tuple[int, int, int, int], ...], tuple[tuple[int, int, int, int], ...]]
         ] = {}
@@ -256,7 +279,23 @@ class Cache:
             return ()
 
         key = tuple(sorted(sys.intern(f) for f in raw_features))
-        return self.__feature_pool.setdefault(key, key)
+        return _share(self.__feature_pool, key, key)
+
+    def intern_activity_name(self, name: str) -> str:
+        """
+        Deduplicate an activity name against the other cached activities.
+
+        Parameters
+        ----------
+        name
+            The name of the activity
+
+        Returns
+        -------
+            The interned name
+        """
+        # Not sys.intern(), Python 3.13+ keeps those until the process dies
+        return _share(self.__activity_name_pool, name, name)
 
     def intern_overwrites(
         self,
@@ -404,11 +443,23 @@ class Cache:
         # Refreshed in place, instead of building a new user only to copy it into the cached one
         if (canonical := self.__users.get(int(data["id"]))) is not None:
             canonical._update_from_data(data)
+            self._share_cosmetics(canonical)
             return canonical
 
         user: User = User(state=self.bot.state, data=data)
+        self._share_cosmetics(user)
         self.__users[user.id] = user
         return user
+
+    def _share_cosmetics(self, user: "User") -> None:
+        """ Share the raw clan tag, avatar decoration, etc. with everyone else wearing the same one. """
+        if user._extra is None:
+            return
+
+        user._extra = user._extra._make([
+            _share(self.__cosmetic_pool, str(value), value) if type(value) is dict else value
+            for value in user._extra
+        ])
 
     def _dedupe_plain_user(self, user: "User") -> "User":
         """ Reuse or register the shared canonical `User` for this ID. """
@@ -704,6 +755,38 @@ class Cache:
 
         member._update_presence(presence)
 
+    def _apply_presences(
+        self,
+        members: "Mapping[int, Member | PartialMember]",
+        presences: list[dict]
+    ) -> None:
+        """
+        Attach raw presences to the members they belong to, skipping anyone unknown.
+
+        Parameters
+        ----------
+        members
+            The members by their ID
+        presences
+            The raw presences, as sent in GUILD_CREATE and GUILD_MEMBERS_CHUNK
+        """
+        for g in presences:
+            if (member := members.get(int(g["user"]["id"]))) is None:
+                continue
+
+            try:
+                presence = Presence(
+                    state=self.bot.state,
+                    data=g,
+                    user_id=member.id,
+                    guild_id=member.guild_id
+                )
+            except Exception as e:
+                _log.debug(f"Skipped the presence of {member.id}, it could not be read", exc_info=e)
+                continue
+
+            member._update_presence(presence)
+
     def get_channel(
         self,
         guild_id: int | None,
@@ -853,6 +936,46 @@ class Cache:
             return
 
         guild._cache_threads.pop(thread.id, None)
+
+    def sync_threads(
+        self,
+        guild_id: int,
+        threads: list[dict],
+        *,
+        channel_ids: list[int] | None = None
+    ) -> None:
+        """
+        Replace the cached threads of a guild with the active ones Discord just listed.
+
+        Parameters
+        ----------
+        guild_id
+            Guild ID to sync the threads of
+        threads
+            The raw data of every active thread in the synced channels
+        channel_ids
+            The parent channels being synced, or `None` for the whole guild
+        """
+        if self.cache_flags is None or not (
+            GatewayCacheFlags.threads in self.cache_flags or
+            GatewayCacheFlags.partial_threads in self.cache_flags
+        ):
+            return
+
+        guild = self.get_guild(guild_id)
+        if not guild:
+            return
+
+        if channel_ids is None:
+            guild._cache_threads = {}
+        else:
+            guild._cache_threads = {
+                k: v for k, v in guild._cache_threads.items()
+                if getattr(v, "parent_id", None) not in channel_ids
+            }
+
+        for g in threads:
+            self.add_thread(BaseChannel.from_dict(state=self.bot.state, data=g, guild_id=guild_id))
 
     def add_role(self, role: "Role | PartialRole") -> None:
         """

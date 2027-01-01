@@ -122,7 +122,7 @@ class TestFromActivityAssetMpRouting(unittest.TestCase):
     def test_mp_prefixed_image_routes_through_media_proxy(self) -> None:
         asset = Asset._from_activity_asset(FakeState(), 1, "mp:external/foo.png")
         self.assertTrue(asset.url.startswith(Asset.PROXY))
-        self.assertEqual(asset.url, f"{Asset.PROXY}/mp:external/foo.png")
+        self.assertEqual(asset.url, f"{Asset.PROXY}/external/foo.png")
 
     def test_non_mp_image_routes_through_cdn_app_assets(self) -> None:
         asset = Asset._from_activity_asset(FakeState(), 1, "abc123")

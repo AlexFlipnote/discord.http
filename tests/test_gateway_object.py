@@ -48,10 +48,14 @@ class TestPlayingStatusToDict(unittest.TestCase):
         payload = status.to_dict()
         self.assertEqual(payload["activities"][0]["type"], int(ActivityType.playing))
 
-    def test_no_name_produces_an_empty_activity(self) -> None:
-        status = PlayingStatus()
-        payload = status.to_dict()
-        self.assertEqual(payload["activities"], [{}])
+    def test_no_name_sends_no_activity(self) -> None:
+        """ An activity without a name is not valid, a type or status alone used to send one anyway. """
+        for status in (PlayingStatus(), PlayingStatus(status="dnd"), PlayingStatus(type="watching")):
+            self.assertEqual(status.to_dict()["activities"], [])
+
+    def test_status_defaults_to_online(self) -> None:
+        self.assertEqual(PlayingStatus(name="x").to_dict()["status"], "online")
+        self.assertEqual(PlayingStatus(name="x", status="dnd").to_dict()["status"], "dnd")
 
     def test_url_only_included_for_streaming(self) -> None:
         status = PlayingStatus(type="streaming", url="https://twitch.tv/x", name="Game")

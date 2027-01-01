@@ -1,5 +1,3 @@
-import sys
-
 from typing import TYPE_CHECKING
 from datetime import datetime
 
@@ -38,13 +36,13 @@ class ActivityAssets:
         self,
         *,
         state: "DiscordAPI",
-        application_id: int,
+        application_id: int | None,
         data: dict
     ):
         self._state = state
 
-        self.application_id: int = application_id
-        """ The ID of the application this activity belongs to. """
+        self.application_id: int | None = application_id
+        """ The ID of the application this activity belongs to, if any. """
 
         self.large_text: str | None = data.get("large_text")
         """ The text for the large image, if any. """
@@ -58,25 +56,31 @@ class ActivityAssets:
     @property
     def large_image(self) -> Asset | None:
         """ The large image asset of the activity, if any. """
-        if not self._raw_large_image:
-            return None
-
-        return Asset._from_activity_asset(
-            state=self._state,
-            activity_id=self.application_id,
-            image=self._raw_large_image
-        )
+        return self._get_image(self._raw_large_image)
 
     @property
     def small_image(self) -> Asset | None:
         """ The small image asset of the activity, if any. """
-        if not self._raw_small_image:
+        return self._get_image(self._raw_small_image)
+
+    def _get_image(self, image: str | None) -> Asset | None:
+        if not image:
+            return None
+
+        if image.startswith("spotify:"):
+            return Asset(
+                state=self._state,
+                url=f"https://i.scdn.co/image/{image.removeprefix('spotify:')}",
+                key=image
+            )
+
+        if self.application_id is None and not image.startswith("mp:"):
             return None
 
         return Asset._from_activity_asset(
             state=self._state,
-            activity_id=self.application_id,
-            image=self._raw_small_image
+            activity_id=self.application_id or 0,
+            image=image
         )
 
 
@@ -158,13 +162,13 @@ class Activity:
     """ Represents an activity. """
 
     __slots__ = (
+        "_raw_buttons",
         "_raw_created_at",
         "_raw_flags",
         "_raw_type",
         "_state",
         "application_id",
         "assets",
-        "buttons",
         "details",
         "emoji",
         "instance",
@@ -189,7 +193,7 @@ class Activity:
 
         name: str = data["name"]
         if (cache := state.cache) is not None and cache._presence_dedup_enabled:
-            name = sys.intern(name)
+            name = cache.intern_activity_name(name)
 
         self.name: str = name
         """ The name of the activity. """
@@ -234,8 +238,7 @@ class Activity:
 
         self._raw_flags: int = data.get("flags", 0)
 
-        self.buttons: list[str] = data.get("buttons", [])
-        """ The buttons of the activity, if any. """
+        self._raw_buttons: tuple[str, ...] = tuple(data.get("buttons") or ())
 
         self._from_data(data)
 
@@ -258,10 +261,7 @@ class Activity:
         if emoji := data.get("emoji"):
             self.emoji = EmojiParser.from_dict(emoji)
 
-        if (
-            (assets := data.get("assets")) and
-            self.application_id is not None
-        ):
+        if assets := data.get("assets"):
             built_assets = ActivityAssets(
                 state=self._state,
                 application_id=self.application_id,
@@ -270,8 +270,14 @@ class Activity:
 
             if (cache := self._state.cache) is not None and cache._presence_dedup_enabled:
                 built_assets = cache._dedupe_activity_assets(built_assets)
+                self.application_id = built_assets.application_id
 
             self.assets = built_assets
+
+    @property
+    def buttons(self) -> list[str]:
+        """ The buttons of the activity, if any. """
+        return list(self._raw_buttons)
 
     @property
     def type(self) -> ActivityType:
