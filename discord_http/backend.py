@@ -154,8 +154,10 @@ class DiscordHTTP(web.Application):
                 bytes.fromhex(signature),
                 timestamp.encode() + data
             )
-        except InvalidSignature as e:
-            _log.debug("Invalid request signature, rejecting request", exc_info=e)
+        except InvalidSignature:
+            # Discord sends a bad one on purpose when you save the endpoint URL, and randomly after that
+            if request.headers.get("User-Agent", "").startswith("Discord-Interactions/"):
+                _log.debug("Rejected invalid signature, probably Discord testing the endpoint URL")
             raise HTTPUnauthorized(text="invalid request signature")
         except HTTPRequestEntityTooLarge:
             self._warn_oversized()
