@@ -1,5 +1,5 @@
 # ruff: file-ignore[star-import, unused-import]
-__version__ = "3.4.1"
+__version__ = "3.5.0"
 
 from .asset import *
 from .audit import *
