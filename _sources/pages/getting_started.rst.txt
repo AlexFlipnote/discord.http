@@ -97,13 +97,13 @@ HTTP Server
 Needed for the HTTP modes, and to save the "Interactions Endpoint URL",
 as Discord verifies it against your running bot first.
 Depending on the approach you take, there are multiple ways to host the HTTP server.
-For local testing, you can use `ngrok <https://ngrok.com/>`_,
-which is a tool that allows you to expose your local server to the internet.
+For local testing, a tunnel like `ngrok <https://ngrok.com/>`_ or
+`Cloudflare Tunnel <https://developers.cloudflare.com/tunnel/>`_ gives your computer a public HTTPS address.
 
-Planning to host this in a server on production scale?
-You can use `Apache2 <https://httpd.apache.org/>`_ or `NGINX <https://www.nginx.com/>`_.
-For beginners, Apache2 is a nice way to get introduced to hosting, however we recommend
-using NGINX due to its performance overall and its ability to handle more requests.
+Hosting it on a server of your own? Put a reverse proxy in front of the bot, which handles HTTPS for it.
+`Caddy <https://caddyserver.com/>`_ is the easiest one to start with, as it takes care of the certificate itself.
+`NGINX <https://nginx.org/>`_ and `Apache2 <https://httpd.apache.org/>`_ work just as well.
+There is a config for all of them in :ref:`hosting-examples`.
 
 .. _ws-mode:
 
@@ -192,6 +192,114 @@ This what the ``[ INFO ]`` messages mean:
   Want to see how a full bot is put together? Have a look at `discord_bot.py <https://github.com/AlexFlipnote/discord_bot.py>`_,
   a ready-to-use example bot built with discord.http. It uses cogs, events, config files and comes with Docker and pm2 setups,
   so it is a great starting point for your own bot.
+
+.. _components-section:
+
+Buttons, selects and modals
+---------------------------
+There are two ways to react when someone uses a component:
+
+- ``@client.interaction("custom_id")`` is a handler for that ``custom_id``. It works for every message that has it,
+  also the ones sent before a restart. Use this one for anything that should keep working.
+- ``await view.wait(ctx)`` pauses your code until someone clicks, handy for a quick "Are you sure?".
+  Call it inside ``call_after``, so the message is there to click on.
+
+.. note::
+  ``view.wait()`` only lives in the process that called it. After a restart nobody is waiting any more,
+  and if you run the bot in several processes behind one URL, the click can end up at the wrong one.
+  Use ``@client.interaction()`` in both cases.
+
+Checks
+~~~~~~
+These decorators work on ``@client.interaction()`` handlers just like on commands:
+``check``, ``guild_only``, ``has_permissions``, ``bot_has_permissions``, ``cooldown``, ``before_invoke`` and ``after_invoke``.
+If one says no, the user gets an ephemeral message and your handler does not run.
+
+.. code-block:: python
+
+  from discord_http import BucketType, Client, Context, commands
+
+  client = Client(token="BOT_TOKEN")
+
+  @client.interaction("close_ticket")
+  @commands.has_permissions("manage_threads")
+  @commands.cooldown(1, 5.0, type=BucketType.user)
+  async def close_ticket(ctx: Context):
+      return ctx.response.edit_message(content="Ticket closed", view=None)
+
+  client.start()
+
+Checks on the command that sent the button are **not** used for its clicks, anyone who sees the button can press it.
+The same goes for ``Client.add_global_cmd_check()``, which is only for commands.
+Clicks caught by ``view.wait()`` skip these decorators as well, pass ``users=[ctx.user]`` to it to decide who may click.
+Autocomplete runs without any checks too, so look at ``ctx.user`` in there if the suggestions are private.
+
+Editing a message with files
+----------------------------
+``attachments`` is the full list of files the message has after the edit, so anything you leave out is removed.
+Pass the ones you want to keep along with the new ones:
+
+.. code-block:: python
+
+  import io
+
+  from discord_http import Client, File, Message
+
+  client = Client(token="BOT_TOKEN")
+
+  async def add_notes(msg: Message):
+      notes = File(io.BytesIO(b"Hello!"), filename="notes.txt")
+      await msg.edit(attachments=[*msg.attachments, notes])
+
+Do not pass ``attachments`` at all to leave the files alone, or pass ``[]`` to remove them all.
+
+Loops
+-----
+Use ``tasks.loop`` to run something over and over. A loop does nothing until you start it,
+and it needs the bot to be booting, so ``setup_hook`` is the place for that:
+
+.. code-block:: python
+
+  from discord_http import Client, tasks
+
+  @tasks.loop(minutes=5)
+  async def cleanup():
+      print("Cleaning up...")
+
+  @cleanup.before_loop()
+  async def before_cleanup():
+      await client.wait_until_ready()
+
+  class CustomClient(Client):
+      async def setup_hook(self):
+          cleanup.start()
+
+  client = CustomClient(token="BOT_TOKEN")
+  client.start()
+
+In a cog, start it in ``cog_load``. It is stopped for you when the cog is unloaded:
+
+.. code-block:: python
+
+  from discord_http import Client, commands, tasks
+
+  class Cleaner(commands.Cog):
+      def __init__(self, bot: Client):
+          self.bot = bot
+
+      async def cog_load(self):
+          self.cleanup.start()
+
+      @tasks.loop(minutes=5)
+      async def cleanup(self):
+          print(f"Cleaning up for {self.bot.user}")
+
+      @cleanup.before_loop()
+      async def before_cleanup(self):
+          await self.bot.wait_until_ready()
+
+  async def setup(bot: Client):
+      await bot.add_cog(Cleaner(bot))
 
 Offline mode
 ------------
@@ -311,7 +419,7 @@ You can use the :class:`Intents` flag to enable certain events that you desire t
 
 Cache
 ~~~~~
-By default, cache is completly disabled, this is an opt-in feature.
+By default, cache is completely disabled, this is an opt-in feature.
 You can use the :class:`GatewayCacheFlags` flag to enable certain cache flags as you desire.
 Mostly this is useful if you wish to reduce the amount of data needing to be requested from Discord API.
 
@@ -332,119 +440,118 @@ Not to mention that this will also reduce the amount of RAM usage, as the librar
   )
 
 
+.. _hosting-examples:
+
 Hosting examples
---------------------
+----------------
+Discord only accepts an ``https://`` address with a valid certificate.
+In all of these, replace ``example.com`` with your own domain, and ``8080`` if your bot runs on another port.
 
-ngrok
+Caddy
 ~~~~~
-This is the most simple approach to hosting a HTTP server,
-however if you plan to use this as a hosting method for production,
-you will need to upgrade to their paid plan to get a static URL with no limits.
+The shortest config of them all, and Caddy gets the certificate for you.
+Point your domain at the server, then put this in your ``Caddyfile``:
 
-However for local testing, you can use the free plan, which will give you a randomly generated URL.
-You can get `ngrok here <https://ngrok.com/download>`_ and follow the instructions on their website.
+.. code-block:: text
 
-After downloading it, you need to open a new terminal and run the command ``ngrok http 8080``.
-Keep in mind that the bot has to also run on port 8080, otherwise you will need to change
-the port in the command mentioned earlier.
+    example.com {
+      reverse_proxy 127.0.0.1:8080
+    }
 
 NGINX
 ~~~~~
+NGINX needs a certificate first. `Certbot <https://certbot.eff.org/>`_ gives you one for free,
+and the paths below are where it stores them.
 
 .. code-block:: nginx
 
-    # You need to replace example.com with your own domain of choice
-    # or remove it if you plan to use IP like http://123.123.123.123 (not recommended)
-
-    # You will also need to change the proxy_pass to whatever local address and port you are using
-
-    # HTTPS Example
     server {
-      listen 443 ssl http2;
-      listen [::]:443 ssl http2;
+      listen 443 ssl;
+      listen [::]:443 ssl;
       server_name example.com;
 
-      location / {
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_redirect off;
-        proxy_pass http://localhost:8080;
-        proxy_http_version 1.1;
-      }
-
-      ssl on;
-      ssl_verify_client on;
-    }
-
-    # HTTP Example
-    server {
-      listen 80;
-      listen [::]:80;
-      server_name example.com;
+      ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;
+      ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
 
       location / {
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_redirect off;
-        proxy_pass http://localhost:8080;
+        proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
       }
     }
+
+Run ``nginx -t`` to check the config before you reload it.
 
 Apache2
 ~~~~~~~
+Apache needs a certificate too, see NGINX above, and a few modules.
+On Debian and Ubuntu, ``a2enmod ssl proxy proxy_http headers`` turns them on.
 
 .. code-block:: apache
 
-    # You need to replace example.com with your own domain of choice
-    # or remove it if you plan to use IP like http://123.123.123.123 (not recommended)
-
-    # You will also need to change both ProxyPass and ProxyPassReverse
-    # to whatever local address and port you are using
-
-    # HTTPS Example
     <VirtualHost *:443>
         ServerName example.com
 
         SSLEngine on
-        SSLVerifyClient require
+        SSLCertificateFile /etc/letsencrypt/live/example.com/fullchain.pem
+        SSLCertificateKeyFile /etc/letsencrypt/live/example.com/privkey.pem
 
-        SSLProxyEngine on
-        SSLProxyVerify require
-        SSLProxyCheckPeerCN on
-        SSLProxyCheckPeerName on
-        SSLProxyCheckPeerExpire on
-
-        ProxyPass / http://localhost:8080/
-        ProxyPassReverse / http://localhost:8080/
-
-        <Proxy *>
-            Order deny,allow
-            Allow from all
-        </Proxy>
+        ProxyPreserveHost On
+        ProxyPass / http://127.0.0.1:8080/
+        ProxyPassReverse / http://127.0.0.1:8080/
 
         RequestHeader set X-Forwarded-Proto "https"
-        RequestHeader set X-Forwarded-For "%{X-Forwarded-For}e"
-        RequestHeader set Host "%{Host}i"
-
     </VirtualHost>
 
-    # HTTP Example
-    <VirtualHost *:80>
-        ServerName example.com
+Run ``apachectl configtest`` to check the config before you reload it.
 
-        ProxyPass / http://localhost:8080/
-        ProxyPassReverse / http://localhost:8080/
+.. warning::
+  Do not turn on client certificates (``ssl_verify_client`` or ``SSLVerifyClient``), Discord's requests would be refused.
+  The library already checks that every request really comes from Discord.
 
-        <Proxy *>
-            Order deny,allow
-            Allow from all
-        </Proxy>
+ngrok
+~~~~~
+Great for testing on your own computer. `Install ngrok <https://ngrok.com/download>`_, then run this in a second terminal:
 
-        RequestHeader set X-Forwarded-Proto "https"
-        RequestHeader set X-Forwarded-For "%{X-Forwarded-For}e"
-        RequestHeader set Host "%{Host}i"
+.. code-block:: text
 
-    </VirtualHost>
+    ngrok http 8080
+
+It prints the ``https://`` address to use. Have a look at their plans before using it for a bot that is always online.
+
+Cloudflare Tunnel
+~~~~~~~~~~~~~~~~~
+Works without opening any ports, and without an account for testing.
+Install `cloudflared <https://developers.cloudflare.com/tunnel/downloads/>`_ and run:
+
+.. code-block:: text
+
+    cloudflared tunnel --url http://127.0.0.1:8080
+
+You get a random ``trycloudflare.com`` address that changes every time you start it.
+For a bot that stays online, make a named tunnel with your own domain instead.
+
+Restarting your bot
+-------------------
+When you stop the bot, commands and ``call_after`` functions that are still running get 8 seconds to finish.
+Change that with ``shutdown_timeout``, where ``0`` means not waiting at all:
+
+.. code-block:: python
+
+  from discord_http import Client
+
+  client = Client(
+      token="BOT_TOKEN",
+      shutdown_timeout=20
+  )
+
+  client.start()
+
+Whatever runs your bot has a limit of its own and simply kills it after that, so keep that one higher.
+Docker waits 10 seconds by default (``docker stop --timeout``, or ``stop_grace_period`` in Compose),
+and pm2 only 1.6 seconds (``kill_timeout``).
+
+Loops and event listeners are not waited for. A ``call_after`` that never ends holds up every restart
+until the time runs out, so use a loop for that instead.

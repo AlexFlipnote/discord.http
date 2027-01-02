@@ -67,6 +67,7 @@
       <div class="navbar-more">
         <button class="navbar-more-button" type="button" aria-expanded="false" aria-controls="navbar-more-menu">More</button>
         <div class="navbar-more-menu" id="navbar-more-menu">
+          <a href="pages/migrating.html">Coming from discord.py</a>
           <a href="pages/gateway.html">Gateway</a>
           <a href="pages/backend.html">HTTP backend</a>
           <a href="pages/format.html">Style guide</a>
@@ -172,7 +173,7 @@
       </ul></li>
       <li><a href="api/flags.html#discord_http.flags.UserFlags.active_developer">active_developer (discord_http.flags.UserFlags attribute)</a>
 </li>
-      <li><a href="gateway/object.html#discord_http.gateway.object.Presence.activities">activities (discord_http.gateway.object.Presence attribute)</a>
+      <li><a href="gateway/object.html#discord_http.gateway.object.Presence.activities">activities (discord_http.gateway.object.Presence property)</a>
 </li>
       <li><a href="gateway/activity.html#discord_http.gateway.activity.Activity">Activity (class in discord_http.gateway.activity)</a>
 </li>
@@ -255,6 +256,8 @@
       <ul>
         <li><a href="api/commands.html#discord_http.commands.SubGroup.add_group">(discord_http.commands.SubGroup method)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuComponent.add_group">(discord_http.view.OverflowMenuComponent method)</a>
+</li>
       </ul></li>
       <li><a href="api/client.html#discord_http.client.Client.add_interaction">add_interaction() (discord_http.client.Client method)</a>
 </li>
@@ -265,6 +268,10 @@
 </li>
         <li><a href="api/view.html#discord_http.view.CheckboxGroupComponent.add_item">(discord_http.view.CheckboxGroupComponent method)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.CollapsibleComponent.add_item">(discord_http.view.CollapsibleComponent method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.CollapsibleItem.add_item">(discord_http.view.CollapsibleItem method)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.ContainerComponent.add_item">(discord_http.view.ContainerComponent method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.MediaGalleryComponent.add_item">(discord_http.view.MediaGalleryComponent method)</a>
@@ -272,6 +279,10 @@
         <li><a href="api/view.html#discord_http.view.MentionableSelect.add_item">(discord_http.view.MentionableSelect method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Modal.add_item">(discord_http.view.Modal method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuComponent.add_item">(discord_http.view.OverflowMenuComponent method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuGroup.add_item">(discord_http.view.OverflowMenuGroup method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.RadioComponent.add_item">(discord_http.view.RadioComponent method)</a>
 </li>
@@ -308,6 +319,8 @@
         <li><a href="api/errors.html#discord_http.errors.HTTPException.add_note">(discord_http.errors.HTTPException method)</a>
 </li>
         <li><a href="api/errors.html#discord_http.errors.InvalidMember.add_note">(discord_http.errors.InvalidMember method)</a>
+</li>
+        <li><a href="api/errors.html#discord_http.errors.LoginFailed.add_note">(discord_http.errors.LoginFailed method)</a>
 </li>
         <li><a href="api/errors.html#discord_http.errors.NotFound.add_note">(discord_http.errors.NotFound method)</a>
 </li>
@@ -595,6 +608,8 @@
       <ul>
         <li><a href="api/client.html#discord_http.client.Client.application_id">(discord_http.client.Client property)</a>
 </li>
+        <li><a href="api/context.html#discord_http.context.Context.application_id">(discord_http.context.Context attribute)</a>
+</li>
         <li><a href="api/entitlements.html#discord_http.entitlements.Entitlements.application_id">(discord_http.entitlements.Entitlements attribute)</a>
 </li>
         <li><a href="api/entitlements.html#discord_http.entitlements.SKU.application_id">(discord_http.entitlements.SKU attribute)</a>
@@ -724,6 +739,8 @@
         <li><a href="api/errors.html#discord_http.errors.HTTPException.args">(discord_http.errors.HTTPException attribute)</a>
 </li>
         <li><a href="api/errors.html#discord_http.errors.InvalidMember.args">(discord_http.errors.InvalidMember attribute)</a>
+</li>
+        <li><a href="api/errors.html#discord_http.errors.LoginFailed.args">(discord_http.errors.LoginFailed attribute)</a>
 </li>
         <li><a href="api/errors.html#discord_http.errors.NotFound.args">(discord_http.errors.NotFound attribute)</a>
 </li>
@@ -1200,7 +1217,7 @@
 </li>
       <li><a href="api/enums.html#discord_http.enums.ComponentType.button">button (discord_http.enums.ComponentType attribute)</a>
 </li>
-      <li><a href="gateway/activity.html#discord_http.gateway.activity.Activity.buttons">buttons (discord_http.gateway.activity.Activity attribute)</a>
+      <li><a href="gateway/activity.html#discord_http.gateway.activity.Activity.buttons">buttons (discord_http.gateway.activity.Activity property)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.ButtonStyles">ButtonStyles (class in discord_http.enums)</a>
 </li>
@@ -1644,7 +1661,17 @@
 </li>
       <li><a href="api/commands.html#discord_http.commands.Cog.cog_unload">cog_unload() (discord_http.commands.Cog method)</a>
 </li>
+      <li><a href="api/enums.html#discord_http.enums.ComponentType.collapsible">collapsible (discord_http.enums.ComponentType attribute)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.CollapsibleComponent">CollapsibleComponent (class in discord_http.view)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.CollapsibleItem">CollapsibleItem (class in discord_http.view)</a>
+</li>
       <li><a href="api/colour.html#discord_http.colour.Color">Color (class in discord_http.colour)</a>
+</li>
+      <li><a href="api/enums.html#discord_http.enums.ComponentType.color_picker">color_picker (discord_http.enums.ComponentType attribute)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.ColorPickerComponent">ColorPickerComponent (class in discord_http.view)</a>
 </li>
       <li><a href="api/message.html#discord_http.message.SharedClientTheme.colors">colors (discord_http.message.SharedClientTheme attribute)</a>
 </li>
@@ -1658,6 +1685,8 @@
         <li><a href="api/view.html#discord_http.view.ContainerComponent.colour">(discord_http.view.ContainerComponent attribute)</a>
 </li>
       </ul></li>
+      <li><a href="api/view.html#discord_http.view.ColourPickerComponent">ColourPickerComponent (class in discord_http.view)</a>
+</li>
       <li><a href="api/role.html#discord_http.role.Role.colours">colours (discord_http.role.Role property)</a>
 
       <ul>
@@ -1723,6 +1752,10 @@
       <li><a href="api/view.html#discord_http.view.ActionRow.components">components (discord_http.view.ActionRow attribute)</a>
 
       <ul>
+        <li><a href="api/view.html#discord_http.view.CollapsibleItem.components">(discord_http.view.CollapsibleItem attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuGroup.components">(discord_http.view.OverflowMenuGroup attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.SectionComponent.components">(discord_http.view.SectionComponent attribute)</a>
 </li>
       </ul></li>
@@ -1824,9 +1857,11 @@
 </li>
       <li><a href="api/view.html#discord_http.view.AttachmentComponent.content_scan_flags">content_scan_flags (discord_http.view.AttachmentComponent attribute)</a>
 </li>
-      <li><a href="api/message.html#discord_http.message.Attachment.content_type">content_type (discord_http.message.Attachment attribute)</a>
+      <li><a href="api/embeds.html#discord_http.embeds.EmbedMedia.content_type">content_type (discord_http.embeds.EmbedMedia attribute)</a>
 
       <ul>
+        <li><a href="api/message.html#discord_http.message.Attachment.content_type">(discord_http.message.Attachment attribute)</a>
+</li>
         <li><a href="api/response.html#discord_http.response.AutocompleteResponse.content_type">(discord_http.response.AutocompleteResponse property)</a>
 </li>
         <li><a href="api/response.html#discord_http.response.BaseResponse.content_type">(discord_http.response.BaseResponse property)</a>
@@ -1863,6 +1898,8 @@
       <li><a href="api/commands.html#discord_http.commands.Command.cooldown">cooldown (discord_http.commands.Command attribute)</a>
 
       <ul>
+        <li><a href="api/commands.html#discord_http.commands.Interaction.cooldown">(discord_http.commands.Interaction attribute)</a>
+</li>
         <li><a href="api/commands.html#discord_http.commands.SubCommand.cooldown">(discord_http.commands.SubCommand attribute)</a>
 </li>
         <li><a href="api/commands.html#discord_http.commands.SubGroup.cooldown">(discord_http.commands.SubGroup attribute)</a>
@@ -1876,6 +1913,8 @@
 </li>
       <li><a href="api/cooldowns.html#discord_http.cooldowns.CooldownCache">CooldownCache (class in discord_http.cooldowns)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/cooldowns.html#discord_http.cooldowns.Cooldown.copy">copy() (discord_http.cooldowns.Cooldown method)</a>
 
       <ul>
@@ -1920,8 +1959,6 @@
         <li><a href="gateway/flags.html#discord_http.gateway.flags.Intents.copy">(discord_http.gateway.flags.Intents method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/commands.html#discord_http.commands.Listener.coro">coro (discord_http.commands.Listener attribute)</a>
 </li>
       <li><a href="api/guild.html#discord_http.guild.ScheduledEventRecurrenceRule.count">count (discord_http.guild.ScheduledEventRecurrenceRule attribute)</a>
@@ -2421,15 +2458,13 @@
 </li>
         <li><a href="api/message.html#discord_http.message.WebhookMessage.created_at">(discord_http.message.WebhookMessage property)</a>
 </li>
-        <li><a href="api/object.html#discord_http.object.PartialBase.created_at">(discord_http.object.PartialBase property)</a>
-</li>
-        <li><a href="api/object.html#discord_http.object.Snowflake.created_at">(discord_http.object.Snowflake property)</a>
-</li>
         <li><a href="api/response.html#discord_http.response.Ping.created_at">(discord_http.response.Ping property)</a>
 </li>
         <li><a href="api/role.html#discord_http.role.PartialRole.created_at">(discord_http.role.PartialRole property)</a>
 </li>
         <li><a href="api/role.html#discord_http.role.Role.created_at">(discord_http.role.Role property)</a>
+</li>
+        <li><a href="api/snowflake.html#discord_http.Snowflake.created_at">(discord_http.Snowflake property)</a>
 </li>
         <li><a href="api/soundboard.html#discord_http.soundboard.PartialSoundboardSound.created_at">(discord_http.soundboard.PartialSoundboardSound property)</a>
 </li>
@@ -2509,11 +2544,17 @@
 </li>
         <li><a href="api/view.html#discord_http.view.CheckboxGroupComponent.custom_id">(discord_http.view.CheckboxGroupComponent attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.ColorPickerComponent.custom_id">(discord_http.view.ColorPickerComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColourPickerComponent.custom_id">(discord_http.view.ColourPickerComponent attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.FileUploadComponent.custom_id">(discord_http.view.FileUploadComponent attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Link.custom_id">(discord_http.view.Link attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.MentionableSelect.custom_id">(discord_http.view.MentionableSelect attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.custom_id">(discord_http.view.MenuActionItem attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Modal.custom_id">(discord_http.view.Modal attribute)</a>
 </li>
@@ -2545,7 +2586,11 @@
       <li><a href="api/enums.html#discord_http.enums.ScheduledEventRecurrenceFrequency.daily">daily (discord_http.enums.ScheduledEventRecurrenceFrequency attribute)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.ButtonStyles.danger">danger (discord_http.enums.ButtonStyles attribute)</a>
+
+      <ul>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.danger">(discord_http.enums.MenuActionItemStyles attribute)</a>
 </li>
+      </ul></li>
       <li><a href="api/enums.html#discord_http.enums.Locale.danish">danish (discord_http.enums.Locale attribute)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.BaseThemeType.dark">dark (discord_http.enums.BaseThemeType attribute)</a>
@@ -2553,7 +2598,11 @@
       <li><a href="api/enums.html#discord_http.enums.BaseThemeType.darker">darker (discord_http.enums.BaseThemeType attribute)</a>
 </li>
       <li><a href="api/file.html#discord_http.file.File.data">data (discord_http.file.File attribute)</a>
+
+      <ul>
+        <li><a href="api/view.html#discord_http.view.UnknownComponent.data">(discord_http.view.UnknownComponent attribute)</a>
 </li>
+      </ul></li>
       <li><a href="api/enums.html#discord_http.enums.ApplicationRoleConnectionMetadataType.datetime_greater_than_or_equal">datetime_greater_than_or_equal (discord_http.enums.ApplicationRoleConnectionMetadataType attribute)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.ApplicationRoleConnectionMetadataType.datetime_less_than_or_equal">datetime_less_than_or_equal (discord_http.enums.ApplicationRoleConnectionMetadataType attribute)</a>
@@ -2615,6 +2664,8 @@
       <ul>
         <li><a href="api/enums.html#discord_http.enums.DisplayNameFontType.default">(discord_http.enums.DisplayNameFontType attribute)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.default">(discord_http.enums.MenuActionItemStyles attribute)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.MessageReferenceType.default">(discord_http.enums.MessageReferenceType attribute)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.MessageType.default">(discord_http.enums.MessageType attribute)</a>
@@ -2622,6 +2673,10 @@
         <li><a href="api/enums.html#discord_http.enums.NSFWLevel.default">(discord_http.enums.NSFWLevel attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.CheckboxComponent.default">(discord_http.view.CheckboxComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColorPickerComponent.default">(discord_http.view.ColorPickerComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColourPickerComponent.default">(discord_http.view.ColourPickerComponent attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.ComponentOption.default">(discord_http.view.ComponentOption attribute)</a>
 </li>
@@ -2786,6 +2841,12 @@
         <li><a href="api/webhook.html#discord_http.webhook.Webhook.delete">(discord_http.webhook.Webhook method)</a>
 </li>
       </ul></li>
+      <li><a href="api/webhook.html#discord_http.webhook.PartialWebhook.delete_message">delete_message() (discord_http.webhook.PartialWebhook method)</a>
+
+      <ul>
+        <li><a href="api/webhook.html#discord_http.webhook.Webhook.delete_message">(discord_http.webhook.Webhook method)</a>
+</li>
+      </ul></li>
       <li><a href="api/context.html#discord_http.context.Context.delete_original_response">delete_original_response() (discord_http.context.Context method)</a>
 </li>
       <li><a href="api/channel.html#discord_http.channel.BaseChannel.delete_permission">delete_permission() (discord_http.channel.BaseChannel method)</a>
@@ -2885,6 +2946,12 @@
 </li>
         <li><a href="api/view.html#discord_http.view.CheckboxGroupComponent.description">(discord_http.view.CheckboxGroupComponent attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.CollapsibleItem.description">(discord_http.view.CollapsibleItem attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColorPickerComponent.description">(discord_http.view.ColorPickerComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColourPickerComponent.description">(discord_http.view.ColourPickerComponent attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.ComponentOption.description">(discord_http.view.ComponentOption attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.FileUploadComponent.description">(discord_http.view.FileUploadComponent attribute)</a>
@@ -2894,6 +2961,8 @@
         <li><a href="api/view.html#discord_http.view.MediaGalleryItem.description">(discord_http.view.MediaGalleryItem attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.MentionableSelect.description">(discord_http.view.MentionableSelect attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.description">(discord_http.view.MenuActionItem attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.RadioComponent.description">(discord_http.view.RadioComponent attribute)</a>
 </li>
@@ -2908,14 +2977,18 @@
         <li><a href="api/view.html#discord_http.view.UserSelect.description">(discord_http.view.UserSelect attribute)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/user.html#discord_http.user.ApplicationRoleConnectionMetadata.description_localizations">description_localizations (discord_http.user.ApplicationRoleConnectionMetadata attribute)</a>
 </li>
       <li><a href="gateway/object.html#discord_http.gateway.object.Presence.desktop">desktop (discord_http.gateway.object.Presence attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/enums.html#discord_http.enums.ButtonStyles.destructive">destructive (discord_http.enums.ButtonStyles attribute)</a>
+
+      <ul>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.destructive">(discord_http.enums.MenuActionItemStyles attribute)</a>
 </li>
+      </ul></li>
       <li><a href="gateway/activity.html#discord_http.gateway.activity.Activity.details">details (discord_http.gateway.activity.Activity attribute)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.EntitlementType.developer_gift">developer_gift (discord_http.enums.EntitlementType attribute)</a>
@@ -2931,6 +3004,8 @@
       <li><a href="gateway/flags.html#discord_http.gateway.flags.Intents.direct_messages">direct_messages (discord_http.gateway.flags.Intents attribute)</a>
 </li>
       <li><a href="api/channel.html#discord_http.channel.DirectoryChannel">DirectoryChannel (class in discord_http.channel)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.View.disable_all">disable_all() (discord_http.view.View method)</a>
 </li>
       <li><a href="api/client.html#discord_http.client.Client.disable_default_get_path">disable_default_get_path (discord_http.client.Client attribute)</a>
 </li>
@@ -2948,6 +3023,8 @@
         <li><a href="api/view.html#discord_http.view.Link.disabled">(discord_http.view.Link attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.MentionableSelect.disabled">(discord_http.view.MentionableSelect attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.disabled">(discord_http.view.MenuActionItem attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Premium.disabled">(discord_http.view.Premium attribute)</a>
 </li>
@@ -3174,13 +3251,6 @@
 </li>
       </ul></li>
       <li>
-    discord_http.object
-
-      <ul>
-        <li><a href="api/object.html#module-discord_http.object">module</a>
-</li>
-      </ul></li>
-      <li>
     discord_http.response
 
       <ul>
@@ -3311,7 +3381,7 @@
       <ul>
         <li><a href="api/member.html#discord_http.member.ThreadMember.discriminator">(discord_http.member.ThreadMember property)</a>
 </li>
-        <li><a href="api/user.html#discord_http.user.User.discriminator">(discord_http.user.User attribute)</a>
+        <li><a href="api/user.html#discord_http.user.User.discriminator">(discord_http.user.User property)</a>
 </li>
       </ul></li>
       <li><a href="gateway/enums.html#discord_http.gateway.enums.PayloadType.dispatch">dispatch (discord_http.gateway.enums.PayloadType attribute)</a>
@@ -3539,7 +3609,13 @@
 </li>
       </ul></li>
       <li><a href="api/context.html#discord_http.context.InteractionResponse.edit_message">edit_message() (discord_http.context.InteractionResponse method)</a>
+
+      <ul>
+        <li><a href="api/webhook.html#discord_http.webhook.PartialWebhook.edit_message">(discord_http.webhook.PartialWebhook method)</a>
 </li>
+        <li><a href="api/webhook.html#discord_http.webhook.Webhook.edit_message">(discord_http.webhook.Webhook method)</a>
+</li>
+      </ul></li>
       <li><a href="api/guild.html#discord_http.guild.Guild.edit_onboarding">edit_onboarding() (discord_http.guild.Guild method)</a>
 
       <ul>
@@ -3624,8 +3700,6 @@
       </ul></li>
       <li><a href="api/emoji.html#discord_http.emoji.Emoji">Emoji (class in discord_http.emoji)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="gateway/activity.html#discord_http.gateway.activity.Activity.emoji">emoji (discord_http.gateway.activity.Activity attribute)</a>
 
       <ul>
@@ -3643,11 +3717,17 @@
 </li>
         <li><a href="api/view.html#discord_http.view.Button.emoji">(discord_http.view.Button attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.ComponentOption.emoji">(discord_http.view.ComponentOption attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.Link.emoji">(discord_http.view.Link attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.emoji">(discord_http.view.MenuActionItem attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Premium.emoji">(discord_http.view.Premium attribute)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/enums.html#discord_http.enums.MessageType.emoji_added">emoji_added (discord_http.enums.MessageType attribute)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.AuditLogType.emoji_create">emoji_create (discord_http.enums.AuditLogType attribute)</a>
@@ -3796,6 +3876,8 @@
 </li>
       <li><a href="api/automod.html#discord_http.automod.AutoModRule.exempt_roles">exempt_roles (discord_http.automod.AutoModRule property)</a>
 </li>
+      <li><a href="api/view.html#discord_http.view.CollapsibleItem.expanded">expanded (discord_http.view.CollapsibleItem attribute)</a>
+</li>
       <li><a href="api/integrations.html#discord_http.integrations.Integration.expire_behavior">expire_behavior (discord_http.integrations.Integration attribute)</a>
 </li>
       <li><a href="api/integrations.html#discord_http.integrations.Integration.expire_grace_period">expire_grace_period (discord_http.integrations.Integration attribute)</a>
@@ -3830,6 +3912,8 @@
 <h2 id="F">F</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/message.html#discord_http.message.MessageReference.fail_if_not_exists">fail_if_not_exists (discord_http.message.MessageReference attribute)</a>
+</li>
       <li><a href="api/enums.html#discord_http.enums.InviteTargetUsersJobStatusType.failed">failed (discord_http.enums.InviteTargetUsersJobStatusType attribute)</a>
 
       <ul>
@@ -4301,6 +4385,10 @@
 </li>
         <li><a href="api/message.html#discord_http.message.JumpURL.fetch_message">(discord_http.message.JumpURL method)</a>
 </li>
+        <li><a href="api/webhook.html#discord_http.webhook.PartialWebhook.fetch_message">(discord_http.webhook.PartialWebhook method)</a>
+</li>
+        <li><a href="api/webhook.html#discord_http.webhook.Webhook.fetch_message">(discord_http.webhook.Webhook method)</a>
+</li>
       </ul></li>
       <li><a href="api/guild.html#discord_http.guild.Guild.fetch_onboarding">fetch_onboarding() (discord_http.guild.Guild method)</a>
 
@@ -4684,6 +4772,8 @@
 </li>
       <li><a href="api/view.html#discord_http.view.FileUploadComponent">FileUploadComponent (class in discord_http.view)</a>
 </li>
+      <li><a href="api/view.html#discord_http.view.View.find_custom_id">find_custom_id() (discord_http.view.View method)</a>
+</li>
       <li><a href="api/client.html#discord_http.client.Client.find_interaction">find_interaction() (discord_http.client.Client method)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.Locale.finnish">finnish (discord_http.enums.Locale attribute)</a>
@@ -4908,6 +4998,28 @@
         <li><a href="api/user.html#discord_http.user.ApplicationRoleConnectionMetadata.from_dict">(discord_http.user.ApplicationRoleConnectionMetadata class method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.ActionRow.from_dict">(discord_http.view.ActionRow class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.Button.from_dict">(discord_http.view.Button class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ChannelSelect.from_dict">(discord_http.view.ChannelSelect class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.Link.from_dict">(discord_http.view.Link class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.MentionableSelect.from_dict">(discord_http.view.MentionableSelect class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.from_dict">(discord_http.view.MenuActionItem class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuComponent.from_dict">(discord_http.view.OverflowMenuComponent class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuGroup.from_dict">(discord_http.view.OverflowMenuGroup class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.Premium.from_dict">(discord_http.view.Premium class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.RoleSelect.from_dict">(discord_http.view.RoleSelect class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.Select.from_dict">(discord_http.view.Select class method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.UserSelect.from_dict">(discord_http.view.UserSelect class method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.View.from_dict">(discord_http.view.View class method)</a>
 </li>
@@ -5334,6 +5446,8 @@
 </li>
       <li><a href="api/channel.html#discord_http.channel.GroupDMChannel">GroupDMChannel (class in discord_http.channel)</a>
 </li>
+      <li><a href="api/view.html#discord_http.view.OverflowMenuComponent.groups">groups (discord_http.view.OverflowMenuComponent attribute)</a>
+</li>
       <li><a href="api/guild.html#discord_http.guild.Guild">Guild (class in discord_http.guild)</a>
 </li>
       <li><a href="api/audit.html#discord_http.audit.AuditLogEntry.guild">guild (discord_http.audit.AuditLogEntry attribute)</a>
@@ -5752,6 +5866,8 @@
 </li>
       <li><a href="api/guild.html#discord_http.guild.GuildChannelPosition">GuildChannelPosition (class in discord_http.guild)</a>
 </li>
+      <li><a href="api/context.html#discord_http.context.GuildContext">GuildContext (in module discord_http.context)</a>
+</li>
       <li><a href="api/guild.html#discord_http.guild.GuildIncidentsData">GuildIncidentsData (class in discord_http.guild)</a>
 </li>
       <li><a href="api/flags.html#discord_http.flags.GuildInviteFlags">GuildInviteFlags (class in discord_http.flags)</a>
@@ -5850,9 +5966,11 @@
         <li><a href="api/voice.html#discord_http.voice.enums.VoiceOpType.heartbeat_ack">(discord_http.voice.enums.VoiceOpType attribute)</a>
 </li>
       </ul></li>
-      <li><a href="api/message.html#discord_http.message.Attachment.height">height (discord_http.message.Attachment attribute)</a>
+      <li><a href="api/embeds.html#discord_http.embeds.EmbedMedia.height">height (discord_http.embeds.EmbedMedia attribute)</a>
 
       <ul>
+        <li><a href="api/message.html#discord_http.message.Attachment.height">(discord_http.message.Attachment attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.AttachmentComponent.height">(discord_http.view.AttachmentComponent attribute)</a>
 </li>
       </ul></li>
@@ -6051,15 +6169,13 @@
 </li>
         <li><a href="api/message.html#discord_http.message.WebhookMessage.id">(discord_http.message.WebhookMessage attribute)</a>
 </li>
-        <li><a href="api/object.html#discord_http.object.PartialBase.id">(discord_http.object.PartialBase attribute)</a>
-</li>
-        <li><a href="api/object.html#discord_http.object.Snowflake.id">(discord_http.object.Snowflake attribute)</a>
-</li>
         <li><a href="api/response.html#discord_http.response.Ping.id">(discord_http.response.Ping attribute)</a>
 </li>
         <li><a href="api/role.html#discord_http.role.PartialRole.id">(discord_http.role.PartialRole attribute)</a>
 </li>
         <li><a href="api/role.html#discord_http.role.Role.id">(discord_http.role.Role attribute)</a>
+</li>
+        <li><a href="api/snowflake.html#discord_http.Snowflake.id">(discord_http.Snowflake attribute)</a>
 </li>
         <li><a href="api/soundboard.html#discord_http.soundboard.PartialSoundboardSound.id">(discord_http.soundboard.PartialSoundboardSound attribute)</a>
 </li>
@@ -6200,8 +6316,6 @@
 </li>
       <li><a href="api/commands.html#discord_http.commands.Interaction">Interaction (class in discord_http.commands)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/message.html#discord_http.message.Message.interaction">interaction (discord_http.message.Message attribute)</a>
 
       <ul>
@@ -6214,6 +6328,8 @@
         <li><a href="api/commands.html#discord_http.commands.interaction">(in module discord_http.commands)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.interaction_path">interaction_path (discord_http.backend.DiscordHTTP attribute)</a>
 
       <ul>
@@ -6506,6 +6622,8 @@
         <li><a href="api/view.html#discord_http.view.View.is_timeout">(discord_http.view.View method)</a>
 </li>
       </ul></li>
+      <li><a href="api/view.html#discord_http.view.View.is_v2">is_v2() (discord_http.view.View method)</a>
+</li>
       <li><a href="api/invite.html#discord_http.invite.Invite.is_vanity">is_vanity() (discord_http.invite.Invite method)</a>
 </li>
       <li><a href="api/integrations.html#discord_http.integrations.IntegrationApplication.is_verified">is_verified (discord_http.integrations.IntegrationApplication attribute)</a>
@@ -6513,14 +6631,22 @@
       <li><a href="api/flags.html#discord_http.flags.MessageFlags.is_voice_message">is_voice_message (discord_http.flags.MessageFlags attribute)</a>
 </li>
       <li><a href="api/message.html#discord_http.message.Attachment.is_voice_message">is_voice_message() (discord_http.message.Attachment method)</a>
+
+      <ul>
+        <li><a href="api/message.html#discord_http.message.Message.is_voice_message">(discord_http.message.Message method)</a>
 </li>
+        <li><a href="api/message.html#discord_http.message.WebhookMessage.is_voice_message">(discord_http.message.WebhookMessage method)</a>
+</li>
+      </ul></li>
       <li><a href="api/enums.html#discord_http.enums.Locale.italian">italian (discord_http.enums.Locale attribute)</a>
 </li>
       <li><a href="api/view.html#discord_http.view.Item">Item (class in discord_http.view)</a>
 </li>
-      <li><a href="api/view.html#discord_http.view.ContainerComponent.items">items (discord_http.view.ContainerComponent attribute)</a>
+      <li><a href="api/view.html#discord_http.view.CollapsibleComponent.items">items (discord_http.view.CollapsibleComponent attribute)</a>
 
       <ul>
+        <li><a href="api/view.html#discord_http.view.ContainerComponent.items">(discord_http.view.ContainerComponent attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.MediaGalleryComponent.items">(discord_http.view.MediaGalleryComponent attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Modal.items">(discord_http.view.Modal attribute)</a>
@@ -6697,6 +6823,12 @@
 </li>
         <li><a href="api/view.html#discord_http.view.CheckboxGroupComponent.label">(discord_http.view.CheckboxGroupComponent attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.CollapsibleItem.label">(discord_http.view.CollapsibleItem attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColorPickerComponent.label">(discord_http.view.ColorPickerComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColourPickerComponent.label">(discord_http.view.ColourPickerComponent attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.ComponentOption.label">(discord_http.view.ComponentOption attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.FileUploadComponent.label">(discord_http.view.FileUploadComponent attribute)</a>
@@ -6706,6 +6838,10 @@
         <li><a href="api/view.html#discord_http.view.Link.label">(discord_http.view.Link attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.MentionableSelect.label">(discord_http.view.MentionableSelect attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.label">(discord_http.view.MenuActionItem attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuGroup.label">(discord_http.view.OverflowMenuGroup attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Premium.label">(discord_http.view.Premium attribute)</a>
 </li>
@@ -6725,12 +6861,16 @@
       <li><a href="api/enums.html#discord_http.enums.SeparatorSpacingType.large">large (discord_http.enums.SeparatorSpacingType attribute)</a>
 
       <ul>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.large">(discord_http.enums.ThumbnailSize attribute)</a>
+</li>
         <li><a href="api/guild.html#discord_http.guild.Guild.large">(discord_http.guild.Guild property)</a>
 </li>
         <li><a href="api/guild.html#discord_http.guild.PartialGuild.large">(discord_http.guild.PartialGuild property)</a>
 </li>
       </ul></li>
       <li><a href="gateway/activity.html#discord_http.gateway.activity.ActivityAssets.large_image">large_image (discord_http.gateway.activity.ActivityAssets property)</a>
+</li>
+      <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.large_responsive">large_responsive (discord_http.enums.ThumbnailSize attribute)</a>
 </li>
       <li><a href="gateway/activity.html#discord_http.gateway.activity.ActivityAssets.large_text">large_text (discord_http.gateway.activity.ActivityAssets attribute)</a>
 </li>
@@ -6867,7 +7007,11 @@
       <li><a href="api/view.html#discord_http.view.Link">Link (class in discord_http.view)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.ButtonStyles.link">link (discord_http.enums.ButtonStyles attribute)</a>
+
+      <ul>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.link">(discord_http.enums.MenuActionItemStyles attribute)</a>
 </li>
+      </ul></li>
       <li><a href="api/commands.html#discord_http.commands.Command.list_autocompletes">list_autocompletes (discord_http.commands.Command attribute)</a>
 
       <ul>
@@ -6966,6 +7110,8 @@
 </li>
       <li><a href="api/client.html#discord_http.client.Client.logging_level">logging_level (discord_http.client.Client attribute)</a>
 </li>
+      <li><a href="api/errors.html#discord_http.errors.LoginFailed">LoginFailed</a>
+</li>
       <li><a href="api/tasks.html#discord_http.tasks.Loop">Loop (class in discord_http.tasks)</a>
 </li>
       <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.loop">loop (discord_http.backend.DiscordHTTP property)</a>
@@ -7034,6 +7180,8 @@
 </li>
       <li><a href="gateway/object.html#discord_http.gateway.object.AutomodExecution.matched_keyword">matched_keyword (discord_http.gateway.object.AutomodExecution attribute)</a>
 </li>
+      <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.max_body_size">max_body_size (discord_http.backend.DiscordHTTP attribute)</a>
+</li>
       <li><a href="gateway/client.html#discord_http.gateway.client.GatewayClient.max_concurrency">max_concurrency (discord_http.gateway.client.GatewayClient attribute)</a>
 </li>
       <li><a href="api/view.html#discord_http.view.TextInputComponent.max_length">max_length (discord_http.view.TextInputComponent attribute)</a>
@@ -7092,7 +7240,13 @@
 </li>
       <li><a href="api/enums.html#discord_http.enums.DisplayNameFontType.medieval">medieval (discord_http.enums.DisplayNameFontType attribute)</a>
 </li>
-      <li><a href="api/enums.html#discord_http.enums.VerificationLevel.medium">medium (discord_http.enums.VerificationLevel attribute)</a>
+      <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.medium">medium (discord_http.enums.ThumbnailSize attribute)</a>
+
+      <ul>
+        <li><a href="api/enums.html#discord_http.enums.VerificationLevel.medium">(discord_http.enums.VerificationLevel attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.medium_responsive">medium_responsive (discord_http.enums.ThumbnailSize attribute)</a>
 </li>
       <li><a href="api/colour.html#discord_http.colour.Color.mellow_melon">mellow_melon() (discord_http.colour.Color class method)</a>
 
@@ -7276,6 +7430,12 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/enums.html#discord_http.enums.ComponentType.menu_action_item">menu_action_item (discord_http.enums.ComponentType attribute)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.MenuActionItem">MenuActionItem (class in discord_http.view)</a>
+</li>
+      <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles">MenuActionItemStyles (class in discord_http.enums)</a>
+</li>
       <li><a href="api/message.html#discord_http.message.Message">Message (class in discord_http.message)</a>
 </li>
       <li><a href="api/channel.html#discord_http.channel.ForumThread.message">message (discord_http.channel.ForumThread attribute)</a>
@@ -7491,8 +7651,6 @@
         <li><a href="api/mentions.html#module-discord_http.mentions">discord_http.mentions</a>
 </li>
         <li><a href="api/message.html#module-discord_http.message">discord_http.message</a>
-</li>
-        <li><a href="api/object.html#module-discord_http.object">discord_http.object</a>
 </li>
         <li><a href="api/response.html#module-discord_http.response">discord_http.response</a>
 </li>
@@ -7790,6 +7948,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.Locale.names">(discord_http.enums.Locale class method)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.names">(discord_http.enums.MenuActionItemStyles class method)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.MessageReferenceType.names">(discord_http.enums.MessageReferenceType class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.MessageType.names">(discord_http.enums.MessageType class method)</a>
@@ -7837,6 +7997,8 @@
         <li><a href="api/enums.html#discord_http.enums.TeamMembershipState.names">(discord_http.enums.TeamMembershipState class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.TextStyles.names">(discord_http.enums.TextStyles class method)</a>
+</li>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.names">(discord_http.enums.ThumbnailSize class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.VerificationLevel.names">(discord_http.enums.VerificationLevel class method)</a>
 </li>
@@ -8153,9 +8315,17 @@
       </ul></li>
       <li><a href="api/enums.html#discord_http.enums.DisplayNameFontType.orbitron">orbitron (discord_http.enums.DisplayNameFontType attribute)</a>
 </li>
+      <li><a href="api/errors.html#discord_http.errors.LoginFailed.original">original (discord_http.errors.LoginFailed attribute)</a>
+</li>
       <li><a href="api/context.html#discord_http.context.Context.original_response">original_response() (discord_http.context.Context method)</a>
 </li>
       <li><a href="api/message.html#discord_http.message.MessageInteraction.original_response_message_id">original_response_message_id (discord_http.message.MessageInteraction attribute)</a>
+</li>
+      <li><a href="api/enums.html#discord_http.enums.ComponentType.overflow_menu">overflow_menu (discord_http.enums.ComponentType attribute)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.OverflowMenuComponent">OverflowMenuComponent (class in discord_http.view)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.OverflowMenuGroup">OverflowMenuGroup (class in discord_http.view)</a>
 </li>
       <li><a href="api/channel.html#discord_http.channel.ForumChannel.owner">owner (discord_http.channel.ForumChannel property)</a>
 
@@ -8315,8 +8485,6 @@
 </li>
       <li><a href="api/automod.html#discord_http.automod.PartialAutoModRule">PartialAutoModRule (class in discord_http.automod)</a>
 </li>
-      <li><a href="api/object.html#discord_http.object.PartialBase">PartialBase (class in discord_http.object)</a>
-</li>
       <li><a href="api/channel.html#discord_http.channel.PartialChannel">PartialChannel (class in discord_http.channel)</a>
 </li>
       <li><a href="api/commands.html#discord_http.commands.PartialCommand">PartialCommand (class in discord_http.commands)</a>
@@ -8383,10 +8551,10 @@
 </li>
       <li><a href="api/voice.html#discord_http.voice.player.PCMVolumeTransformer">PCMVolumeTransformer (class in discord_http.voice.player)</a>
 </li>
-      <li><a href="api/member.html#discord_http.member.Member.pending">pending (discord_http.member.Member attribute)</a>
+      <li><a href="api/member.html#discord_http.member.Member.pending">pending (discord_http.member.Member property)</a>
 
       <ul>
-        <li><a href="api/member.html#discord_http.member.ThreadMember.pending">(discord_http.member.ThreadMember attribute)</a>
+        <li><a href="api/member.html#discord_http.member.ThreadMember.pending">(discord_http.member.ThreadMember property)</a>
 </li>
       </ul></li>
       <li><a href="api/cooldowns.html#discord_http.cooldowns.Cooldown.per">per (discord_http.cooldowns.Cooldown attribute)</a>
@@ -8591,12 +8759,12 @@
 </li>
       <li><a href="api/enums.html#discord_http.enums.DisplayNameEffectType.pop">pop (discord_http.enums.DisplayNameEffectType attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.pop">pop() (discord_http.backend.DiscordHTTP method)</a>
 </li>
       <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.popitem">popitem() (discord_http.backend.DiscordHTTP method)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.port">port (discord_http.backend.DiscordHTTP attribute)</a>
 </li>
       <li><a href="api/channel.html#discord_http.channel.BaseChannel.position">position (discord_http.channel.BaseChannel attribute)</a>
@@ -8772,6 +8940,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.Locale.pretty_name">(discord_http.enums.Locale property)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.pretty_name">(discord_http.enums.MenuActionItemStyles property)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.MessageReferenceType.pretty_name">(discord_http.enums.MessageReferenceType property)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.MessageType.pretty_name">(discord_http.enums.MessageType property)</a>
@@ -8819,6 +8989,8 @@
         <li><a href="api/enums.html#discord_http.enums.TeamMembershipState.pretty_name">(discord_http.enums.TeamMembershipState property)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.TextStyles.pretty_name">(discord_http.enums.TextStyles property)</a>
+</li>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.pretty_name">(discord_http.enums.ThumbnailSize property)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.VerificationLevel.pretty_name">(discord_http.enums.VerificationLevel property)</a>
 </li>
@@ -8933,9 +9105,11 @@
         <li><a href="api/embeds.html#discord_http.embeds.EmbedFooter.proxy_icon_url">(discord_http.embeds.EmbedFooter attribute)</a>
 </li>
       </ul></li>
-      <li><a href="api/message.html#discord_http.message.Attachment.proxy_url">proxy_url (discord_http.message.Attachment attribute)</a>
+      <li><a href="api/embeds.html#discord_http.embeds.EmbedMedia.proxy_url">proxy_url (discord_http.embeds.EmbedMedia attribute)</a>
 
       <ul>
+        <li><a href="api/message.html#discord_http.message.Attachment.proxy_url">(discord_http.message.Attachment attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.AttachmentComponent.proxy_url">(discord_http.view.AttachmentComponent attribute)</a>
 </li>
       </ul></li>
@@ -9076,6 +9250,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.Locale.random">(discord_http.enums.Locale class method)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.random">(discord_http.enums.MenuActionItemStyles class method)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.MessageReferenceType.random">(discord_http.enums.MessageReferenceType class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.MessageType.random">(discord_http.enums.MessageType class method)</a>
@@ -9123,6 +9299,8 @@
         <li><a href="api/enums.html#discord_http.enums.TeamMembershipState.random">(discord_http.enums.TeamMembershipState class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.TextStyles.random">(discord_http.enums.TextStyles class method)</a>
+</li>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.random">(discord_http.enums.ThumbnailSize class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.VerificationLevel.random">(discord_http.enums.VerificationLevel class method)</a>
 </li>
@@ -9248,6 +9426,8 @@
       <ul>
         <li><a href="api/enums.html#discord_http.enums.DefaultAvatarType.red">(discord_http.enums.DefaultAvatarType attribute)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.red">(discord_http.enums.MenuActionItemStyles attribute)</a>
+</li>
       </ul></li>
       <li><a href="api/user.html#discord_http.user.Application.redirect_uris">redirect_uris (discord_http.user.Application attribute)</a>
 </li>
@@ -9296,6 +9476,8 @@
       <li><a href="api/embeds.html#discord_http.embeds.Embed.remove_colour">remove_colour() (discord_http.embeds.Embed method)</a>
 </li>
       <li><a href="api/client.html#discord_http.client.Client.remove_command">remove_command() (discord_http.client.Client method)</a>
+</li>
+      <li><a href="api/view.html#discord_http.view.View.remove_custom_id">remove_custom_id() (discord_http.view.View method)</a>
 </li>
       <li><a href="api/embeds.html#discord_http.embeds.Embed.remove_description">remove_description() (discord_http.embeds.Embed method)</a>
 </li>
@@ -9347,8 +9529,12 @@
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="api/view.html#discord_http.view.ContainerComponent.remove_index">remove_index() (discord_http.view.ContainerComponent method)</a>
+      <li><a href="api/view.html#discord_http.view.CollapsibleComponent.remove_index">remove_index() (discord_http.view.CollapsibleComponent method)</a>
+
+      <ul>
+        <li><a href="api/view.html#discord_http.view.ContainerComponent.remove_index">(discord_http.view.ContainerComponent method)</a>
 </li>
+      </ul></li>
       <li><a href="api/client.html#discord_http.client.Client.remove_interaction">remove_interaction() (discord_http.client.Client method)</a>
 </li>
       <li><a href="api/view.html#discord_http.view.ActionRow.remove_items">remove_items() (discord_http.view.ActionRow method)</a>
@@ -9453,6 +9639,8 @@
 </li>
       <li><a href="api/asset.html#discord_http.asset.Asset.replace">replace() (discord_http.asset.Asset method)</a>
 </li>
+      <li><a href="api/view.html#discord_http.view.View.replace_custom_id">replace_custom_id() (discord_http.view.View method)</a>
+</li>
       <li><a href="api/enums.html#discord_http.enums.MessageType.reply">reply (discord_http.enums.MessageType attribute)</a>
 </li>
       <li><a href="api/message.html#discord_http.message.Message.reply">reply() (discord_http.message.Message method)</a>
@@ -9513,6 +9701,10 @@
         <li><a href="api/view.html#discord_http.view.ChannelSelect.required">(discord_http.view.ChannelSelect attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.CheckboxGroupComponent.required">(discord_http.view.CheckboxGroupComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColorPickerComponent.required">(discord_http.view.ColorPickerComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColourPickerComponent.required">(discord_http.view.ColourPickerComponent attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.FileUploadComponent.required">(discord_http.view.FileUploadComponent attribute)</a>
 </li>
@@ -10037,6 +10229,8 @@
 </li>
       <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.shutdown">shutdown() (discord_http.backend.DiscordHTTP method)</a>
 </li>
+      <li><a href="api/client.html#discord_http.client.Client.shutdown_timeout">shutdown_timeout (discord_http.client.Client attribute)</a>
+</li>
       <li><a href="api/backend.html#discord_http.backend.DiscordHTTP.signature_max_age">signature_max_age (discord_http.backend.DiscordHTTP attribute)</a>
 </li>
       <li><a href="gateway/object.html#discord_http.gateway.object.PlayingStatus.since">since (discord_http.gateway.object.PlayingStatus attribute)</a>
@@ -10051,6 +10245,8 @@
 
       <ul>
         <li><a href="api/view.html#discord_http.view.AttachmentComponent.size">(discord_http.view.AttachmentComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ThumbnailComponent.size">(discord_http.view.ThumbnailComponent attribute)</a>
 </li>
       </ul></li>
       <li><a href="api/entitlements.html#discord_http.entitlements.SKU">SKU (class in discord_http.entitlements)</a>
@@ -10100,12 +10296,16 @@
       <li><a href="api/enums.html#discord_http.enums.AutoModRulePresetType.slurs">slurs (discord_http.enums.AutoModRulePresetType attribute)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.SeparatorSpacingType.small">small (discord_http.enums.SeparatorSpacingType attribute)</a>
+
+      <ul>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.small">(discord_http.enums.ThumbnailSize attribute)</a>
 </li>
+      </ul></li>
       <li><a href="gateway/activity.html#discord_http.gateway.activity.ActivityAssets.small_image">small_image (discord_http.gateway.activity.ActivityAssets property)</a>
 </li>
       <li><a href="gateway/activity.html#discord_http.gateway.activity.ActivityAssets.small_text">small_text (discord_http.gateway.activity.ActivityAssets attribute)</a>
 </li>
-      <li><a href="api/object.html#discord_http.object.Snowflake">Snowflake (class in discord_http.object)</a>
+      <li><a href="api/snowflake.html#discord_http.Snowflake">Snowflake (class in discord_http)</a>
 </li>
       <li><a href="api/voice.html#discord_http.voice.connection.VoiceConnection.socket">socket (discord_http.voice.connection.VoiceConnection attribute)</a>
 </li>
@@ -10362,6 +10562,8 @@
       <ul>
         <li><a href="api/view.html#discord_http.view.Link.style">(discord_http.view.Link attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.style">(discord_http.view.MenuActionItem attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.Premium.style">(discord_http.view.Premium attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.TextInputComponent.style">(discord_http.view.TextInputComponent attribute)</a>
@@ -10450,7 +10652,7 @@
       <ul>
         <li><a href="api/member.html#discord_http.member.ThreadMember.system">(discord_http.member.ThreadMember property)</a>
 </li>
-        <li><a href="api/user.html#discord_http.user.User.system">(discord_http.user.User attribute)</a>
+        <li><a href="api/user.html#discord_http.user.User.system">(discord_http.user.User property)</a>
 </li>
       </ul></li>
       <li><a href="api/guild.html#discord_http.guild.Guild.system_channel">system_channel (discord_http.guild.Guild property)</a>
@@ -10608,6 +10810,8 @@
       <ul>
         <li><a href="api/member.html#discord_http.member.ThreadMember.thread_id">(discord_http.member.ThreadMember attribute)</a>
 </li>
+        <li><a href="api/message.html#discord_http.message.WebhookMessage.thread_id">(discord_http.message.WebhookMessage attribute)</a>
+</li>
       </ul></li>
       <li><a href="api/enums.html#discord_http.enums.MessageType.thread_starter_message">thread_starter_message (discord_http.enums.MessageType attribute)</a>
 </li>
@@ -10636,6 +10840,8 @@
 </li>
       </ul></li>
       <li><a href="api/view.html#discord_http.view.ThumbnailComponent">ThumbnailComponent (class in discord_http.view)</a>
+</li>
+      <li><a href="api/enums.html#discord_http.enums.ThumbnailSize">ThumbnailSize (class in discord_http.enums)</a>
 </li>
       <li><a href="api/enums.html#discord_http.enums.ScheduledEventRecurrenceWeekday.thursday">thursday (discord_http.enums.ScheduledEventRecurrenceWeekday attribute)</a>
 </li>
@@ -10772,6 +10978,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.Locale.to_dict">(discord_http.enums.Locale class method)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.to_dict">(discord_http.enums.MenuActionItemStyles class method)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.MessageReferenceType.to_dict">(discord_http.enums.MessageReferenceType class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.MessageType.to_dict">(discord_http.enums.MessageType class method)</a>
@@ -10819,6 +11027,8 @@
         <li><a href="api/enums.html#discord_http.enums.TeamMembershipState.to_dict">(discord_http.enums.TeamMembershipState class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.TextStyles.to_dict">(discord_http.enums.TextStyles class method)</a>
+</li>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.to_dict">(discord_http.enums.ThumbnailSize class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.VerificationLevel.to_dict">(discord_http.enums.VerificationLevel class method)</a>
 </li>
@@ -10894,6 +11104,14 @@
 </li>
         <li><a href="api/view.html#discord_http.view.CheckpointComponent.to_dict">(discord_http.view.CheckpointComponent method)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.CollapsibleComponent.to_dict">(discord_http.view.CollapsibleComponent method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.CollapsibleItem.to_dict">(discord_http.view.CollapsibleItem method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColorPickerComponent.to_dict">(discord_http.view.ColorPickerComponent method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColourPickerComponent.to_dict">(discord_http.view.ColourPickerComponent method)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.ComponentOption.to_dict">(discord_http.view.ComponentOption method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.ContainerComponent.to_dict">(discord_http.view.ContainerComponent method)</a>
@@ -10918,7 +11136,13 @@
 </li>
         <li><a href="api/view.html#discord_http.view.MentionableSelect.to_dict">(discord_http.view.MentionableSelect method)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.to_dict">(discord_http.view.MenuActionItem method)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.Modal.to_dict">(discord_http.view.Modal method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuComponent.to_dict">(discord_http.view.OverflowMenuComponent method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuGroup.to_dict">(discord_http.view.OverflowMenuGroup method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.Premium.to_dict">(discord_http.view.Premium method)</a>
 </li>
@@ -10937,6 +11161,8 @@
         <li><a href="api/view.html#discord_http.view.TextInputComponent.to_dict">(discord_http.view.TextInputComponent method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.ThumbnailComponent.to_dict">(discord_http.view.ThumbnailComponent method)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.UnknownComponent.to_dict">(discord_http.view.UnknownComponent method)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.UserSelect.to_dict">(discord_http.view.UserSelect method)</a>
 </li>
@@ -10959,14 +11185,14 @@
         <li><a href="api/colour.html#discord_http.colour.Colour.to_hex">(discord_http.colour.Colour method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/colour.html#discord_http.colour.Color.to_hsl">to_hsl() (discord_http.colour.Color method)</a>
 
       <ul>
         <li><a href="api/colour.html#discord_http.colour.Colour.to_hsl">(discord_http.colour.Colour method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/colour.html#discord_http.colour.Color.to_hsv">to_hsv() (discord_http.colour.Color method)</a>
 
       <ul>
@@ -11184,6 +11410,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.Locale.try_get">(discord_http.enums.Locale class method)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.try_get">(discord_http.enums.MenuActionItemStyles class method)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.MessageReferenceType.try_get">(discord_http.enums.MessageReferenceType class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.MessageType.try_get">(discord_http.enums.MessageType class method)</a>
@@ -11231,6 +11459,8 @@
         <li><a href="api/enums.html#discord_http.enums.TeamMembershipState.try_get">(discord_http.enums.TeamMembershipState class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.TextStyles.try_get">(discord_http.enums.TextStyles class method)</a>
+</li>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.try_get">(discord_http.enums.ThumbnailSize class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.VerificationLevel.try_get">(discord_http.enums.VerificationLevel class method)</a>
 </li>
@@ -11370,6 +11600,12 @@
 </li>
         <li><a href="api/view.html#discord_http.view.CheckpointComponent.type">(discord_http.view.CheckpointComponent attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.CollapsibleComponent.type">(discord_http.view.CollapsibleComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColorPickerComponent.type">(discord_http.view.ColorPickerComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.ColourPickerComponent.type">(discord_http.view.ColourPickerComponent attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.ContainerComponent.type">(discord_http.view.ContainerComponent attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.ContentInventoryEntry.type">(discord_http.view.ContentInventoryEntry attribute)</a>
@@ -11390,6 +11626,10 @@
 </li>
         <li><a href="api/view.html#discord_http.view.MentionableSelect.type">(discord_http.view.MentionableSelect attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.type">(discord_http.view.MenuActionItem attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.OverflowMenuComponent.type">(discord_http.view.OverflowMenuComponent attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.Premium.type">(discord_http.view.Premium attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.RadioComponent.type">(discord_http.view.RadioComponent attribute)</a>
@@ -11407,6 +11647,8 @@
         <li><a href="api/view.html#discord_http.view.TextInputComponent.type">(discord_http.view.TextInputComponent attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.ThumbnailComponent.type">(discord_http.view.ThumbnailComponent attribute)</a>
+</li>
+        <li><a href="api/view.html#discord_http.view.UnknownComponent.type">(discord_http.view.UnknownComponent attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.UserSelect.type">(discord_http.view.UserSelect attribute)</a>
 </li>
@@ -11495,6 +11737,8 @@
         <li><a href="api/enums.html#discord_http.enums.InviteType.unknown">(discord_http.enums.InviteType attribute)</a>
 </li>
       </ul></li>
+      <li><a href="api/view.html#discord_http.view.UnknownComponent">UnknownComponent (class in discord_http.view)</a>
+</li>
       <li><a href="api/client.html#discord_http.client.Client.unload_extension">unload_extension() (discord_http.client.Client method)</a>
 </li>
       <li><a href="api/voice.html#discord_http.voice.receiver.VoiceReceiver.unpack">unpack() (discord_http.voice.receiver.VoiceReceiver method)</a>
@@ -11550,6 +11794,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.ButtonStyles.url">(discord_http.enums.ButtonStyles attribute)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.url">(discord_http.enums.MenuActionItemStyles attribute)</a>
+</li>
         <li><a href="gateway/activity.html#discord_http.gateway.activity.Activity.url">(discord_http.gateway.activity.Activity attribute)</a>
 </li>
         <li><a href="gateway/object.html#discord_http.gateway.object.PlayingStatus.url">(discord_http.gateway.object.PlayingStatus attribute)</a>
@@ -11578,6 +11824,8 @@
 </li>
         <li><a href="api/view.html#discord_http.view.MediaGalleryItem.url">(discord_http.view.MediaGalleryItem attribute)</a>
 </li>
+        <li><a href="api/view.html#discord_http.view.MenuActionItem.url">(discord_http.view.MenuActionItem attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.Premium.url">(discord_http.view.Premium attribute)</a>
 </li>
         <li><a href="api/view.html#discord_http.view.ThumbnailComponent.url">(discord_http.view.ThumbnailComponent attribute)</a>
@@ -11591,10 +11839,10 @@
 </li>
       <li><a href="api/flags.html#discord_http.flags.Permissions.use_embedded_activities">use_embedded_activities (discord_http.flags.Permissions attribute)</a>
 </li>
-      <li><a href="api/flags.html#discord_http.flags.Permissions.use_external_apps">use_external_apps (discord_http.flags.Permissions attribute)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/flags.html#discord_http.flags.Permissions.use_external_apps">use_external_apps (discord_http.flags.Permissions attribute)</a>
+</li>
       <li><a href="api/flags.html#discord_http.flags.Permissions.use_external_emojis">use_external_emojis (discord_http.flags.Permissions attribute)</a>
 </li>
       <li><a href="api/flags.html#discord_http.flags.Permissions.use_external_sounds">use_external_sounds (discord_http.flags.Permissions attribute)</a>
@@ -11854,6 +12102,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.Locale.values">(discord_http.enums.Locale class method)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.MenuActionItemStyles.values">(discord_http.enums.MenuActionItemStyles class method)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.MessageReferenceType.values">(discord_http.enums.MessageReferenceType class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.MessageType.values">(discord_http.enums.MessageType class method)</a>
@@ -11902,6 +12152,8 @@
 </li>
         <li><a href="api/enums.html#discord_http.enums.TextStyles.values">(discord_http.enums.TextStyles class method)</a>
 </li>
+        <li><a href="api/enums.html#discord_http.enums.ThumbnailSize.values">(discord_http.enums.ThumbnailSize class method)</a>
+</li>
         <li><a href="api/enums.html#discord_http.enums.VerificationLevel.values">(discord_http.enums.VerificationLevel class method)</a>
 </li>
         <li><a href="api/enums.html#discord_http.enums.VideoQualityType.values">(discord_http.enums.VideoQualityType class method)</a>
@@ -11936,7 +12188,7 @@
       <li><a href="api/user.html#discord_http.user.Application.verified">verified (discord_http.user.Application attribute)</a>
 
       <ul>
-        <li><a href="api/user.html#discord_http.user.User.verified">(discord_http.user.User attribute)</a>
+        <li><a href="api/user.html#discord_http.user.User.verified">(discord_http.user.User property)</a>
 </li>
       </ul></li>
       <li><a href="api/flags.html#discord_http.flags.UserFlags.verified_bot">verified_bot (discord_http.flags.UserFlags attribute)</a>
@@ -12069,6 +12321,8 @@
 </li>
       <li><a href="api/client.html#discord_http.client.Client.wait_until_shards_ready">wait_until_shards_ready() (discord_http.client.Client method)</a>
 </li>
+      <li><a href="api/view.html#discord_http.view.View.walk">walk() (discord_http.view.View method)</a>
+</li>
       <li><a href="api/voice.html#discord_http.voice.sinks.AudioSink.wants_opus">wants_opus() (discord_http.voice.sinks.AudioSink method)</a>
 
       <ul>
@@ -12141,9 +12395,11 @@
         <li><a href="api/guild.html#discord_http.guild.PartialGuild.widget_image_url">(discord_http.guild.PartialGuild method)</a>
 </li>
       </ul></li>
-      <li><a href="api/message.html#discord_http.message.Attachment.width">width (discord_http.message.Attachment attribute)</a>
+      <li><a href="api/embeds.html#discord_http.embeds.EmbedMedia.width">width (discord_http.embeds.EmbedMedia attribute)</a>
 
       <ul>
+        <li><a href="api/message.html#discord_http.message.Attachment.width">(discord_http.message.Attachment attribute)</a>
+</li>
         <li><a href="api/view.html#discord_http.view.AttachmentComponent.width">(discord_http.view.AttachmentComponent attribute)</a>
 </li>
       </ul></li>
@@ -12177,6 +12433,8 @@
         <li><a href="api/errors.html#discord_http.errors.HTTPException.with_traceback">(discord_http.errors.HTTPException method)</a>
 </li>
         <li><a href="api/errors.html#discord_http.errors.InvalidMember.with_traceback">(discord_http.errors.InvalidMember method)</a>
+</li>
+        <li><a href="api/errors.html#discord_http.errors.LoginFailed.with_traceback">(discord_http.errors.LoginFailed method)</a>
 </li>
         <li><a href="api/errors.html#discord_http.errors.NotFound.with_traceback">(discord_http.errors.NotFound method)</a>
 </li>
@@ -12231,7 +12489,7 @@
   </div>
 
   <footer class="footer">
-    &copy; 2024-2026, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
+    &copy; 2024-2027, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
     <div class="footer-links">
       <a href="https://discord.gg/yqb7vATbjH" target="_blank" rel="noopener" aria-label="Discord">
         <svg class="footer-discord" viewBox="0 0 126.644 96" aria-hidden="true"><path d="M81.15,0c-1.2376,2.1973-2.3489,4.4704-3.3591,6.794-9.5975-1.4396-19.3718-1.4396-28.9945,0-.985-2.3236-2.1216-4.5967-3.3591-6.794-9.0166,1.5407-17.8059,4.2431-26.1405,8.0568C2.779,32.5304-1.6914,56.3725.5312,79.8863c9.6732,7.1476,20.5083,12.603,32.0505,16.0884,2.6014-3.4854,4.8998-7.1981,6.8698-11.0623-3.738-1.3891-7.3497-3.1318-10.8098-5.1523.9092-.6567,1.7932-1.3386,2.6519-1.9953,20.281,9.547,43.7696,9.547,64.0758,0,.8587.7072,1.7427,1.3891,2.6519,1.9953-3.4601,2.0457-7.0718,3.7632-10.835,5.1776,1.97,3.8642,4.2683,7.5769,6.8698,11.0623,11.5419-3.4854,22.3769-8.9156,32.0509-16.0631,2.626-27.2771-4.496-50.9172-18.817-71.8548C98.9811,4.2684,90.1918,1.5659,81.1752.0505l-.0252-.0505ZM42.2802,65.4144c-6.2383,0-11.4159-5.6575-11.4159-12.6535s4.9755-12.6788,11.3907-12.6788,11.5169,5.708,11.4159,12.6788c-.101,6.9708-5.026,12.6535-11.3907,12.6535ZM84.3576,65.4144c-6.2637,0-11.3907-5.6575-11.3907-12.6535s4.9755-12.6788,11.3907-12.6788,11.4917,5.708,11.3906,12.6788c-.101,6.9708-5.026,12.6535-11.3906,12.6535Z"/></svg>

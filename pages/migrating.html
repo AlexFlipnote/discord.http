@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="Coming from discord.py - discord.http docs" property="og:title"><meta content="Know discord.py already? Then most of this library will look familiar: clients, cogs, extensions, embeds, tasks and discord.File all have a counterpart that wor..." name="description"><meta content="Know discord.py already? Then most of this library will look familiar: clients, cogs, extensions, embeds, tasks and discord.File all have a counterpart that wor..." property="og:description"><meta property="og:image" content="/_static/favicon.ico"><meta property="og:locale" content="en_GB"><meta name="keywords" content="discord, http, api, interaction, aiohttp, webhook, slash"><meta name="revisit-after" content="2 days">
+    <title>Coming from discord.py &#8212; discord.http docs</title>
+    <link rel="preload" href="../_static/fonts/google-sans-flex.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="../_static/fonts/source-code-pro.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=3c157bea" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <script src="../_static/documentation_options.js?v=c0e794f6"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <link rel="icon" href="../_static/favicon.ico"/>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="API components" href="api.html" />
+    <link rel="prev" title="Getting started" href="getting_started.html" />
+    <meta name="theme-color" content="#303030">
+    <!-- Before the first paint so the theme never flashes -->
+    <script>
+      (() => {
+        const root = document.documentElement
+        root.classList.add("js")
+        let choice = null
+        try { choice = localStorage.getItem("theme") } catch {}
+        if (choice !== "light" && choice !== "dark") choice = "system"
+        const theme = choice === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : choice
+        root.dataset.themeChoice = choice
+        root.dataset.theme = theme
+        document.querySelector("meta[name=theme-color]").content = theme === "light" ? "#f5f5f5" : "#303030"
+      })()
+    </script>
+    <!-- Prerender on hover, the API pages and indexes run into megabytes so those are only fetched -->
+    <script type="speculationrules">
+      {
+        "prerender": [{
+          "where": { "and": [
+            { "href_matches": "../*", "relative_to": "document" },
+            { "not": { "href_matches": ["../api/*", "../gateway/*", "../pages/api.html", "../genindex.html", "../py-modindex.html"], "relative_to": "document" } }
+          ] },
+          "eagerness": "moderate"
+        }],
+        "prefetch": [{ "where": { "href_matches": ["../api/*", "../gateway/*", "../pages/api.html", "../genindex.html", "../py-modindex.html"], "relative_to": "document" }, "eagerness": "moderate" }]
+      }
+    </script>
+    <script src="../_static/js/theme.js" defer></script>
+     
+  </head><body>
+<nav class="navbar">
+  <div class="navbar-inner">
+    <button class="navbar-hamburger" aria-label="Menu" aria-expanded="false" aria-controls="navbar-links">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <line class="burger-top" x1="4" y1="7" x2="20" y2="7"/>
+        <line class="burger-middle" x1="4" y1="12" x2="20" y2="12"/>
+        <line class="burger-bottom" x1="4" y1="17" x2="20" y2="17"/>
+      </svg>
+    </button>
+    <a href="../index.html" class="navbar-title">
+      <img class="navbar-logo" src="../_static/favicon.ico" alt="" width="40" height="40">
+      discord.http
+    </a>
+    <div class="navbar-backdrop" aria-hidden="true"></div>
+    <div class="navbar-links" id="navbar-links">
+      <a href="getting_started.html">Getting started</a>
+      <a href="api.html">API</a>
+      <a href="events.html">Events</a>
+      <div class="navbar-more">
+        <button class="navbar-more-button" type="button" aria-expanded="false" aria-controls="navbar-more-menu">More</button>
+        <div class="navbar-more-menu" id="navbar-more-menu">
+          <a href="#" aria-current="page">Coming from discord.py</a>
+          <a href="gateway.html">Gateway</a>
+          <a href="backend.html">HTTP backend</a>
+          <a href="format.html">Style guide</a>
+          <a href="contribute.html">Contributing</a>
+          <a href="license.html">License</a>
+          <a href="https://github.com/AlexFlipnote/discord.http" target="_blank" rel="noopener" class="navbar-external">GitHub</a>
+          <a href="https://discord.gg/yqb7vATbjH" target="_blank" rel="noopener" class="navbar-external">Discord</a>
+        </div>
+      </div>
+    </div>
+    <div class="navbar-actions">
+      <button class="navbar-action search-button" aria-label="Search" title="Search (Ctrl+K)" aria-haspopup="dialog"
+        data-index="../searchindex.js" data-search="../search.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m20 20-3.5-3.5"/>
+        </svg>
+      </button>
+      <button class="navbar-action panel-button" aria-label="Contents" title="Contents" aria-expanded="false" aria-controls="panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 6h11M9 12h11M9 18h11"/>
+          <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>
+        </svg>
+      </button>
+      <button class="navbar-action theme-button" aria-label="Theme" title="Theme">
+        <svg class="theme-system" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="12" rx="2"/>
+          <path d="M8 20h8M12 16v4"/>
+        </svg>
+        <svg class="theme-light" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-dark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<div class="page">
+  <div class="layout">
+    <main class="content" id="content">
+      <article class="body" role="main">
+        
+  <section id="coming-from-discord-py">
+<h1>Coming from discord.py<a class="headerlink" href="#coming-from-discord-py" title="Link to this heading">¶</a></h1>
+<p>Know <a class="reference external" href="https://github.com/Rapptz/discord.py">discord.py</a> already? Then most of this library will look familiar:
+clients, cogs, extensions, embeds, tasks and <code class="docutils literal notranslate"><span class="pre">discord.File</span></code> all have a counterpart that works much the same.
+This page covers the parts that do not, so you can port a bot without finding them out one by one.</p>
+<p>Before you start, have a look at <a class="reference internal" href="#what-is-not-here">What is not here</a>. If your bot depends on prefix commands like <code class="docutils literal notranslate"><span class="pre">!ping</span></code>,
+you would have to turn those into slash commands first.</p>
+<section id="return-your-answer">
+<h2>Return your answer<a class="headerlink" href="#return-your-answer" title="Link to this heading">¶</a></h2>
+<p>This is the big one. In discord.py you <em>await</em> a response, here you <em>return</em> it.
+The first answer goes back on the same request Discord sent the command with, so your function hands it to the library.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># discord.py</span>
+<span class="nd">@bot</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">command</span><span class="p">()</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ping</span><span class="p">(</span><span class="n">interaction</span><span class="p">:</span> <span class="n">discord</span><span class="o">.</span><span class="n">Interaction</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" A simple ping command """</span>
+    <span class="k">await</span> <span class="n">interaction</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">send_message</span><span class="p">(</span><span class="s2">"Pong!"</span><span class="p">,</span> <span class="n">ephemeral</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># discord.http</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span><span class="p">,</span> <span class="n">Context</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">)</span>
+
+<span class="nd">@client</span><span class="o">.</span><span class="n">command</span><span class="p">()</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ping</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" A simple ping command """</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">send_message</span><span class="p">(</span><span class="s2">"Pong!"</span><span class="p">,</span> <span class="n">ephemeral</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The same goes for buttons, selects, modals and autocomplete: every handler returns something from <code class="docutils literal notranslate"><span class="pre">ctx.response</span></code>.
+Forgot the <code class="docutils literal notranslate"><span class="pre">return</span></code>? Then the command fails, and the log tells you it must return a response object.</p>
+</section>
+<section id="what-is-called-what">
+<h2>What is called what<a class="headerlink" href="#what-is-called-what" title="Link to this heading">¶</a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>discord.py</p></th>
+<th class="head"><p>discord.http</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">commands.Bot(command_prefix=...,</span> <span class="pre">intents=...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Client(token=...,</span> <span class="pre">intents=...)</span></code>, where <code class="docutils literal notranslate"><span class="pre">intents</span></code> are optional</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bot.run(token)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">client.start()</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">bot.tree.sync()</span></code></p></td>
+<td><p>Done on every boot, turn it off with <code class="docutils literal notranslate"><span class="pre">Client(sync=False)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">interaction.user</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.user</span></code>, <strong>not</strong> <code class="docutils literal notranslate"><span class="pre">ctx.author</span></code>. That one is the author of the message
+a button or message command was used on, and <code class="docutils literal notranslate"><span class="pre">None</span></code> in a slash command</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">interaction.client</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.bot</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">interaction.response.send_message(...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">ctx.response.send_message(...)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">interaction.response.edit_message(...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">ctx.response.edit_message(...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">interaction.response.send_modal(modal)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">ctx.response.send_modal(modal)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">interaction.response.defer()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">ctx.response.defer(thinking=True,</span> <span class="pre">call_after=...)</span></code>, see <a class="reference internal" href="#answering-later">Answering later</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bot.get_user(id)</span></code>, <code class="docutils literal notranslate"><span class="pre">bot.get_partial_messageable(id)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">client.get_partial_user(id)</span></code>, <code class="docutils literal notranslate"><span class="pre">client.get_partial_channel(id)</span></code>. Partials can do anything
+that only needs an ID, like sending a message, without fetching first</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;bot.event</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;client.listener()</span></code>, and any number of them for the same event</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bot.wait_for(&quot;message&quot;)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">client.wait_for(&quot;message_create&quot;)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;loop.before_loop</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;loop.error</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;loop.before_loop()</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;loop.on_error()</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>Decorators always need their parentheses. <code class="docutils literal notranslate"><span class="pre">&#64;client.command</span></code> without them raises a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
+</section>
+<section id="commands">
+<h2>Commands<a class="headerlink" href="#commands" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">commands.command()</span></code> makes a <strong>slash command</strong> here, both in a cog and on the client.
+Options come from the type hints, just like <code class="docutils literal notranslate"><span class="pre">app_commands</span></code>.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>discord.py</p></th>
+<th class="head"><p>discord.http</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;app_commands.command()</span></code> in a cog</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;commands.command()</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;tree.context_menu()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;client.user_command()</span></code> or <code class="docutils literal notranslate"><span class="pre">&#64;client.message_command()</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">app_commands.Group(name=&quot;tag&quot;,</span> <span class="pre">...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">client.add_group(&quot;tag&quot;)</span></code>, or <code class="docutils literal notranslate"><span class="pre">&#64;commands.group()</span></code> in a cog</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;app_commands.guilds(id)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;client.command(guild_ids=[id])</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">app_commands.Range[int,</span> <span class="pre">1,</span> <span class="pre">10]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">commands.Range[int,</span> <span class="pre">1,</span> <span class="pre">10]</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">app_commands.Transformer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">commands.Converter</span></code>, with <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span> <span class="pre">convert(self,</span> <span class="pre">ctx,</span> <span class="pre">value)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;app_commands.default_permissions(ban_members=True)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;commands.default_permissions(&quot;ban_members&quot;)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;app_commands.checks.has_permissions(ban_members=True)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;commands.has_permissions(&quot;ban_members&quot;)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;app_commands.checks.cooldown(1,</span> <span class="pre">5.0)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;commands.cooldown(1,</span> <span class="pre">5.0,</span> <span class="pre">type=BucketType.user)</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Without a <code class="docutils literal notranslate"><span class="pre">type</span></code>, a cooldown is shared by everyone, while <code class="docutils literal notranslate"><span class="pre">app_commands</span></code> counts per user.</p>
+</div>
+<p>Choices are a plain <code class="docutils literal notranslate"><span class="pre">dict</span></code> of the value your code gets and the text the user sees.
+A <code class="docutils literal notranslate"><span class="pre">commands.Choice</span></code> therefore has <code class="docutils literal notranslate"><span class="pre">key</span></code> for your value and <code class="docutils literal notranslate"><span class="pre">value</span></code> for the text, so mind those two when porting:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">BucketType</span><span class="p">,</span> <span class="n">Client</span><span class="p">,</span> <span class="n">Context</span><span class="p">,</span> <span class="n">commands</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">)</span>
+
+<span class="nd">@client</span><span class="o">.</span><span class="n">command</span><span class="p">()</span>
+<span class="nd">@commands</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="n">colour</span><span class="o">=</span><span class="s2">"The colour to paint with"</span><span class="p">,</span> <span class="n">item</span><span class="o">=</span><span class="s2">"What to paint"</span><span class="p">)</span>
+<span class="nd">@commands</span><span class="o">.</span><span class="n">choices</span><span class="p">(</span><span class="n">colour</span><span class="o">=</span><span class="p">{</span><span class="s2">"r"</span><span class="p">:</span> <span class="s2">"Red"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">:</span> <span class="s2">"Blue"</span><span class="p">})</span>
+<span class="nd">@commands</span><span class="o">.</span><span class="n">cooldown</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">BucketType</span><span class="o">.</span><span class="n">user</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">paint</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span> <span class="n">colour</span><span class="p">:</span> <span class="n">commands</span><span class="o">.</span><span class="n">Choice</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">item</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Paint something """</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">send_message</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">item</span><span class="si">}</span><span class="s2"> is now </span><span class="si">{</span><span class="n">colour</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">colour</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+
+<span class="nd">@paint</span><span class="o">.</span><span class="n">autocomplete</span><span class="p">(</span><span class="s2">"item"</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">paint_item</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">,</span> <span class="n">current</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+    <span class="n">items</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"fence"</span><span class="p">:</span> <span class="s2">"The fence"</span><span class="p">,</span> <span class="s2">"house"</span><span class="p">:</span> <span class="s2">"The whole house"</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">send_autocomplete</span><span class="p">({</span>
+        <span class="n">key</span><span class="p">:</span> <span class="n">name</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">items</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">current</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="p">})</span>
+
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+<section id="answering-later">
+<h2>Answering later<a class="headerlink" href="#answering-later" title="Link to this heading">¶</a></h2>
+<p>Discord wants the first answer within 3 seconds. Anything slower goes in <code class="docutils literal notranslate"><span class="pre">call_after</span></code>,
+a function that runs once the answer is out:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span><span class="p">,</span> <span class="n">Context</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">)</span>
+
+<span class="nd">@client</span><span class="o">.</span><span class="n">command</span><span class="p">()</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Something that takes a while """</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">call_after</span><span class="p">():</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>  <span class="c1"># The slow part</span>
+        <span class="k">await</span> <span class="n">ctx</span><span class="o">.</span><span class="n">edit_original_response</span><span class="p">(</span><span class="n">content</span><span class="o">=</span><span class="s2">"Here is your report"</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">ctx</span><span class="o">.</span><span class="n">create_followup_response</span><span class="p">(</span><span class="s2">"And one more thing"</span><span class="p">,</span> <span class="n">ephemeral</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">defer</span><span class="p">(</span><span class="n">thinking</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">call_after</span><span class="o">=</span><span class="n">call_after</span><span class="p">)</span>
+
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>discord.py</p></th>
+<th class="head"><p>discord.http</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">interaction.followup.send(...)</span></code>, first one after a defer</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.edit_original_response(...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">interaction.followup.send(...)</span></code>, after that</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.create_followup_response(...)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">interaction.edit_original_response(...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.edit_original_response(...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">interaction.original_response()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.original_response()</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">interaction.delete_original_response()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.delete_original_response()</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Commands need <code class="docutils literal notranslate"><span class="pre">thinking=True</span></code> in <code class="docutils literal notranslate"><span class="pre">ctx.response.defer()</span></code>. discord.py fills that in for you, this library does not.
+For a button you can leave it out, which means “I got the click, nothing new to show”.</p>
+</div>
+<p>Really want to send the first answer yourself? Return <code class="docutils literal notranslate"><span class="pre">ctx.response.send_empty(call_after=...)</span></code>
+and use <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">ctx.send(...)</span></code> or <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">ctx.defer(...)</span></code> inside it.
+The 3 seconds still count, and <code class="docutils literal notranslate"><span class="pre">ctx.send()</span></code> only works for that first answer.</p>
+</section>
+<section id="buttons-selects-and-modals">
+<h2>Buttons, selects and modals<a class="headerlink" href="#buttons-selects-and-modals" title="Link to this heading">¶</a></h2>
+<p>A <code class="docutils literal notranslate"><span class="pre">View</span></code> is only a layout here, there are no <code class="docutils literal notranslate"><span class="pre">&#64;discord.ui.button</span></code> callbacks and no classes to subclass.
+You decide where the click goes:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>discord.py</p></th>
+<th class="head"><p>discord.http</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A persistent view with <code class="docutils literal notranslate"><span class="pre">bot.add_view()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;client.interaction(&quot;custom_id&quot;)</span></code>, which also works after a restart</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">discord.ui.DynamicItem</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&#64;client.interaction(r&quot;^vote:&quot;,</span> <span class="pre">regex=True)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">view.wait()</span></code>, <code class="docutils literal notranslate"><span class="pre">True</span></code> when it timed out</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">view.wait(ctx)</span></code>, <code class="docutils literal notranslate"><span class="pre">None</span></code> when it timed out, or the <code class="docutils literal notranslate"><span class="pre">Context</span></code> of the click</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">interaction_check()</span></code> in the view</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">users=[...]</span></code> in <code class="docutils literal notranslate"><span class="pre">view.wait()</span></code>, or a check on the <code class="docutils literal notranslate"><span class="pre">&#64;client.interaction()</span></code> handler</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">self.my_input.value</span></code> in a modal</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.modal_values[&quot;custom_id&quot;]</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">select.values</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctx.select_values.strings</span></code>, <code class="docutils literal notranslate"><span class="pre">.members</span></code>, <code class="docutils literal notranslate"><span class="pre">.roles</span></code> and so on</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">discord.ui.LayoutView</span></code></p></td>
+<td><p>The same <code class="docutils literal notranslate"><span class="pre">View</span></code>, Components V2 are detected for you</p></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">ActionRow</span><span class="p">,</span> <span class="n">Button</span><span class="p">,</span> <span class="n">Client</span><span class="p">,</span> <span class="n">Context</span><span class="p">,</span> <span class="n">View</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">)</span>
+
+<span class="nd">@client</span><span class="o">.</span><span class="n">command</span><span class="p">()</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">vote</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Vote for something """</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">send_message</span><span class="p">(</span>
+        <span class="s2">"Do you like it?"</span><span class="p">,</span>
+        <span class="n">view</span><span class="o">=</span><span class="n">View</span><span class="p">(</span><span class="n">ActionRow</span><span class="p">(</span>
+            <span class="n">Button</span><span class="p">(</span><span class="n">label</span><span class="o">=</span><span class="s2">"Yes"</span><span class="p">,</span> <span class="n">custom_id</span><span class="o">=</span><span class="s2">"vote:yes"</span><span class="p">,</span> <span class="n">style</span><span class="o">=</span><span class="s2">"green"</span><span class="p">),</span>
+            <span class="n">Button</span><span class="p">(</span><span class="n">label</span><span class="o">=</span><span class="s2">"No"</span><span class="p">,</span> <span class="n">custom_id</span><span class="o">=</span><span class="s2">"vote:no"</span><span class="p">,</span> <span class="n">style</span><span class="o">=</span><span class="s2">"red"</span><span class="p">)</span>
+        <span class="p">))</span>
+    <span class="p">)</span>
+
+<span class="nd">@client</span><span class="o">.</span><span class="n">interaction</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^vote:"</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_vote</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">):</span>
+    <span class="n">answer</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">custom_id</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">edit_message</span><span class="p">(</span><span class="n">content</span><span class="o">=</span><span class="sa">f</span><span class="s2">"You voted </span><span class="si">{</span><span class="n">answer</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">view</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="getting_started.html#components-section"><span class="std std-ref">Buttons, selects and modals</span></a> explains when to use which, and which checks work on them.</p>
+</section>
+<section id="events">
+<h2>Events<a class="headerlink" href="#events" title="Link to this heading">¶</a></h2>
+<p>Almost all events need the gateway, so pass the <code class="docutils literal notranslate"><span class="pre">intents</span></code> you want.
+The names follow Discord’s own, so a listener with a discord.py name is simply never called.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>discord.py</p></th>
+<th class="head"><p>discord.http</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_ready()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_ready(user)</span></code>, called once per boot</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_message(message)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_message_create(message)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_message_edit(before,</span> <span class="pre">after)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_message_update(message)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_message_delete(message)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_message_delete(message)</span></code>, only a <code class="docutils literal notranslate"><span class="pre">PartialMessage</span></code> with IDs</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_reaction_add(reaction,</span> <span class="pre">user)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_message_reaction_add(reaction)</span></code>, see <code class="docutils literal notranslate"><span class="pre">reaction.user_id</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_member_join(member)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_guild_member_add(guild,</span> <span class="pre">member)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_member_remove(member)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_guild_member_remove(guild,</span> <span class="pre">member)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_member_update(before,</span> <span class="pre">after)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_guild_member_update(guild,</span> <span class="pre">member)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_member_ban(guild,</span> <span class="pre">user)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_guild_ban_add(guild,</span> <span class="pre">user)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_guild_join(guild)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_guild_create(guild)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_guild_remove(guild)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_guild_delete(guild)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_voice_state_update(member,</span> <span class="pre">before,</span> <span class="pre">after)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_voice_state_update(before,</span> <span class="pre">after)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_presence_update(before,</span> <span class="pre">after)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_presence_update(presence)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_typing(channel,</span> <span class="pre">user,</span> <span class="pre">when)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on_typing_start(typing)</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>Be careful with events that keep their name but take other arguments, like <code class="docutils literal notranslate"><span class="pre">on_voice_state_update</span></code>.
+See <a class="reference internal" href="events.html"><span class="doc">Event references</span></a> for the full list.</p>
+</section>
+<section id="cache">
+<h2>Cache<a class="headerlink" href="#cache" title="Link to this heading">¶</a></h2>
+<p>discord.py keeps servers, channels, members and recent messages in memory for you.
+Here nothing is kept unless you ask for it with <code class="docutils literal notranslate"><span class="pre">gateway_cache</span></code>, and messages are never cached at all.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">discord_http.gateway</span><span class="w"> </span><span class="kn">import</span> <span class="n">GatewayCacheFlags</span><span class="p">,</span> <span class="n">Intents</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span>
+    <span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">,</span>
+    <span class="n">intents</span><span class="o">=</span><span class="n">Intents</span><span class="o">.</span><span class="n">guilds</span> <span class="o">|</span> <span class="n">Intents</span><span class="o">.</span><span class="n">guild_members</span><span class="p">,</span>
+    <span class="n">gateway_cache</span><span class="o">=</span><span class="p">(</span>
+        <span class="n">GatewayCacheFlags</span><span class="o">.</span><span class="n">guilds</span> <span class="o">|</span>
+        <span class="n">GatewayCacheFlags</span><span class="o">.</span><span class="n">channels</span> <span class="o">|</span>
+        <span class="n">GatewayCacheFlags</span><span class="o">.</span><span class="n">roles</span> <span class="o">|</span>
+        <span class="n">GatewayCacheFlags</span><span class="o">.</span><span class="n">members</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Without a cache, <code class="docutils literal notranslate"><span class="pre">ctx.guild</span></code> is a <code class="docutils literal notranslate"><span class="pre">PartialGuild</span></code>. You can act on it, but it has no name or member list.
+Use <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">ctx.guild.fetch()</span></code> when you need those.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">member.guild_permissions</span></code> needs cached guilds and roles. In a command, use <code class="docutils literal notranslate"><span class="pre">ctx.user.resolved_permissions</span></code>,
+which Discord sends along every time.</p></li>
+</ul>
+</section>
+<section id="errors">
+<h2>Errors<a class="headerlink" href="#errors" title="Link to this heading">¶</a></h2>
+<p>There is no <code class="docutils literal notranslate"><span class="pre">&#64;command.error</span></code> or <code class="docutils literal notranslate"><span class="pre">tree.error</span></code>. Two things replace them:</p>
+<ul class="simple">
+<li><p>The <code class="docutils literal notranslate"><span class="pre">on_interaction_error(ctx,</span> <span class="pre">error)</span></code> listener, for logging. It replaces the error the library would log.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">error_messages(ctx,</span> <span class="pre">error)</span></code> on the backend, for what the user sees. See <a class="reference internal" href="backend.html#error-messages"><span class="std std-ref">Error messages</span></a>.</p></li>
+</ul>
+<p>A failed check, permission or cooldown is a <code class="docutils literal notranslate"><span class="pre">CheckFailed</span></code> (<code class="docutils literal notranslate"><span class="pre">CheckFailure</span></code> in discord.py),
+and is shown to the user as an ephemeral message unless you change it.</p>
+</section>
+<section id="what-is-not-here">
+<h2>What is not here<a class="headerlink" href="#what-is-not-here" title="Link to this heading">¶</a></h2>
+<p>So you know before you start, and not halfway:</p>
+<ul class="simple">
+<li><p><strong>Prefix commands</strong>, and with them hybrid commands, the help command and <code class="docutils literal notranslate"><span class="pre">ext.commands</span></code> converters.
+You can build something small on <code class="docutils literal notranslate"><span class="pre">on_message_create</span></code>, but the library does not help you with it.</p></li>
+<li><p><strong>A message cache</strong>, so events have no <code class="docutils literal notranslate"><span class="pre">before</span></code> for messages, and a deleted message is only its IDs.</p></li>
+<li><p><strong>View and modal classes</strong> with callbacks, as described above.</p></li>
+<li><p><strong>Renaming options</strong> with <code class="docutils literal notranslate"><span class="pre">app_commands.rename</span></code>. An option is called what the parameter is called.</p></li>
+<li><p><strong>Error handlers for a single command.</strong></p></li>
+<li><p><strong>A blocking webhook client</strong> like <code class="docutils literal notranslate"><span class="pre">SyncWebhook</span></code>. For scripts there is <code class="docutils literal notranslate"><span class="pre">Client.offline_run()</span></code>.</p></li>
+</ul>
+<p>Missing something you need? Tell us on <a class="extlink-github reference external" href="https://github.com/AlexFlipnote/discord.http/issues">GitHub</a>.</p>
+</section>
+</section>
+
+
+      </article>
+      <nav class="pager" aria-label="Pages">
+        <a class="pager-prev" href="getting_started.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">Getting started</span>
+        </a>
+        <a class="pager-next" href="api.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">API components</span>
+        </a>
+      </nav>
+    </main>
+    <div class="panel-backdrop" aria-hidden="true"></div>
+    <aside class="panel" id="panel" aria-label="Contents">
+      <div class="panel-inner">
+        <p class="panel-title">On this page</p>
+        <div class="panel-contents"><ul>
+<li><a class="reference internal" href="#return-your-answer">Return your answer</a></li>
+<li><a class="reference internal" href="#what-is-called-what">What is called what</a></li>
+<li><a class="reference internal" href="#commands">Commands</a></li>
+<li><a class="reference internal" href="#answering-later">Answering later</a></li>
+<li><a class="reference internal" href="#buttons-selects-and-modals">Buttons, selects and modals</a></li>
+<li><a class="reference internal" href="#events">Events</a></li>
+<li><a class="reference internal" href="#cache">Cache</a></li>
+<li><a class="reference internal" href="#errors">Errors</a></li>
+<li><a class="reference internal" href="#what-is-not-here">What is not here</a></li>
+</ul>
+</div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="footer">
+    &copy; 2024-2027, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
+    <div class="footer-links">
+      <a href="https://discord.gg/yqb7vATbjH" target="_blank" rel="noopener" aria-label="Discord">
+        <svg class="footer-discord" viewBox="0 0 126.644 96" aria-hidden="true"><path d="M81.15,0c-1.2376,2.1973-2.3489,4.4704-3.3591,6.794-9.5975-1.4396-19.3718-1.4396-28.9945,0-.985-2.3236-2.1216-4.5967-3.3591-6.794-9.0166,1.5407-17.8059,4.2431-26.1405,8.0568C2.779,32.5304-1.6914,56.3725.5312,79.8863c9.6732,7.1476,20.5083,12.603,32.0505,16.0884,2.6014-3.4854,4.8998-7.1981,6.8698-11.0623-3.738-1.3891-7.3497-3.1318-10.8098-5.1523.9092-.6567,1.7932-1.3386,2.6519-1.9953,20.281,9.547,43.7696,9.547,64.0758,0,.8587.7072,1.7427,1.3891,2.6519,1.9953-3.4601,2.0457-7.0718,3.7632-10.835,5.1776,1.97,3.8642,4.2683,7.5769,6.8698,11.0623,11.5419-3.4854,22.3769-8.9156,32.0509-16.0631,2.626-27.2771-4.496-50.9172-18.817-71.8548C98.9811,4.2684,90.1918,1.5659,81.1752.0505l-.0252-.0505ZM42.2802,65.4144c-6.2383,0-11.4159-5.6575-11.4159-12.6535s4.9755-12.6788,11.3907-12.6788,11.5169,5.708,11.4159,12.6788c-.101,6.9708-5.026,12.6535-11.3907,12.6535ZM84.3576,65.4144c-6.2637,0-11.3907-5.6575-11.3907-12.6535s4.9755-12.6788,11.3907-12.6788,11.4917,5.708,11.3906,12.6788c-.101,6.9708-5.026,12.6535-11.3906,12.6535Z"/></svg>
+      </a>
+      <a href="https://github.com/AlexFlipnote/discord.http" target="_blank" rel="noopener" aria-label="Source on GitHub">
+        <svg class="footer-github" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zm3.163 21.783h-.093a.513.513 0 0 1-.382-.14.513.513 0 0 1-.14-.372v-1.406c.006-.467.01-.94.01-1.416a3.693 3.693 0 0 0-.151-1.028 1.832 1.832 0 0 0-.542-.875 8.014 8.014 0 0 0 2.038-.471 4.051 4.051 0 0 0 1.466-.964c.407-.427.71-.943.885-1.506a6.77 6.77 0 0 0 .3-2.130 4.138 4.138 0 0 0-.26-1.476 3.892 3.892 0 0 0-.795-1.284 2.810 2.810 0 0 0 .162-.582c.033-.2.05-.402.05-.604 0-.26-.03-.52-.09-.773a5.309 5.309 0 0 0-.221-.763.293.293 0 0 0-.111-.02h-.11c-.23.002-.456.04-.674.111a5.340 5.340 0 0 0-.703.26 6.503 6.503 0 0 0-.661.343c-.215.127-.405.249-.573.362a9.578 9.578 0 0 0-5.143 0 13.507 13.507 0 0 0-.572-.362 6.022 6.022 0 0 0-.672-.342 4.516 4.516 0 0 0-.705-.261 2.203 2.203 0 0 0-.662-.111h-.11a.290.290 0 0 0-.11.02 5.844 5.844 0 0 0-.23.763c-.054.254-.08.513-.081.773 0 .202.017.404.051.604.033.199.086.394.16.582A3.888 3.888 0 0 0 5.702 10a4.142 4.142 0 0 0-.263 1.476 6.871 6.871 0 0 0 .292 2.120c.181.563.483 1.080.884 1.516.415.422.915.75 1.466.964.653.25 1.337.41 2.033.476a1.828 1.828 0 0 0-.452.633 2.990 2.990 0 0 0-.2.744 2.754 2.754 0 0 1-1.175.27 1.788 1.788 0 0 1-1.065-.3 2.904 2.904 0 0 1-.752-.824 3.100 3.100 0 0 0-.292-.382 2.693 2.693 0 0 0-.372-.343 1.841 1.841 0 0 0-.432-.24 1.200 1.200 0 0 0-.481-.101c-.04.001-.08.005-.12.01a.649.649 0 0 0-.162.02.408.408 0 0 0-.13.06.116.116 0 0 0-.06.1.330.330 0 0 0 .14.242c.093.074.17.131.232.171l.03.021c.133.103.261.214.382.333.112.098.213.209.3.33.09.119.168.246.231.381.073.134.15.288.231.463.188.474.522.875.954 1.145.453.243.961.364 1.476.351.174 0 .349-.01.522-.03.172-.028.343-.057.515-.091v1.743a.500.500 0 0 1-.533.521h-.062a10.286 10.286 0 1 1 6.324 0v.005z"/></svg>
+      </a>
+    </div>
+  </footer>
+</div>
+
+<dialog class="search-modal" aria-label="Search">
+  <div class="search-field">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="m20 20-3.5-3.5"/>
+    </svg>
+    <input class="search-input" type="search" placeholder="Search the docs" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+      role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list">
+    <kbd class="search-esc">Esc</kbd>
+  </div>
+  <ul class="search-results" id="search-results" role="listbox"></ul>
+  <p class="search-note"></p>
+</dialog>
+  </body>
+</html>

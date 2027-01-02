@@ -16,7 +16,7 @@
     <link rel="icon" href="../_static/favicon.ico"/>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="API components" href="api.html" />
+    <link rel="next" title="Coming from discord.py" href="migrating.html" />
     <link rel="prev" title="Getting started" href="../index.html" />
     <meta name="theme-color" content="#303030">
     <!-- Before the first paint so the theme never flashes -->
@@ -70,6 +70,7 @@
       <div class="navbar-more">
         <button class="navbar-more-button" type="button" aria-expanded="false" aria-controls="navbar-more-menu">More</button>
         <div class="navbar-more-menu" id="navbar-more-menu">
+          <a href="migrating.html">Coming from discord.py</a>
           <a href="gateway.html">Gateway</a>
           <a href="backend.html">HTTP backend</a>
           <a href="format.html">Style guide</a>
@@ -213,12 +214,12 @@ However you are able to use the bot as normal, and it will respond to slash comm
 <p>Needed for the HTTP modes, and to save the “Interactions Endpoint URL”,
 as Discord verifies it against your running bot first.
 Depending on the approach you take, there are multiple ways to host the HTTP server.
-For local testing, you can use <a class="reference external" href="https://ngrok.com/">ngrok</a>,
-which is a tool that allows you to expose your local server to the internet.</p>
-<p>Planning to host this in a server on production scale?
-You can use <a class="reference external" href="https://httpd.apache.org/">Apache2</a> or <a class="reference external" href="https://www.nginx.com/">NGINX</a>.
-For beginners, Apache2 is a nice way to get introduced to hosting, however we recommend
-using NGINX due to its performance overall and its ability to handle more requests.</p>
+For local testing, a tunnel like <a class="reference external" href="https://ngrok.com/">ngrok</a> or
+<a class="reference external" href="https://developers.cloudflare.com/tunnel/">Cloudflare Tunnel</a> gives your computer a public HTTPS address.</p>
+<p>Hosting it on a server of your own? Put a reverse proxy in front of the bot, which handles HTTPS for it.
+<a class="reference external" href="https://caddyserver.com/">Caddy</a> is the easiest one to start with, as it takes care of the certificate itself.
+<a class="reference external" href="https://nginx.org/">NGINX</a> and <a class="reference external" href="https://httpd.apache.org/">Apache2</a> work just as well.
+There is a config for all of them in <a class="reference internal" href="#hosting-examples"><span class="std std-ref">Hosting examples</span></a>.</p>
 </section>
 <section id="no-https-endpoint-ws-mode">
 <span id="ws-mode"></span><h3>No HTTPS endpoint? (WS mode)<a class="headerlink" href="#no-https-endpoint-ws-mode" title="Link to this heading">¶</a></h3>
@@ -307,6 +308,107 @@ telling what has happened. This simply means that you did it all correctly and c
 <p>Want to see how a full bot is put together? Have a look at <a class="reference external" href="https://github.com/AlexFlipnote/discord_bot.py">discord_bot.py</a>,
 a ready-to-use example bot built with discord.http. It uses cogs, events, config files and comes with Docker and pm2 setups,
 so it is a great starting point for your own bot.</p>
+</div>
+</section>
+<section id="buttons-selects-and-modals">
+<span id="components-section"></span><h2>Buttons, selects and modals<a class="headerlink" href="#buttons-selects-and-modals" title="Link to this heading">¶</a></h2>
+<p>There are two ways to react when someone uses a component:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&#64;client.interaction(&quot;custom_id&quot;)</span></code> is a handler for that <code class="docutils literal notranslate"><span class="pre">custom_id</span></code>. It works for every message that has it,
+also the ones sent before a restart. Use this one for anything that should keep working.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">view.wait(ctx)</span></code> pauses your code until someone clicks, handy for a quick “Are you sure?”.
+Call it inside <code class="docutils literal notranslate"><span class="pre">call_after</span></code>, so the message is there to click on.</p></li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><code class="docutils literal notranslate"><span class="pre">view.wait()</span></code> only lives in the process that called it. After a restart nobody is waiting any more,
+and if you run the bot in several processes behind one URL, the click can end up at the wrong one.
+Use <code class="docutils literal notranslate"><span class="pre">&#64;client.interaction()</span></code> in both cases.</p>
+</div>
+<section id="checks">
+<h3>Checks<a class="headerlink" href="#checks" title="Link to this heading">¶</a></h3>
+<p>These decorators work on <code class="docutils literal notranslate"><span class="pre">&#64;client.interaction()</span></code> handlers just like on commands:
+<code class="docutils literal notranslate"><span class="pre">check</span></code>, <code class="docutils literal notranslate"><span class="pre">guild_only</span></code>, <code class="docutils literal notranslate"><span class="pre">has_permissions</span></code>, <code class="docutils literal notranslate"><span class="pre">bot_has_permissions</span></code>, <code class="docutils literal notranslate"><span class="pre">cooldown</span></code>, <code class="docutils literal notranslate"><span class="pre">before_invoke</span></code> and <code class="docutils literal notranslate"><span class="pre">after_invoke</span></code>.
+If one says no, the user gets an ephemeral message and your handler does not run.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">BucketType</span><span class="p">,</span> <span class="n">Client</span><span class="p">,</span> <span class="n">Context</span><span class="p">,</span> <span class="n">commands</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">)</span>
+
+<span class="nd">@client</span><span class="o">.</span><span class="n">interaction</span><span class="p">(</span><span class="s2">"close_ticket"</span><span class="p">)</span>
+<span class="nd">@commands</span><span class="o">.</span><span class="n">has_permissions</span><span class="p">(</span><span class="s2">"manage_threads"</span><span class="p">)</span>
+<span class="nd">@commands</span><span class="o">.</span><span class="n">cooldown</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">BucketType</span><span class="o">.</span><span class="n">user</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">close_ticket</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">Context</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">edit_message</span><span class="p">(</span><span class="n">content</span><span class="o">=</span><span class="s2">"Ticket closed"</span><span class="p">,</span> <span class="n">view</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Checks on the command that sent the button are <strong>not</strong> used for its clicks, anyone who sees the button can press it.
+The same goes for <code class="docutils literal notranslate"><span class="pre">Client.add_global_cmd_check()</span></code>, which is only for commands.
+Clicks caught by <code class="docutils literal notranslate"><span class="pre">view.wait()</span></code> skip these decorators as well, pass <code class="docutils literal notranslate"><span class="pre">users=[ctx.user]</span></code> to it to decide who may click.
+Autocomplete runs without any checks too, so look at <code class="docutils literal notranslate"><span class="pre">ctx.user</span></code> in there if the suggestions are private.</p>
+</section>
+</section>
+<section id="editing-a-message-with-files">
+<h2>Editing a message with files<a class="headerlink" href="#editing-a-message-with-files" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">attachments</span></code> is the full list of files the message has after the edit, so anything you leave out is removed.
+Pass the ones you want to keep along with the new ones:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span><span class="p">,</span> <span class="n">File</span><span class="p">,</span> <span class="n">Message</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">)</span>
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">add_notes</span><span class="p">(</span><span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">):</span>
+    <span class="n">notes</span> <span class="o">=</span> <span class="n">File</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="sa">b</span><span class="s2">"Hello!"</span><span class="p">),</span> <span class="n">filename</span><span class="o">=</span><span class="s2">"notes.txt"</span><span class="p">)</span>
+    <span class="k">await</span> <span class="n">msg</span><span class="o">.</span><span class="n">edit</span><span class="p">(</span><span class="n">attachments</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">msg</span><span class="o">.</span><span class="n">attachments</span><span class="p">,</span> <span class="n">notes</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>Do not pass <code class="docutils literal notranslate"><span class="pre">attachments</span></code> at all to leave the files alone, or pass <code class="docutils literal notranslate"><span class="pre">[]</span></code> to remove them all.</p>
+</section>
+<section id="loops">
+<h2>Loops<a class="headerlink" href="#loops" title="Link to this heading">¶</a></h2>
+<p>Use <code class="docutils literal notranslate"><span class="pre">tasks.loop</span></code> to run something over and over. A loop does nothing until you start it,
+and it needs the bot to be booting, so <code class="docutils literal notranslate"><span class="pre">setup_hook</span></code> is the place for that:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span><span class="p">,</span> <span class="n">tasks</span>
+
+<span class="nd">@tasks</span><span class="o">.</span><span class="n">loop</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">cleanup</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Cleaning up..."</span><span class="p">)</span>
+
+<span class="nd">@cleanup</span><span class="o">.</span><span class="n">before_loop</span><span class="p">()</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">before_cleanup</span><span class="p">():</span>
+    <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">wait_until_ready</span><span class="p">()</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CustomClient</span><span class="p">(</span><span class="n">Client</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">setup_hook</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">cleanup</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">CustomClient</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">)</span>
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>In a cog, start it in <code class="docutils literal notranslate"><span class="pre">cog_load</span></code>. It is stopped for you when the cog is unloaded:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span><span class="p">,</span> <span class="n">commands</span><span class="p">,</span> <span class="n">tasks</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Cleaner</span><span class="p">(</span><span class="n">commands</span><span class="o">.</span><span class="n">Cog</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bot</span><span class="p">:</span> <span class="n">Client</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bot</span> <span class="o">=</span> <span class="n">bot</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">cog_load</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cleanup</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+    <span class="nd">@tasks</span><span class="o">.</span><span class="n">loop</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">cleanup</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cleaning up for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">bot</span><span class="o">.</span><span class="n">user</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="nd">@cleanup</span><span class="o">.</span><span class="n">before_loop</span><span class="p">()</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">before_cleanup</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">bot</span><span class="o">.</span><span class="n">wait_until_ready</span><span class="p">()</span>
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">(</span><span class="n">bot</span><span class="p">:</span> <span class="n">Client</span><span class="p">):</span>
+    <span class="k">await</span> <span class="n">bot</span><span class="o">.</span><span class="n">add_cog</span><span class="p">(</span><span class="n">Cleaner</span><span class="p">(</span><span class="n">bot</span><span class="p">))</span>
+</pre></div>
 </div>
 </section>
 <section id="offline-mode">
@@ -439,7 +541,7 @@ If you do not have the required permissions, the library will raise an exception
 </section>
 <section id="cache">
 <h3>Cache<a class="headerlink" href="#cache" title="Link to this heading">¶</a></h3>
-<p>By default, cache is completly disabled, this is an opt-in feature.
+<p>By default, cache is completely disabled, this is an opt-in feature.
 You can use the <code class="xref py py-class docutils literal notranslate"><span class="pre">GatewayCacheFlags</span></code> flag to enable certain cache flags as you desire.
 Mostly this is useful if you wish to reduce the amount of data needing to be requested from Discord API.</p>
 <p>Goal of this is to make sure that you are in full control of what you want to cache and what not.
@@ -459,117 +561,107 @@ Not to mention that this will also reduce the amount of RAM usage, as the librar
 </section>
 </section>
 <section id="hosting-examples">
-<h2>Hosting examples<a class="headerlink" href="#hosting-examples" title="Link to this heading">¶</a></h2>
-<section id="id1">
-<h3>ngrok<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h3>
-<p>This is the most simple approach to hosting a HTTP server,
-however if you plan to use this as a hosting method for production,
-you will need to upgrade to their paid plan to get a static URL with no limits.</p>
-<p>However for local testing, you can use the free plan, which will give you a randomly generated URL.
-You can get <a class="reference external" href="https://ngrok.com/download">ngrok here</a> and follow the instructions on their website.</p>
-<p>After downloading it, you need to open a new terminal and run the command <code class="docutils literal notranslate"><span class="pre">ngrok</span> <span class="pre">http</span> <span class="pre">8080</span></code>.
-Keep in mind that the bot has to also run on port 8080, otherwise you will need to change
-the port in the command mentioned earlier.</p>
-</section>
+<span id="id1"></span><h2>Hosting examples<a class="headerlink" href="#hosting-examples" title="Link to this heading">¶</a></h2>
+<p>Discord only accepts an <code class="docutils literal notranslate"><span class="pre">https://</span></code> address with a valid certificate.
+In all of these, replace <code class="docutils literal notranslate"><span class="pre">example.com</span></code> with your own domain, and <code class="docutils literal notranslate"><span class="pre">8080</span></code> if your bot runs on another port.</p>
 <section id="id2">
-<h3>NGINX<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
-<div class="highlight-nginx notranslate"><div class="highlight"><pre><span></span><span class="c1"># You need to replace example.com with your own domain of choice</span>
-<span class="c1"># or remove it if you plan to use IP like http://123.123.123.123 (not recommended)</span>
-
-<span class="c1"># You will also need to change the proxy_pass to whatever local address and port you are using</span>
-
-<span class="c1"># HTTPS Example</span>
-<span class="k">server</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="w"> </span><span class="s">http2</span><span class="p">;</span>
-<span class="w">  </span><span class="kn">listen</span><span class="w"> </span><span class="s">[::]:443</span><span class="w"> </span><span class="s">ssl</span><span class="w"> </span><span class="s">http2</span><span class="p">;</span>
-<span class="w">  </span><span class="kn">server_name</span><span class="w"> </span><span class="s">example.com</span><span class="p">;</span>
-
-<span class="w">  </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$proxy_add_x_forwarded_for</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$http_host</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-Proto</span><span class="w"> </span><span class="s">https</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_redirect</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://localhost:8080</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_http_version</span><span class="w"> </span><span class="mi">1</span><span class="s">.1</span><span class="p">;</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="kn">ssl</span><span class="w"> </span><span class="no">on</span><span class="p">;</span>
-<span class="w">  </span><span class="kn">ssl_verify_client</span><span class="w"> </span><span class="no">on</span><span class="p">;</span>
-<span class="p">}</span>
-
-<span class="c1"># HTTP Example</span>
-<span class="k">server</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="kn">listen</span><span class="w"> </span><span class="mi">80</span><span class="p">;</span>
-<span class="w">  </span><span class="kn">listen</span><span class="w"> </span><span class="s">[::]:80</span><span class="p">;</span>
-<span class="w">  </span><span class="kn">server_name</span><span class="w"> </span><span class="s">example.com</span><span class="p">;</span>
-
-<span class="w">  </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$proxy_add_x_forwarded_for</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$http_host</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-Proto</span><span class="w"> </span><span class="s">https</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_redirect</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://localhost:8080</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_http_version</span><span class="w"> </span><span class="mi">1</span><span class="s">.1</span><span class="p">;</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
+<h3>Caddy<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
+<p>The shortest config of them all, and Caddy gets the certificate for you.
+Point your domain at the server, then put this in your <code class="docutils literal notranslate"><span class="pre">Caddyfile</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>example.com {
+  reverse_proxy 127.0.0.1:8080
+}
 </pre></div>
 </div>
 </section>
 <section id="id3">
-<h3>Apache2<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
-<div class="highlight-apache notranslate"><div class="highlight"><pre><span></span><span class="c"># You need to replace example.com with your own domain of choice</span>
-<span class="c"># or remove it if you plan to use IP like http://123.123.123.123 (not recommended)</span>
+<h3>NGINX<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<p>NGINX needs a certificate first. <a class="reference external" href="https://certbot.eff.org/">Certbot</a> gives you one for free,
+and the paths below are where it stores them.</p>
+<div class="highlight-nginx notranslate"><div class="highlight"><pre><span></span><span class="k">server</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
+<span class="w">  </span><span class="kn">listen</span><span class="w"> </span><span class="s">[::]:443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
+<span class="w">  </span><span class="kn">server_name</span><span class="w"> </span><span class="s">example.com</span><span class="p">;</span>
 
-<span class="c"># You will also need to change both ProxyPass and ProxyPassReverse</span>
-<span class="c"># to whatever local address and port you are using</span>
+<span class="w">  </span><span class="kn">ssl_certificate</span><span class="w"> </span><span class="s">/etc/letsencrypt/live/example.com/fullchain.pem</span><span class="p">;</span>
+<span class="w">  </span><span class="kn">ssl_certificate_key</span><span class="w"> </span><span class="s">/etc/letsencrypt/live/example.com/privkey.pem</span><span class="p">;</span>
 
-<span class="c"># HTTPS Example</span>
-<span class="nt">&lt;VirtualHost</span><span class="w"> </span><span class="s">*:443</span><span class="nt">&gt;</span>
+<span class="w">  </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://127.0.0.1:8080</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">proxy_http_version</span><span class="w"> </span><span class="mi">1</span><span class="s">.1</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$http_host</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$proxy_add_x_forwarded_for</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-Proto</span><span class="w"> </span><span class="s">https</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Run <code class="docutils literal notranslate"><span class="pre">nginx</span> <span class="pre">-t</span></code> to check the config before you reload it.</p>
+</section>
+<section id="id4">
+<h3>Apache2<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
+<p>Apache needs a certificate too, see NGINX above, and a few modules.
+On Debian and Ubuntu, <code class="docutils literal notranslate"><span class="pre">a2enmod</span> <span class="pre">ssl</span> <span class="pre">proxy</span> <span class="pre">proxy_http</span> <span class="pre">headers</span></code> turns them on.</p>
+<div class="highlight-apache notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;VirtualHost</span><span class="w"> </span><span class="s">*:443</span><span class="nt">&gt;</span>
 <span class="w">    </span><span class="nb">ServerName</span><span class="w"> </span>example.com
 
 <span class="w">    </span><span class="nb">SSLEngine</span><span class="w"> </span><span class="k">on</span>
-<span class="w">    </span><span class="nb">SSLVerifyClient</span><span class="w"> </span>require
+<span class="w">    </span><span class="nb">SSLCertificateFile</span><span class="w"> </span><span class="sx">/etc/letsencrypt/live/example.com/fullchain.pem</span>
+<span class="w">    </span><span class="nb">SSLCertificateKeyFile</span><span class="w"> </span><span class="sx">/etc/letsencrypt/live/example.com/privkey.pem</span>
 
-<span class="w">    </span><span class="nb">SSLProxyEngine</span><span class="w"> </span><span class="k">on</span>
-<span class="w">    </span><span class="nb">SSLProxyVerify</span><span class="w"> </span>require
-<span class="w">    </span><span class="nb">SSLProxyCheckPeerCN</span><span class="w"> </span><span class="k">on</span>
-<span class="w">    </span><span class="nb">SSLProxyCheckPeerName</span><span class="w"> </span><span class="k">on</span>
-<span class="w">    </span><span class="nb">SSLProxyCheckPeerExpire</span><span class="w"> </span><span class="k">on</span>
-
-<span class="w">    </span><span class="nb">ProxyPass</span><span class="w"> </span>/<span class="w"> </span>http://localhost:8080/
-<span class="w">    </span><span class="nb">ProxyPassReverse</span><span class="w"> </span>/<span class="w"> </span>http://localhost:8080/
-
-<span class="w">    </span><span class="nt">&lt;Proxy</span><span class="w"> </span><span class="s">*</span><span class="nt">&gt;</span>
-<span class="w">        </span><span class="nb">Order</span><span class="w"> </span>deny,allow
-<span class="w">        </span><span class="nb">Allow</span><span class="w"> </span>from<span class="w"> </span><span class="k">all</span>
-<span class="w">    </span><span class="nt">&lt;/Proxy&gt;</span>
+<span class="w">    </span><span class="nb">ProxyPreserveHost</span><span class="w"> </span><span class="k">On</span>
+<span class="w">    </span><span class="nb">ProxyPass</span><span class="w"> </span>/<span class="w"> </span>http://127.0.0.1:8080/
+<span class="w">    </span><span class="nb">ProxyPassReverse</span><span class="w"> </span>/<span class="w"> </span>http://127.0.0.1:8080/
 
 <span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-Proto<span class="w"> </span><span class="s2">"https"</span>
-<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-For<span class="w"> </span><span class="s2">"%{X-Forwarded-For}e"</span>
-<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>Host<span class="w"> </span><span class="s2">"%{Host}i"</span>
-
-<span class="nt">&lt;/VirtualHost&gt;</span>
-
-<span class="c"># HTTP Example</span>
-<span class="nt">&lt;VirtualHost</span><span class="w"> </span><span class="s">*:80</span><span class="nt">&gt;</span>
-<span class="w">    </span><span class="nb">ServerName</span><span class="w"> </span>example.com
-
-<span class="w">    </span><span class="nb">ProxyPass</span><span class="w"> </span>/<span class="w"> </span>http://localhost:8080/
-<span class="w">    </span><span class="nb">ProxyPassReverse</span><span class="w"> </span>/<span class="w"> </span>http://localhost:8080/
-
-<span class="w">    </span><span class="nt">&lt;Proxy</span><span class="w"> </span><span class="s">*</span><span class="nt">&gt;</span>
-<span class="w">        </span><span class="nb">Order</span><span class="w"> </span>deny,allow
-<span class="w">        </span><span class="nb">Allow</span><span class="w"> </span>from<span class="w"> </span><span class="k">all</span>
-<span class="w">    </span><span class="nt">&lt;/Proxy&gt;</span>
-
-<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-Proto<span class="w"> </span><span class="s2">"https"</span>
-<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-For<span class="w"> </span><span class="s2">"%{X-Forwarded-For}e"</span>
-<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>Host<span class="w"> </span><span class="s2">"%{Host}i"</span>
-
 <span class="nt">&lt;/VirtualHost&gt;</span>
 </pre></div>
 </div>
+<p>Run <code class="docutils literal notranslate"><span class="pre">apachectl</span> <span class="pre">configtest</span></code> to check the config before you reload it.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Do not turn on client certificates (<code class="docutils literal notranslate"><span class="pre">ssl_verify_client</span></code> or <code class="docutils literal notranslate"><span class="pre">SSLVerifyClient</span></code>), Discord’s requests would be refused.
+The library already checks that every request really comes from Discord.</p>
+</div>
 </section>
+<section id="id5">
+<h3>ngrok<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
+<p>Great for testing on your own computer. <a class="reference external" href="https://ngrok.com/download">Install ngrok</a>, then run this in a second terminal:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ngrok http 8080
+</pre></div>
+</div>
+<p>It prints the <code class="docutils literal notranslate"><span class="pre">https://</span></code> address to use. Have a look at their plans before using it for a bot that is always online.</p>
+</section>
+<section id="id6">
+<h3>Cloudflare Tunnel<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<p>Works without opening any ports, and without an account for testing.
+Install <a class="reference external" href="https://developers.cloudflare.com/tunnel/downloads/">cloudflared</a> and run:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>cloudflared tunnel --url http://127.0.0.1:8080
+</pre></div>
+</div>
+<p>You get a random <code class="docutils literal notranslate"><span class="pre">trycloudflare.com</span></code> address that changes every time you start it.
+For a bot that stays online, make a named tunnel with your own domain instead.</p>
+</section>
+</section>
+<section id="restarting-your-bot">
+<h2>Restarting your bot<a class="headerlink" href="#restarting-your-bot" title="Link to this heading">¶</a></h2>
+<p>When you stop the bot, commands and <code class="docutils literal notranslate"><span class="pre">call_after</span></code> functions that are still running get 8 seconds to finish.
+Change that with <code class="docutils literal notranslate"><span class="pre">shutdown_timeout</span></code>, where <code class="docutils literal notranslate"><span class="pre">0</span></code> means not waiting at all:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">discord_http</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
+
+<span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span>
+    <span class="n">token</span><span class="o">=</span><span class="s2">"BOT_TOKEN"</span><span class="p">,</span>
+    <span class="n">shutdown_timeout</span><span class="o">=</span><span class="mi">20</span>
+<span class="p">)</span>
+
+<span class="n">client</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Whatever runs your bot has a limit of its own and simply kills it after that, so keep that one higher.
+Docker waits 10 seconds by default (<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">stop</span> <span class="pre">--timeout</span></code>, or <code class="docutils literal notranslate"><span class="pre">stop_grace_period</span></code> in Compose),
+and pm2 only 1.6 seconds (<code class="docutils literal notranslate"><span class="pre">kill_timeout</span></code>).</p>
+<p>Loops and event listeners are not waited for. A <code class="docutils literal notranslate"><span class="pre">call_after</span></code> that never ends holds up every restart
+until the time runs out, so use a loop for that instead.</p>
 </section>
 </section>
 
@@ -580,9 +672,9 @@ the port in the command mentioned earlier.</p>
           <span class="pager-label">Previous</span>
           <span class="pager-title">Getting started</span>
         </a>
-        <a class="pager-next" href="api.html">
+        <a class="pager-next" href="migrating.html">
           <span class="pager-label">Next</span>
-          <span class="pager-title">API components</span>
+          <span class="pager-title">Coming from discord.py</span>
         </a>
       </nav>
     </main>
@@ -600,6 +692,12 @@ the port in the command mentioned earlier.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#quick-example">Quick example</a></li>
+<li><a class="reference internal" href="#buttons-selects-and-modals">Buttons, selects and modals</a><ul>
+<li><a class="reference internal" href="#checks">Checks</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#editing-a-message-with-files">Editing a message with files</a></li>
+<li><a class="reference internal" href="#loops">Loops</a></li>
 <li><a class="reference internal" href="#offline-mode">Offline mode</a></li>
 <li><a class="reference internal" href="#voice">Voice</a></li>
 <li><a class="reference internal" href="#python-logging">Python logging</a></li>
@@ -609,11 +707,14 @@ the port in the command mentioned earlier.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#hosting-examples">Hosting examples</a><ul>
-<li><a class="reference internal" href="#id1">ngrok</a></li>
-<li><a class="reference internal" href="#id2">NGINX</a></li>
-<li><a class="reference internal" href="#id3">Apache2</a></li>
+<li><a class="reference internal" href="#id2">Caddy</a></li>
+<li><a class="reference internal" href="#id3">NGINX</a></li>
+<li><a class="reference internal" href="#id4">Apache2</a></li>
+<li><a class="reference internal" href="#id5">ngrok</a></li>
+<li><a class="reference internal" href="#id6">Cloudflare Tunnel</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#restarting-your-bot">Restarting your bot</a></li>
 </ul>
 </div>
       </div>
@@ -621,7 +722,7 @@ the port in the command mentioned earlier.</p>
   </div>
 
   <footer class="footer">
-    &copy; 2024-2026, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
+    &copy; 2024-2027, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
     <div class="footer-links">
       <a href="https://discord.gg/yqb7vATbjH" target="_blank" rel="noopener" aria-label="Discord">
         <svg class="footer-discord" viewBox="0 0 126.644 96" aria-hidden="true"><path d="M81.15,0c-1.2376,2.1973-2.3489,4.4704-3.3591,6.794-9.5975-1.4396-19.3718-1.4396-28.9945,0-.985-2.3236-2.1216-4.5967-3.3591-6.794-9.0166,1.5407-17.8059,4.2431-26.1405,8.0568C2.779,32.5304-1.6914,56.3725.5312,79.8863c9.6732,7.1476,20.5083,12.603,32.0505,16.0884,2.6014-3.4854,4.8998-7.1981,6.8698-11.0623-3.738-1.3891-7.3497-3.1318-10.8098-5.1523.9092-.6567,1.7932-1.3386,2.6519-1.9953,20.281,9.547,43.7696,9.547,64.0758,0,.8587.7072,1.7427,1.3891,2.6519,1.9953-3.4601,2.0457-7.0718,3.7632-10.835,5.1776,1.97,3.8642,4.2683,7.5769,6.8698,11.0623,11.5419-3.4854,22.3769-8.9156,32.0509-16.0631,2.626-27.2771-4.496-50.9172-18.817-71.8548C98.9811,4.2684,90.1918,1.5659,81.1752.0505l-.0252-.0505ZM42.2802,65.4144c-6.2383,0-11.4159-5.6575-11.4159-12.6535s4.9755-12.6788,11.3907-12.6788,11.5169,5.708,11.4159,12.6788c-.101,6.9708-5.026,12.6535-11.3907,12.6535ZM84.3576,65.4144c-6.2637,0-11.3907-5.6575-11.3907-12.6535s4.9755-12.6788,11.3907-12.6788,11.4917,5.708,11.3906,12.6788c-.101,6.9708-5.026,12.6535-11.3906,12.6535Z"/></svg>

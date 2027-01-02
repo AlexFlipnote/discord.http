@@ -70,6 +70,7 @@
       <div class="navbar-more">
         <button class="navbar-more-button" type="button" aria-expanded="false" aria-controls="navbar-more-menu">More</button>
         <div class="navbar-more-menu" id="navbar-more-menu">
+          <a href="migrating.html">Coming from discord.py</a>
           <a href="gateway.html">Gateway</a>
           <a href="backend.html">HTTP backend</a>
           <a href="#" aria-current="page">Style guide</a>
@@ -126,8 +127,10 @@
 <li><p><strong>Python Version:</strong> 3.11 or higher.</p></li>
 <li><p><strong>Quotes:</strong> Use double quotes (<code class="docutils literal notranslate"><span class="pre">&quot;</span></code>) by default. Use single quotes (<code class="docutils literal notranslate"><span class="pre">'</span></code>) only to avoid escaping internal double quotes.</p></li>
 <li><p><strong>Files:</strong> Must always end with a single newline.</p></li>
-<li><p><strong>Logging:</strong> Never use <code class="docutils literal notranslate"><span class="pre">print()</span></code>, instead use the logging provided by the library.</p></li>
+<li><p><strong>Logging:</strong> Never use <code class="docutils literal notranslate"><span class="pre">print()</span></code>, instead use the logging provided by the library.
+The exceptions are <code class="docutils literal notranslate"><span class="pre">examples/</span></code> and <code class="docutils literal notranslate"><span class="pre">tests/manual/</span></code>, which are scripts meant to be run and read by hand.</p></li>
 <li><p><strong>Formatting:</strong> Use f-strings over <code class="docutils literal notranslate"><span class="pre">.format()</span></code> or <code class="docutils literal notranslate"><span class="pre">%</span></code> wherever possible.</p></li>
+<li><p><strong>Spelling:</strong> Use British spelling for names (<code class="docutils literal notranslate"><span class="pre">Colour</span></code>, <code class="docutils literal notranslate"><span class="pre">ColourPickerComponent</span></code>), see <a class="reference internal" href="#spelling">Spelling</a> below.</p></li>
 </ul>
 </section>
 <section id="import-conventions">
@@ -147,7 +150,7 @@ The reason for this is to improve readability and maintain a consistent structur
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">MISSING</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.client</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
@@ -208,7 +211,7 @@ It used to separate the name from its type (e.g. <code class="docutils literal n
 </pre></div>
 </div>
 <p>When the same exception can be raised for several reasons, list each reason as a bullet:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">edit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">request_to_speak_timestamp</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">MISSING</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">edit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">request_to_speak_timestamp</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="n">MISSING</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">MISSING</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Updates the voice state of the member.</span>
 
@@ -224,6 +227,10 @@ It used to separate the name from its type (e.g. <code class="docutils literal n
 <span class="sd">        - If `request_to_speak_timestamp` is used on another user's voice state</span>
 <span class="sd">    """</span>
     <span class="o">...</span>
+</pre></div>
+</div>
+<p>Inline code in docstrings uses single backticks, which the docs render the same as double backticks:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="sd">""" Returns the member, or `None` if they are not in the guild. """</span>
 </pre></div>
 </div>
 <p>For generator and async generator functions, use <code class="docutils literal notranslate"><span class="pre">Yields</span></code> instead of <code class="docutils literal notranslate"><span class="pre">Returns</span></code> to describe each item produced.
@@ -288,8 +295,26 @@ However, for all other classes, the following rules apply.</p>
 <li><p><strong>Private Attributes:</strong> Private attributes (<code class="docutils literal notranslate"><span class="pre">_raw_*</span></code>, <code class="docutils literal notranslate"><span class="pre">_state</span></code>, etc.) are still slotted and type-hinted, but get no docstring, as they are not part of the public documentation.
 If one needs explaining, use a <code class="docutils literal notranslate"><span class="pre">#</span></code> comment above it instead.</p></li>
 </ol>
-<p>Class docstrings follow the same one-line convention shown in <a class="reference internal" href="#docstrings">Docstrings</a> above, a summary only.
-Since attributes are documented inline rather than in the class body.</p>
+<p>Class docstrings start with a one-line summary, following the convention shown in <a class="reference internal" href="#docstrings">Docstrings</a> above.
+Attributes are never listed there, as they are documented inline instead.
+When the class needs more explaining, such as how it behaves or how it is meant to be used,
+follow the summary with a short description or a code example:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">CollapsibleComponent</span><span class="p">(</span><span class="n">Item</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Represents a collapsible component in a message.</span>
+
+<span class="sd">    Each item has a label that can be clicked to show or hide the components inside it, example:</span>
+
+<span class="sd">    .. code-block:: python</span>
+
+<span class="sd">        view = View(</span>
+<span class="sd">            CollapsibleComponent(</span>
+<span class="sd">                CollapsibleItem("Rules", "1. Be nice", "2. No spam"),</span>
+<span class="sd">            )</span>
+<span class="sd">        )</span>
+<span class="sd">    """</span>
+</pre></div>
+</div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>A subclass that defines new attributes must still declare <code class="docutils literal notranslate"><span class="pre">__slots__</span></code>, even if only listing them.
@@ -328,7 +353,7 @@ New code should follow them, so it feels like it belongs and keeps memory usage 
 <p>Most Discord objects come in two classes: <code class="docutils literal notranslate"><span class="pre">PartialX</span></code> which only knows its ID (and maybe a parent ID), and <code class="docutils literal notranslate"><span class="pre">X(PartialX)</span></code> which holds the full data.
 Any method that only needs the ID to make its request belongs on the partial class, so it works on both partial and full objects without fetching first.
 Only put a method on the full class when it actually needs the full data.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PartialGuild</span><span class="p">(</span><span class="n">PartialBase</span><span class="p">):</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PartialGuild</span><span class="p">(</span><span class="n">Snowflake</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">""" Represents a partial guild object. """</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">fetch_webhooks</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Webhook</span><span class="p">]:</span>
@@ -357,11 +382,91 @@ Only put a method on the full class when it actually needs the full data.</p>
 Use <code class="docutils literal notranslate"><span class="pre">utils.normalize_entity_id()</span></code> (or <code class="docutils literal notranslate"><span class="pre">int()</span></code>) to turn it into an ID.</p></li>
 </ul>
 </section>
+<section id="spelling">
+<h3>Spelling<a class="headerlink" href="#spelling" title="Link to this heading">¶</a></h3>
+<p>Names use British spelling, with the American spelling as an alias, so both work for users.
+The alias is a subclass that only overrides <code class="docutils literal notranslate"><span class="pre">__repr__</span></code>, so <code class="docutils literal notranslate"><span class="pre">isinstance()</span></code> checks against the main class keep working:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Colour</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""" Represents a colour object, used in multiple places in the API. """</span>
+    <span class="o">...</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Color</span><span class="p">(</span><span class="n">Colour</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""" Alias for Colour. """</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"&lt;Color value=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2">&gt;"</span>
+</pre></div>
+</div>
+<p>Enums are the exception, their member names follow Discord’s API naming as is (<code class="docutils literal notranslate"><span class="pre">ComponentType.color_picker</span></code>),
+since they map directly to values in the API.</p>
+</section>
+<section id="builder-shortcuts">
+<h3>Builder Shortcuts<a class="headerlink" href="#builder-shortcuts" title="Link to this heading">¶</a></h3>
+<p>Objects that users build before sending, such as components, accept plain values wherever it is unambiguous what they mean,
+so users do not have to import and wrap everything in a class:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">str</span></code> where a text display is expected, in <code class="docutils literal notranslate"><span class="pre">View</span></code>, <code class="docutils literal notranslate"><span class="pre">ContainerComponent</span></code>, <code class="docutils literal notranslate"><span class="pre">SectionComponent</span></code>, <code class="docutils literal notranslate"><span class="pre">CollapsibleItem</span></code> and <code class="docutils literal notranslate"><span class="pre">Modal</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">str</span></code> where an option is expected, used as both its label and value, in <code class="docutils literal notranslate"><span class="pre">Select</span></code>, <code class="docutils literal notranslate"><span class="pre">RadioComponent</span></code> and <code class="docutils literal notranslate"><span class="pre">CheckboxGroupComponent</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">int</span></code> where an enum or <code class="docutils literal notranslate"><span class="pre">Colour</span></code> is expected, such as <code class="docutils literal notranslate"><span class="pre">ThumbnailComponent(size=3)</span></code> or <code class="docutils literal notranslate"><span class="pre">ContainerComponent(colour=0x5865F2)</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">str</span></code>, <code class="docutils literal notranslate"><span class="pre">Asset</span></code> or <code class="docutils literal notranslate"><span class="pre">File</span></code> where media is expected, such as a thumbnail, a section accessory or a media gallery item.</p></li>
+<li><p>Buttons, overflow menus and selects without an <code class="docutils literal notranslate"><span class="pre">ActionRow</span></code> in <code class="docutils literal notranslate"><span class="pre">View</span></code>, <code class="docutils literal notranslate"><span class="pre">ContainerComponent</span></code> and <code class="docutils literal notranslate"><span class="pre">CollapsibleItem</span></code>.
+Buttons and overflow menus next to each other share a row (up to 5), and a select always gets a row of its own,
+as those are Discord’s own rules. A user-made <code class="docutils literal notranslate"><span class="pre">ActionRow</span></code> is never merged into.</p></li>
+</ul>
+<p>The full class must always be accepted as well, for when users need the options the shortcut cannot express.
+<code class="docutils literal notranslate"><span class="pre">add_item()</span></code> follows the same idea: it takes either the full object, or its plain values plus keyword options to build one.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">gallery</span><span class="o">.</span><span class="n">add_item</span><span class="p">(</span><span class="n">MediaGalleryItem</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Alt text"</span><span class="p">))</span>
+<span class="n">gallery</span><span class="o">.</span><span class="n">add_item</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Alt text"</span><span class="p">)</span>  <span class="c1"># Same result</span>
+
+<span class="n">collapsible</span><span class="o">.</span><span class="n">add_item</span><span class="p">(</span><span class="n">CollapsibleItem</span><span class="p">(</span><span class="s2">"Rules"</span><span class="p">,</span> <span class="s2">"1. Be nice"</span><span class="p">))</span>
+<span class="n">collapsible</span><span class="o">.</span><span class="n">add_item</span><span class="p">(</span><span class="s2">"Rules"</span><span class="p">,</span> <span class="s2">"1. Be nice"</span><span class="p">)</span>  <span class="c1"># Same result</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code> must handle the shortcut too, since users can also put plain values straight into the object’s lists.</p>
+</section>
+<section id="parameter-order">
+<h3>Parameter Order<a class="headerlink" href="#parameter-order" title="Link to this heading">¶</a></h3>
+<p>Only the one obvious argument of a class or method may be positional, such as the URL of a thumbnail,
+the label of a collapsible item or the items of a view. Everything else is keyword-only (after a <code class="docutils literal notranslate"><span class="pre">*</span></code>),
+so a call never depends on remembering the order, and two similar methods cannot quietly mean different things.</p>
+<p>Keyword-only parameters still follow the same order everywhere, which keeps the docs and autocomplete predictable:</p>
+<ol class="arabic simple">
+<li><p>What the user reads: <code class="docutils literal notranslate"><span class="pre">label</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code></p></li>
+<li><p>Identity: <code class="docutils literal notranslate"><span class="pre">custom_id</span></code> (and <code class="docutils literal notranslate"><span class="pre">value</span></code> for options)</p></li>
+<li><p>Settings specific to the component: <code class="docutils literal notranslate"><span class="pre">style</span></code>, <code class="docutils literal notranslate"><span class="pre">emoji</span></code>, <code class="docutils literal notranslate"><span class="pre">url</span></code>, <code class="docutils literal notranslate"><span class="pre">placeholder</span></code>, <code class="docutils literal notranslate"><span class="pre">min_values</span></code>, <code class="docutils literal notranslate"><span class="pre">options</span></code>, etc.</p></li>
+<li><p>State, always last: <code class="docutils literal notranslate"><span class="pre">default</span></code> (or <code class="docutils literal notranslate"><span class="pre">default_values</span></code>), then <code class="docutils literal notranslate"><span class="pre">required</span></code>, then <code class="docutils literal notranslate"><span class="pre">disabled</span></code></p></li>
+</ol>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">custom_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">placeholder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">min_values</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">max_values</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">default_values</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Role</span> <span class="o">|</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">disabled</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">):</span>
+    <span class="o">...</span>
+</pre></div>
+</div>
+</section>
 <section id="missing-vs-none">
 <h3>MISSING vs None<a class="headerlink" href="#missing-vs-none" title="Link to this heading">¶</a></h3>
 <p>For optional parameters that are sent to Discord, such as in <code class="docutils literal notranslate"><span class="pre">edit()</span></code> methods, the default is <code class="docutils literal notranslate"><span class="pre">MISSING</span></code> and not <code class="docutils literal notranslate"><span class="pre">None</span></code>.
 They mean different things: <code class="docutils literal notranslate"><span class="pre">MISSING</span></code> means <em>“not provided, do not send it”</em>, while <code class="docutils literal notranslate"><span class="pre">None</span></code> means <em>“clear this value”</em>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">edit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">MISSING</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Role"</span><span class="p">:</span>
+<p>This only applies to methods that send data to Discord.
+Objects that users build before sending, such as components, embeds and modals, use <code class="docutils literal notranslate"><span class="pre">None</span></code> as the default instead,
+since an unset field there always means <em>“leave it out of the payload”</em> and there is nothing to clear.</p>
+<p><code class="docutils literal notranslate"><span class="pre">MISSING</span></code> is a sentinel (<a class="reference external" href="https://peps.python.org/pep-0661/">PEP 661</a>), so it is also its own type.
+Add it to the type hint of every parameter that defaults to it, before <code class="docutils literal notranslate"><span class="pre">None</span></code>, and compare it with <code class="docutils literal notranslate"><span class="pre">is</span></code> / <code class="docutils literal notranslate"><span class="pre">is</span> <span class="pre">not</span></code>.
+It is truthy, so never test it with <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">value:</span></code>.
+In each module, bind it with <code class="docutils literal notranslate"><span class="pre">MISSING</span> <span class="pre">=</span> <span class="pre">utils.MISSING</span></code> rather than <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">.utils</span> <span class="pre">import</span> <span class="pre">MISSING</span></code>,
+as some type checkers only recognise the sentinel that way.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">edit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">MISSING</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">MISSING</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Role"</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">""" ... """</span>
     <span class="n">payload</span> <span class="o">=</span> <span class="p">{}</span>
 
@@ -460,8 +565,8 @@ such as a Discord quirk, a performance reason or a non-obvious edge case.</p>
 <section id="before-submitting">
 <h2>Before Submitting<a class="headerlink" href="#before-submitting" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span></code> must pass, the configuration is in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span></code> must pass.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">lint</span></code> (<code class="docutils literal notranslate"><span class="pre">ruff</span> <span class="pre">check</span></code>) must pass, the configuration is in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">test</span></code> (<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">unittest</span> <span class="pre">discover</span> <span class="pre">-s</span> <span class="pre">tests</span> <span class="pre">-p</span> <span class="pre">&quot;test_*.py&quot;</span></code>) must pass.</p></li>
 <li><p>New parsing or endpoints should come with a test under <code class="docutils literal notranslate"><span class="pre">tests/</span></code>, using the fake client from <code class="docutils literal notranslate"><span class="pre">tests/_fake_client.py</span></code> instead of real requests.</p></li>
 </ul>
 </section>
@@ -499,6 +604,9 @@ such as a Discord quirk, a performance reason or a non-obvious edge case.</p>
 <li><a class="reference internal" href="#library-conventions">Library Conventions</a><ul>
 <li><a class="reference internal" href="#partial-and-full-objects">Partial and Full Objects</a></li>
 <li><a class="reference internal" href="#naming">Naming</a></li>
+<li><a class="reference internal" href="#spelling">Spelling</a></li>
+<li><a class="reference internal" href="#builder-shortcuts">Builder Shortcuts</a></li>
+<li><a class="reference internal" href="#parameter-order">Parameter Order</a></li>
 <li><a class="reference internal" href="#missing-vs-none">MISSING vs None</a></li>
 <li><a class="reference internal" href="#http-requests">HTTP Requests</a></li>
 <li><a class="reference internal" href="#memory-efficiency">Memory Efficiency</a></li>
@@ -515,7 +623,7 @@ such as a Discord quirk, a performance reason or a non-obvious edge case.</p>
   </div>
 
   <footer class="footer">
-    &copy; 2024-2026, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
+    &copy; 2024-2027, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
     <div class="footer-links">
       <a href="https://discord.gg/yqb7vATbjH" target="_blank" rel="noopener" aria-label="Discord">
         <svg class="footer-discord" viewBox="0 0 126.644 96" aria-hidden="true"><path d="M81.15,0c-1.2376,2.1973-2.3489,4.4704-3.3591,6.794-9.5975-1.4396-19.3718-1.4396-28.9945,0-.985-2.3236-2.1216-4.5967-3.3591-6.794-9.0166,1.5407-17.8059,4.2431-26.1405,8.0568C2.779,32.5304-1.6914,56.3725.5312,79.8863c9.6732,7.1476,20.5083,12.603,32.0505,16.0884,2.6014-3.4854,4.8998-7.1981,6.8698-11.0623-3.738-1.3891-7.3497-3.1318-10.8098-5.1523.9092-.6567,1.7932-1.3386,2.6519-1.9953,20.281,9.547,43.7696,9.547,64.0758,0,.8587.7072,1.7427,1.3891,2.6519,1.9953-3.4601,2.0457-7.0718,3.7632-10.835,5.1776,1.97,3.8642,4.2683,7.5769,6.8698,11.0623,11.5419-3.4854,22.3769-8.9156,32.0509-16.0631,2.626-27.2771-4.496-50.9172-18.817-71.8548C98.9811,4.2684,90.1918,1.5659,81.1752.0505l-.0252-.0505ZM42.2802,65.4144c-6.2383,0-11.4159-5.6575-11.4159-12.6535s4.9755-12.6788,11.3907-12.6788,11.5169,5.708,11.4159,12.6788c-.101,6.9708-5.026,12.6535-11.3907,12.6535ZM84.3576,65.4144c-6.2637,0-11.3907-5.6575-11.3907-12.6535s4.9755-12.6788,11.3907-12.6788,11.4917,5.708,11.3906,12.6788c-.101,6.9708-5.026,12.6535-11.3906,12.6535Z"/></svg>

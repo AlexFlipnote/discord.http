@@ -30,9 +30,9 @@ Here are all the things you can find on discord.http, packed in one page
   ../api/member
   ../api/mentions
   ../api/message
-  ../api/object
   ../api/response
   ../api/role
+  ../api/snowflake
   ../api/soundboard
   ../api/sticker
   ../api/tasks

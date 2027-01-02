@@ -17,7 +17,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Asset" href="../api/asset.html" />
-    <link rel="prev" title="Getting started" href="getting_started.html" />
+    <link rel="prev" title="Coming from discord.py" href="migrating.html" />
     <meta name="theme-color" content="#303030">
     <!-- Before the first paint so the theme never flashes -->
     <script>
@@ -70,6 +70,7 @@
       <div class="navbar-more">
         <button class="navbar-more-button" type="button" aria-expanded="false" aria-controls="navbar-more-menu">More</button>
         <div class="navbar-more-menu" id="navbar-more-menu">
+          <a href="migrating.html">Coming from discord.py</a>
           <a href="gateway.html">Gateway</a>
           <a href="backend.html">HTTP backend</a>
           <a href="format.html">Style guide</a>
@@ -229,6 +230,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../api/backend.html#module-discord_http.backend">discord_http.backend module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../api/backend.html#discord_http.backend.DiscordHTTP"><code class="docutils literal notranslate"><span class="pre">DiscordHTTP</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/backend.html#discord_http.backend.DiscordHTTP.signature_max_age"><code class="docutils literal notranslate"><span class="pre">signature_max_age</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/backend.html#discord_http.backend.DiscordHTTP.max_body_size"><code class="docutils literal notranslate"><span class="pre">max_body_size</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/backend.html#discord_http.backend.DiscordHTTP.bot"><code class="docutils literal notranslate"><span class="pre">bot</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/backend.html#discord_http.backend.DiscordHTTP.debug_events"><code class="docutils literal notranslate"><span class="pre">debug_events</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/backend.html#discord_http.backend.DiscordHTTP.host"><code class="docutils literal notranslate"><span class="pre">host</span></code></a></li>
@@ -291,7 +293,6 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.flags"><code class="docutils literal notranslate"><span class="pre">flags</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.app_permissions"><code class="docutils literal notranslate"><span class="pre">app_permissions</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.mention"><code class="docutils literal notranslate"><span class="pre">mention</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.is_obfuscated"><code class="docutils literal notranslate"><span class="pre">is_obfuscated()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.is_spoiler"><code class="docutils literal notranslate"><span class="pre">is_spoiler()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.permissions_for"><code class="docutils literal notranslate"><span class="pre">permissions_for()</span></code></a></li>
@@ -330,6 +331,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.remove_thread_member"><code class="docutils literal notranslate"><span class="pre">remove_thread_member()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.send"><code class="docutils literal notranslate"><span class="pre">send()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.set_permission"><code class="docutils literal notranslate"><span class="pre">set_permission()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.BaseChannel.typing"><code class="docutils literal notranslate"><span class="pre">typing()</span></code></a></li>
 </ul>
 </li>
@@ -881,7 +883,6 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread"><code class="docutils literal notranslate"><span class="pre">PartialThread</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.parent_id"><code class="docutils literal notranslate"><span class="pre">parent_id</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.add_thread_member"><code class="docutils literal notranslate"><span class="pre">add_thread_member()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.bulk_delete_messages"><code class="docutils literal notranslate"><span class="pre">bulk_delete_messages()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.channel"><code class="docutils literal notranslate"><span class="pre">channel</span></code></a></li>
@@ -919,6 +920,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.remove_thread_member"><code class="docutils literal notranslate"><span class="pre">remove_thread_member()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.send"><code class="docutils literal notranslate"><span class="pre">send()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.set_permission"><code class="docutils literal notranslate"><span class="pre">set_permission()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/channel.html#discord_http.channel.PartialThread.typing"><code class="docutils literal notranslate"><span class="pre">typing()</span></code></a></li>
 </ul>
 </li>
@@ -1410,6 +1412,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/client.html#discord_http.client.Client.voice_reconnect_attempts"><code class="docutils literal notranslate"><span class="pre">voice_reconnect_attempts</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/client.html#discord_http.client.Client.voice_reconnect_base"><code class="docutils literal notranslate"><span class="pre">voice_reconnect_base</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/client.html#discord_http.client.Client.voice_reconnect_max_delay"><code class="docutils literal notranslate"><span class="pre">voice_reconnect_max_delay</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/client.html#discord_http.client.Client.shutdown_timeout"><code class="docutils literal notranslate"><span class="pre">shutdown_timeout</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/client.html#discord_http.client.Client.playing_status"><code class="docutils literal notranslate"><span class="pre">playing_status</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/client.html#discord_http.client.Client.guild_ready_timeout"><code class="docutils literal notranslate"><span class="pre">guild_ready_timeout</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/client.html#discord_http.client.Client.chunk_guilds_on_startup"><code class="docutils literal notranslate"><span class="pre">chunk_guilds_on_startup</span></code></a></li>
@@ -1682,6 +1685,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.Interaction.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.Interaction.regex"><code class="docutils literal notranslate"><span class="pre">regex</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.Interaction.cog"><code class="docutils literal notranslate"><span class="pre">cog</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.Interaction.cooldown"><code class="docutils literal notranslate"><span class="pre">cooldown</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.Interaction.match"><code class="docutils literal notranslate"><span class="pre">match()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.Interaction.run"><code class="docutils literal notranslate"><span class="pre">run()</span></code></a></li>
 </ul>
@@ -1702,8 +1706,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/commands.html#discord_http.commands.PartialCommand"><code class="docutils literal notranslate"><span class="pre">PartialCommand</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.PartialCommand.name"><code class="docutils literal notranslate"><span class="pre">name</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.PartialCommand.guild_id"><code class="docutils literal notranslate"><span class="pre">guild_id</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.PartialCommand.created_at"><code class="docutils literal notranslate"><span class="pre">created_at</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.PartialCommand.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/commands.html#discord_http.commands.PartialCommand.created_at"><code class="docutils literal notranslate"><span class="pre">created_at</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/commands.html#discord_http.commands.Range"><code class="docutils literal notranslate"><span class="pre">Range</span></code></a></li>
@@ -1783,6 +1787,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/context.html#discord_http.context.Context"><code class="docutils literal notranslate"><span class="pre">Context</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.Context.bot"><code class="docutils literal notranslate"><span class="pre">bot</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.Context.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.Context.application_id"><code class="docutils literal notranslate"><span class="pre">application_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.Context.benchmark"><code class="docutils literal notranslate"><span class="pre">benchmark</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.Context.command"><code class="docutils literal notranslate"><span class="pre">command</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.Context.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
@@ -1824,6 +1829,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.Context.delete_original_response"><code class="docutils literal notranslate"><span class="pre">delete_original_response()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/context.html#discord_http.context.GuildContext"><code class="docutils literal notranslate"><span class="pre">GuildContext</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/context.html#discord_http.context.InteractionResponse"><code class="docutils literal notranslate"><span class="pre">InteractionResponse</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.InteractionResponse.pong"><code class="docutils literal notranslate"><span class="pre">pong()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/context.html#discord_http.context.InteractionResponse.defer"><code class="docutils literal notranslate"><span class="pre">defer()</span></code></a></li>
@@ -1966,6 +1972,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia"><code class="docutils literal notranslate"><span class="pre">EmbedMedia</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia.url"><code class="docutils literal notranslate"><span class="pre">url</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia.proxy_url"><code class="docutils literal notranslate"><span class="pre">proxy_url</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia.content_type"><code class="docutils literal notranslate"><span class="pre">content_type</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia.width"><code class="docutils literal notranslate"><span class="pre">width</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia.height"><code class="docutils literal notranslate"><span class="pre">height</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/embeds.html#discord_http.embeds.EmbedMedia.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 </ul>
@@ -2420,6 +2430,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.radio_group"><code class="docutils literal notranslate"><span class="pre">radio_group</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.checkbox_group"><code class="docutils literal notranslate"><span class="pre">checkbox_group</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.checkbox"><code class="docutils literal notranslate"><span class="pre">checkbox</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.collapsible"><code class="docutils literal notranslate"><span class="pre">collapsible</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.overflow_menu"><code class="docutils literal notranslate"><span class="pre">overflow_menu</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.menu_action_item"><code class="docutils literal notranslate"><span class="pre">menu_action_item</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.color_picker"><code class="docutils literal notranslate"><span class="pre">color_picker</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.pretty_name"><code class="docutils literal notranslate"><span class="pre">pretty_name</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.random"><code class="docutils literal notranslate"><span class="pre">random()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ComponentType.try_get"><code class="docutils literal notranslate"><span class="pre">try_get()</span></code></a></li>
@@ -2705,6 +2719,21 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MFALevel.names"><code class="docutils literal notranslate"><span class="pre">names()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MFALevel.values"><code class="docutils literal notranslate"><span class="pre">values()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MFALevel.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles"><code class="docutils literal notranslate"><span class="pre">MenuActionItemStyles</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.default"><code class="docutils literal notranslate"><span class="pre">default</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.danger"><code class="docutils literal notranslate"><span class="pre">danger</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.link"><code class="docutils literal notranslate"><span class="pre">link</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.red"><code class="docutils literal notranslate"><span class="pre">red</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.destructive"><code class="docutils literal notranslate"><span class="pre">destructive</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.url"><code class="docutils literal notranslate"><span class="pre">url</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.pretty_name"><code class="docutils literal notranslate"><span class="pre">pretty_name</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.random"><code class="docutils literal notranslate"><span class="pre">random()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.try_get"><code class="docutils literal notranslate"><span class="pre">try_get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.names"><code class="docutils literal notranslate"><span class="pre">names()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.values"><code class="docutils literal notranslate"><span class="pre">values()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.MenuActionItemStyles.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enums.html#discord_http.enums.MessageReferenceType"><code class="docutils literal notranslate"><span class="pre">MessageReferenceType</span></code></a><ul>
@@ -3050,6 +3079,20 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.TextStyles.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize"><code class="docutils literal notranslate"><span class="pre">ThumbnailSize</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.large_responsive"><code class="docutils literal notranslate"><span class="pre">large_responsive</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.large"><code class="docutils literal notranslate"><span class="pre">large</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.medium_responsive"><code class="docutils literal notranslate"><span class="pre">medium_responsive</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.medium"><code class="docutils literal notranslate"><span class="pre">medium</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.small"><code class="docutils literal notranslate"><span class="pre">small</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.pretty_name"><code class="docutils literal notranslate"><span class="pre">pretty_name</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.random"><code class="docutils literal notranslate"><span class="pre">random()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.try_get"><code class="docutils literal notranslate"><span class="pre">try_get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.names"><code class="docutils literal notranslate"><span class="pre">names()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.values"><code class="docutils literal notranslate"><span class="pre">values()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.ThumbnailSize.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enums.html#discord_http.enums.VerificationLevel"><code class="docutils literal notranslate"><span class="pre">VerificationLevel</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.VerificationLevel.none"><code class="docutils literal notranslate"><span class="pre">none</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enums.html#discord_http.enums.VerificationLevel.low"><code class="docutils literal notranslate"><span class="pre">low</span></code></a></li>
@@ -3166,10 +3209,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException"><code class="docutils literal notranslate"><span class="pre">HTTPException</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.request"><code class="docutils literal notranslate"><span class="pre">request</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.add_note"><code class="docutils literal notranslate"><span class="pre">add_note()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.args"><code class="docutils literal notranslate"><span class="pre">args</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.with_traceback"><code class="docutils literal notranslate"><span class="pre">with_traceback()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.text"><code class="docutils literal notranslate"><span class="pre">text</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.HTTPException.code"><code class="docutils literal notranslate"><span class="pre">code</span></code></a></li>
 </ul>
@@ -3178,6 +3221,13 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.InvalidMember.add_note"><code class="docutils literal notranslate"><span class="pre">add_note()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.InvalidMember.args"><code class="docutils literal notranslate"><span class="pre">args</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.InvalidMember.with_traceback"><code class="docutils literal notranslate"><span class="pre">with_traceback()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/errors.html#discord_http.errors.LoginFailed"><code class="docutils literal notranslate"><span class="pre">LoginFailed</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.LoginFailed.add_note"><code class="docutils literal notranslate"><span class="pre">add_note()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.LoginFailed.args"><code class="docutils literal notranslate"><span class="pre">args</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.LoginFailed.with_traceback"><code class="docutils literal notranslate"><span class="pre">with_traceback()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/errors.html#discord_http.errors.LoginFailed.original"><code class="docutils literal notranslate"><span class="pre">original</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/errors.html#discord_http.errors.NotFound"><code class="docutils literal notranslate"><span class="pre">NotFound</span></code></a><ul>
@@ -4245,9 +4295,9 @@
 <li class="toctree-l2"><a class="reference internal" href="../api/member.html#module-discord_http.member">discord_http.member module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../api/member.html#discord_http.member.Member"><code class="docutils literal notranslate"><span class="pre">Member</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.role_ids"><code class="docutils literal notranslate"><span class="pre">role_ids</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.pending"><code class="docutils literal notranslate"><span class="pre">pending</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.nick"><code class="docutils literal notranslate"><span class="pre">nick</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.flags"><code class="docutils literal notranslate"><span class="pre">flags</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.pending"><code class="docutils literal notranslate"><span class="pre">pending</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.avatar"><code class="docutils literal notranslate"><span class="pre">avatar</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.banner"><code class="docutils literal notranslate"><span class="pre">banner</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.Member.avatar_decoration"><code class="docutils literal notranslate"><span class="pre">avatar_decoration</span></code></a></li>
@@ -4325,6 +4375,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.thread_id"><code class="docutils literal notranslate"><span class="pre">thread_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.join_timestamp"><code class="docutils literal notranslate"><span class="pre">join_timestamp</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.flags"><code class="docutils literal notranslate"><span class="pre">flags</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.thread"><code class="docutils literal notranslate"><span class="pre">thread</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.add_roles"><code class="docutils literal notranslate"><span class="pre">add_roles()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.ban"><code class="docutils literal notranslate"><span class="pre">ban()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.create_dm"><code class="docutils literal notranslate"><span class="pre">create_dm()</span></code></a></li>
@@ -4342,7 +4393,6 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.presence"><code class="docutils literal notranslate"><span class="pre">presence</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.remove_roles"><code class="docutils literal notranslate"><span class="pre">remove_roles()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.send"><code class="docutils literal notranslate"><span class="pre">send()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.thread"><code class="docutils literal notranslate"><span class="pre">thread</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/member.html#discord_http.member.PartialThreadMember.unban"><code class="docutils literal notranslate"><span class="pre">unban()</span></code></a></li>
 </ul>
 </li>
@@ -4484,6 +4534,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.guild"><code class="docutils literal notranslate"><span class="pre">guild</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.guild_id"><code class="docutils literal notranslate"><span class="pre">guild_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.jump_url"><code class="docutils literal notranslate"><span class="pre">jump_url</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.pin"><code class="docutils literal notranslate"><span class="pre">pin()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.publish"><code class="docutils literal notranslate"><span class="pre">publish()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.remove_all_reactions"><code class="docutils literal notranslate"><span class="pre">remove_all_reactions()</span></code></a></li>
@@ -4512,7 +4563,6 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.interaction"><code class="docutils literal notranslate"><span class="pre">interaction</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.role_subscription_data"><code class="docutils literal notranslate"><span class="pre">role_subscription_data</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.call"><code class="docutils literal notranslate"><span class="pre">call</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.is_system"><code class="docutils literal notranslate"><span class="pre">is_system()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.pretty_content"><code class="docutils literal notranslate"><span class="pre">pretty_content</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.escaped_content"><code class="docutils literal notranslate"><span class="pre">escaped_content</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.view"><code class="docutils literal notranslate"><span class="pre">view</span></code></a></li>
@@ -4523,10 +4573,11 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.application"><code class="docutils literal notranslate"><span class="pre">application</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.shared_client_theme"><code class="docutils literal notranslate"><span class="pre">shared_client_theme</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.emojis"><code class="docutils literal notranslate"><span class="pre">emojis</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.jump_url"><code class="docutils literal notranslate"><span class="pre">jump_url</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.role_mentions"><code class="docutils literal notranslate"><span class="pre">role_mentions</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.channel_mentions"><code class="docutils literal notranslate"><span class="pre">channel_mentions</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.jump_urls"><code class="docutils literal notranslate"><span class="pre">jump_urls</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.is_system"><code class="docutils literal notranslate"><span class="pre">is_system()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.Message.is_voice_message"><code class="docutils literal notranslate"><span class="pre">is_voice_message()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/message.html#discord_http.message.MessageActivity"><code class="docutils literal notranslate"><span class="pre">MessageActivity</span></code></a><ul>
@@ -4582,6 +4633,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.MessageReference.guild_id"><code class="docutils literal notranslate"><span class="pre">guild_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.MessageReference.channel_id"><code class="docutils literal notranslate"><span class="pre">channel_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.MessageReference.message_id"><code class="docutils literal notranslate"><span class="pre">message_id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.MessageReference.fail_if_not_exists"><code class="docutils literal notranslate"><span class="pre">fail_if_not_exists</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.MessageReference.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.MessageReference.jump_url"><code class="docutils literal notranslate"><span class="pre">jump_url</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.MessageReference.guild"><code class="docutils literal notranslate"><span class="pre">guild</span></code></a></li>
@@ -4698,6 +4750,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.interaction"><code class="docutils literal notranslate"><span class="pre">interaction</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.is_system"><code class="docutils literal notranslate"><span class="pre">is_system()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.is_voice_message"><code class="docutils literal notranslate"><span class="pre">is_voice_message()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.jump_url"><code class="docutils literal notranslate"><span class="pre">jump_url</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.jump_urls"><code class="docutils literal notranslate"><span class="pre">jump_urls</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.mention_everyone"><code class="docutils literal notranslate"><span class="pre">mention_everyone</span></code></a></li>
@@ -4728,24 +4781,9 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.webhook_id"><code class="docutils literal notranslate"><span class="pre">webhook_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.application_id"><code class="docutils literal notranslate"><span class="pre">application_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.token"><code class="docutils literal notranslate"><span class="pre">token</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.thread_id"><code class="docutils literal notranslate"><span class="pre">thread_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.edit"><code class="docutils literal notranslate"><span class="pre">edit()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/message.html#discord_http.message.WebhookMessage.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
-</ul>
-</li>
-</ul>
-</li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="../api/object.html">Object</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../api/object.html#module-discord_http.object">discord_http.object module</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../api/object.html#discord_http.object.PartialBase"><code class="docutils literal notranslate"><span class="pre">PartialBase</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/object.html#discord_http.object.PartialBase.created_at"><code class="docutils literal notranslate"><span class="pre">created_at</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/object.html#discord_http.object.PartialBase.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/object.html#discord_http.object.Snowflake"><code class="docutils literal notranslate"><span class="pre">Snowflake</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/object.html#discord_http.object.Snowflake.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/object.html#discord_http.object.Snowflake.created_at"><code class="docutils literal notranslate"><span class="pre">created_at</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -4785,9 +4823,9 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse"><code class="docutils literal notranslate"><span class="pre">MessageResponse</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.content"><code class="docutils literal notranslate"><span class="pre">content</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.ephemeral"><code class="docutils literal notranslate"><span class="pre">ephemeral</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.content_type"><code class="docutils literal notranslate"><span class="pre">content_type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.tts"><code class="docutils literal notranslate"><span class="pre">tts</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.content_type"><code class="docutils literal notranslate"><span class="pre">content_type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.allowed_mentions"><code class="docutils literal notranslate"><span class="pre">allowed_mentions</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.message_reference"><code class="docutils literal notranslate"><span class="pre">message_reference</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/response.html#discord_http.response.MessageResponse.poll"><code class="docutils literal notranslate"><span class="pre">poll</span></code></a></li>
@@ -4876,6 +4914,19 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/role.html#discord_http.role.Role.is_premium_subscriber"><code class="docutils literal notranslate"><span class="pre">is_premium_subscriber()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/role.html#discord_http.role.Role.is_available_for_purchase"><code class="docutils literal notranslate"><span class="pre">is_available_for_purchase()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/role.html#discord_http.role.Role.is_guild_connection"><code class="docutils literal notranslate"><span class="pre">is_guild_connection()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../api/snowflake.html">Snowflake</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/snowflake.html#what-it-gives-you">What it gives you</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/snowflake.html#using-it-on-its-own">Using it on its own</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/snowflake.html#api-reference">API reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/snowflake.html#discord_http.Snowflake"><code class="docutils literal notranslate"><span class="pre">Snowflake</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/snowflake.html#discord_http.Snowflake.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/snowflake.html#discord_http.Snowflake.created_at"><code class="docutils literal notranslate"><span class="pre">created_at</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -5013,11 +5064,11 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.icon"><code class="docutils literal notranslate"><span class="pre">icon</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.rpc_origins"><code class="docutils literal notranslate"><span class="pre">rpc_origins</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.bot_public"><code class="docutils literal notranslate"><span class="pre">bot_public</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.bot_require_code_grant"><code class="docutils literal notranslate"><span class="pre">bot_require_code_grant</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.verified"><code class="docutils literal notranslate"><span class="pre">verified</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.created_at"><code class="docutils literal notranslate"><span class="pre">created_at</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.bot_public"><code class="docutils literal notranslate"><span class="pre">bot_public</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.bot_require_code_grant"><code class="docutils literal notranslate"><span class="pre">bot_require_code_grant</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.bot"><code class="docutils literal notranslate"><span class="pre">bot</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.terms_of_service_url"><code class="docutils literal notranslate"><span class="pre">terms_of_service_url</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.Application.privacy_policy_url"><code class="docutils literal notranslate"><span class="pre">privacy_policy_url</span></code></a></li>
@@ -5127,10 +5178,10 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/user.html#discord_http.user.User"><code class="docutils literal notranslate"><span class="pre">User</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.name"><code class="docutils literal notranslate"><span class="pre">name</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.bot"><code class="docutils literal notranslate"><span class="pre">bot</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.global_name"><code class="docutils literal notranslate"><span class="pre">global_name</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.discriminator"><code class="docutils literal notranslate"><span class="pre">discriminator</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.system"><code class="docutils literal notranslate"><span class="pre">system</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.verified"><code class="docutils literal notranslate"><span class="pre">verified</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.discriminator"><code class="docutils literal notranslate"><span class="pre">discriminator</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.global_name"><code class="docutils literal notranslate"><span class="pre">global_name</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.avatar"><code class="docutils literal notranslate"><span class="pre">avatar</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.public_flags"><code class="docutils literal notranslate"><span class="pre">public_flags</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/user.html#discord_http.user.User.banner"><code class="docutils literal notranslate"><span class="pre">banner</span></code></a></li>
@@ -5168,8 +5219,8 @@
 <li class="toctree-l1"><a class="reference internal" href="../api/view.html">View</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/view.html#module-discord_http.view">discord_http.view module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.ActionRow"><code class="docutils literal notranslate"><span class="pre">ActionRow</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ActionRow.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ActionRow.components"><code class="docutils literal notranslate"><span class="pre">components</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ActionRow.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ActionRow.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ActionRow.remove_items"><code class="docutils literal notranslate"><span class="pre">remove_items()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ActionRow.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
@@ -5205,12 +5256,14 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Button.style"><code class="docutils literal notranslate"><span class="pre">style</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Button.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Button.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Button.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Button.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.ChannelSelect"><code class="docutils literal notranslate"><span class="pre">ChannelSelect</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ChannelSelect.channel_types"><code class="docutils literal notranslate"><span class="pre">channel_types</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ChannelSelect.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ChannelSelect.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ChannelSelect.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ChannelSelect.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ChannelSelect.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
@@ -5251,10 +5304,48 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CheckpointComponent.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleComponent"><code class="docutils literal notranslate"><span class="pre">CollapsibleComponent</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleComponent.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleComponent.items"><code class="docutils literal notranslate"><span class="pre">items</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleComponent.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleComponent.remove_index"><code class="docutils literal notranslate"><span class="pre">remove_index()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleComponent.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleItem"><code class="docutils literal notranslate"><span class="pre">CollapsibleItem</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleItem.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleItem.components"><code class="docutils literal notranslate"><span class="pre">components</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleItem.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleItem.expanded"><code class="docutils literal notranslate"><span class="pre">expanded</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleItem.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.CollapsibleItem.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent"><code class="docutils literal notranslate"><span class="pre">ColorPickerComponent</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent.default"><code class="docutils literal notranslate"><span class="pre">default</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent.required"><code class="docutils literal notranslate"><span class="pre">required</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColorPickerComponent.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent"><code class="docutils literal notranslate"><span class="pre">ColourPickerComponent</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent.required"><code class="docutils literal notranslate"><span class="pre">required</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent.default"><code class="docutils literal notranslate"><span class="pre">default</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ColourPickerComponent.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.ComponentOption"><code class="docutils literal notranslate"><span class="pre">ComponentOption</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ComponentOption.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ComponentOption.value"><code class="docutils literal notranslate"><span class="pre">value</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ComponentOption.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ComponentOption.emoji"><code class="docutils literal notranslate"><span class="pre">emoji</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ComponentOption.default"><code class="docutils literal notranslate"><span class="pre">default</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ComponentOption.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 </ul>
@@ -5310,6 +5401,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Link.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Link.disabled"><code class="docutils literal notranslate"><span class="pre">disabled</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Link.emoji"><code class="docutils literal notranslate"><span class="pre">emoji</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Link.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Link.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Link.sku_id"><code class="docutils literal notranslate"><span class="pre">sku_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Link.style"><code class="docutils literal notranslate"><span class="pre">style</span></code></a></li>
@@ -5342,6 +5434,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.disabled"><code class="docutils literal notranslate"><span class="pre">disabled</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.max_values"><code class="docutils literal notranslate"><span class="pre">max_values</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.min_values"><code class="docutils literal notranslate"><span class="pre">min_values</span></code></a></li>
@@ -5350,6 +5443,19 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.required"><code class="docutils literal notranslate"><span class="pre">required</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MentionableSelect.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem"><code class="docutils literal notranslate"><span class="pre">MenuActionItem</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.url"><code class="docutils literal notranslate"><span class="pre">url</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.emoji"><code class="docutils literal notranslate"><span class="pre">emoji</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.disabled"><code class="docutils literal notranslate"><span class="pre">disabled</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.style"><code class="docutils literal notranslate"><span class="pre">style</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.MenuActionItem.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.Modal"><code class="docutils literal notranslate"><span class="pre">Modal</span></code></a><ul>
@@ -5366,10 +5472,28 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Modal.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuComponent"><code class="docutils literal notranslate"><span class="pre">OverflowMenuComponent</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuComponent.groups"><code class="docutils literal notranslate"><span class="pre">groups</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuComponent.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuComponent.add_group"><code class="docutils literal notranslate"><span class="pre">add_group()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuComponent.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuComponent.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuComponent.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuGroup"><code class="docutils literal notranslate"><span class="pre">OverflowMenuGroup</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuGroup.components"><code class="docutils literal notranslate"><span class="pre">components</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuGroup.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuGroup.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuGroup.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.OverflowMenuGroup.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.Premium"><code class="docutils literal notranslate"><span class="pre">Premium</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Premium.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Premium.disabled"><code class="docutils literal notranslate"><span class="pre">disabled</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Premium.emoji"><code class="docutils literal notranslate"><span class="pre">emoji</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Premium.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Premium.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Premium.sku_id"><code class="docutils literal notranslate"><span class="pre">sku_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Premium.style"><code class="docutils literal notranslate"><span class="pre">style</span></code></a></li>
@@ -5394,6 +5518,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.RoleSelect.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.RoleSelect.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.RoleSelect.disabled"><code class="docutils literal notranslate"><span class="pre">disabled</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.RoleSelect.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.RoleSelect.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.RoleSelect.max_values"><code class="docutils literal notranslate"><span class="pre">max_values</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.RoleSelect.min_values"><code class="docutils literal notranslate"><span class="pre">min_values</span></code></a></li>
@@ -5422,6 +5547,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Select.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Select.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Select.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Select.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Select.options"><code class="docutils literal notranslate"><span class="pre">options</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.Select.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 </ul>
@@ -5457,8 +5583,15 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ThumbnailComponent.url"><code class="docutils literal notranslate"><span class="pre">url</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ThumbnailComponent.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ThumbnailComponent.spoiler"><code class="docutils literal notranslate"><span class="pre">spoiler</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ThumbnailComponent.size"><code class="docutils literal notranslate"><span class="pre">size</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ThumbnailComponent.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.ThumbnailComponent.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.UnknownComponent"><code class="docutils literal notranslate"><span class="pre">UnknownComponent</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UnknownComponent.data"><code class="docutils literal notranslate"><span class="pre">data</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UnknownComponent.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UnknownComponent.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect"><code class="docutils literal notranslate"><span class="pre">UserSelect</span></code></a><ul>
@@ -5466,6 +5599,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect.custom_id"><code class="docutils literal notranslate"><span class="pre">custom_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect.description"><code class="docutils literal notranslate"><span class="pre">description</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect.disabled"><code class="docutils literal notranslate"><span class="pre">disabled</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect.label"><code class="docutils literal notranslate"><span class="pre">label</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect.max_values"><code class="docutils literal notranslate"><span class="pre">max_values</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.UserSelect.min_values"><code class="docutils literal notranslate"><span class="pre">min_values</span></code></a></li>
@@ -5484,6 +5618,12 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.wait"><code class="docutils literal notranslate"><span class="pre">wait()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.items"><code class="docutils literal notranslate"><span class="pre">items</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.accepts"><code class="docutils literal notranslate"><span class="pre">accepts()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.is_v2"><code class="docutils literal notranslate"><span class="pre">is_v2()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.find_custom_id"><code class="docutils literal notranslate"><span class="pre">find_custom_id()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.remove_custom_id"><code class="docutils literal notranslate"><span class="pre">remove_custom_id()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.replace_custom_id"><code class="docutils literal notranslate"><span class="pre">replace_custom_id()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.walk"><code class="docutils literal notranslate"><span class="pre">walk()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.disable_all"><code class="docutils literal notranslate"><span class="pre">disable_all()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.get_item"><code class="docutils literal notranslate"><span class="pre">get_item()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.add_item"><code class="docutils literal notranslate"><span class="pre">add_item()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/view.html#discord_http.view.View.remove_items"><code class="docutils literal notranslate"><span class="pre">remove_items()</span></code></a></li>
@@ -5769,6 +5909,9 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.token"><code class="docutils literal notranslate"><span class="pre">token</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.fetch"><code class="docutils literal notranslate"><span class="pre">fetch()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.send"><code class="docutils literal notranslate"><span class="pre">send()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.fetch_message"><code class="docutils literal notranslate"><span class="pre">fetch_message()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.edit_message"><code class="docutils literal notranslate"><span class="pre">edit_message()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.delete_message"><code class="docutils literal notranslate"><span class="pre">delete_message()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.send_slack"><code class="docutils literal notranslate"><span class="pre">send_slack()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.send_github"><code class="docutils literal notranslate"><span class="pre">send_github()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.PartialWebhook.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
@@ -5785,8 +5928,11 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.guild_id"><code class="docutils literal notranslate"><span class="pre">guild_id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.created_at"><code class="docutils literal notranslate"><span class="pre">created_at</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.delete"><code class="docutils literal notranslate"><span class="pre">delete()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.delete_message"><code class="docutils literal notranslate"><span class="pre">delete_message()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.edit"><code class="docutils literal notranslate"><span class="pre">edit()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.edit_message"><code class="docutils literal notranslate"><span class="pre">edit_message()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.fetch"><code class="docutils literal notranslate"><span class="pre">fetch()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.fetch_message"><code class="docutils literal notranslate"><span class="pre">fetch_message()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.id"><code class="docutils literal notranslate"><span class="pre">id</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.send"><code class="docutils literal notranslate"><span class="pre">send()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/webhook.html#discord_http.webhook.Webhook.send_github"><code class="docutils literal notranslate"><span class="pre">send_github()</span></code></a></li>
@@ -5810,9 +5956,9 @@
 
       </article>
       <nav class="pager" aria-label="Pages">
-        <a class="pager-prev" href="getting_started.html">
+        <a class="pager-prev" href="migrating.html">
           <span class="pager-label">Previous</span>
-          <span class="pager-title">Getting started</span>
+          <span class="pager-title">Coming from discord.py</span>
         </a>
         <a class="pager-next" href="../api/asset.html">
           <span class="pager-label">Next</span>
@@ -5898,13 +6044,13 @@
             <a href="../api/message.html">Message</a>
           </li>
           <li>
-            <a href="../api/object.html">Object</a>
-          </li>
-          <li>
             <a href="../api/response.html">Response</a>
           </li>
           <li>
             <a href="../api/role.html">Role</a>
+          </li>
+          <li>
+            <a href="../api/snowflake.html">Snowflake</a>
           </li>
           <li>
             <a href="../api/soundboard.html">Soundboard</a>
@@ -5933,7 +6079,7 @@
   </div>
 
   <footer class="footer">
-    &copy; 2024-2026, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
+    &copy; 2024-2027, AlexFlipnote. Built with <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>.
     <div class="footer-links">
       <a href="https://discord.gg/yqb7vATbjH" target="_blank" rel="noopener" aria-label="Discord">
         <svg class="footer-discord" viewBox="0 0 126.644 96" aria-hidden="true"><path d="M81.15,0c-1.2376,2.1973-2.3489,4.4704-3.3591,6.794-9.5975-1.4396-19.3718-1.4396-28.9945,0-.985-2.3236-2.1216-4.5967-3.3591-6.794-9.0166,1.5407-17.8059,4.2431-26.1405,8.0568C2.779,32.5304-1.6914,56.3725.5312,79.8863c9.6732,7.1476,20.5083,12.603,32.0505,16.0884,2.6014-3.4854,4.8998-7.1981,6.8698-11.0623-3.738-1.3891-7.3497-3.1318-10.8098-5.1523.9092-.6567,1.7932-1.3386,2.6519-1.9953,20.281,9.547,43.7696,9.547,64.0758,0,.8587.7072,1.7427,1.3891,2.6519,1.9953-3.4601,2.0457-7.0718,3.7632-10.835,5.1776,1.97,3.8642,4.2683,7.5769,6.8698,11.0623,11.5419-3.4854,22.3769-8.9156,32.0509-16.0631,2.626-27.2771-4.496-50.9172-18.817-71.8548C98.9811,4.2684,90.1918,1.5659,81.1752.0505l-.0252-.0505ZM42.2802,65.4144c-6.2383,0-11.4159-5.6575-11.4159-12.6535s4.9755-12.6788,11.3907-12.6788,11.5169,5.708,11.4159,12.6788c-.101,6.9708-5.026,12.6535-11.3907,12.6535ZM84.3576,65.4144c-6.2637,0-11.3907-5.6575-11.3907-12.6535s4.9755-12.6788,11.3907-12.6788,11.4917,5.708,11.3906,12.6788c-.101,6.9708-5.026,12.6535-11.3906,12.6535Z"/></svg>

@@ -28,7 +28,7 @@ If you are trying to get listeners inside a cog, you will need to do the followi
 Connection
 ----------
 
-.. function:: async def on_ready(client)
+.. function:: async def on_ready(user)
 
   Called when the bot token has been verified and everything is loaded, ready to start receiving events from Discord.
   Using this event will disable the default INFO print given by the library, and instead let you decide what it should do.
@@ -77,7 +77,7 @@ Webhook Events
   Unlike the events in the *Gateway events* category, these do not require the gateway or ``intents`` and work purely
   over HTTP, the same way Interactions do.
 
-.. function:: async def on_application_authorized(user, guild, scopes, integration_type)
+.. function:: async def on_application_authorized(scopes, user, guild, integration_type)
 
   Called whenever a user authorizes (installs) the application.
 
@@ -107,6 +107,10 @@ Webhook Events
   events*) are also dispatched here whenever Discord delivers them as Webhook Events instead of Gateway events, so
   a single listener works regardless of which transport is configured.
 
+  Discord sends a webhook event again if it thinks the first one got lost. The library drops an exact copy that arrives
+  within 15 minutes, but forgets about it when the bot restarts. If you hand out something for a purchase,
+  check that you did not already do so for that entitlement ID.
+
 
 Errors
 ------
@@ -122,9 +126,14 @@ Errors
 
 .. function:: async def on_interaction_error(ctx, error):
 
-  Called whenever an error occurs in an interaction (command, autocomplete, button, etc.)
+  Called whenever an error occurs in an interaction (command, autocomplete, button, etc.),
+  including failed checks (:class:`CheckFailed`) and errors in ``call_after`` or ``before_invoke``.
+  ``ctx.command`` is ``None`` if it was not a command.
+
+  This is for logging, what the user gets to see is decided by :ref:`error_messages <error-messages>`.
 
   Using this event will disable the default ERROR print given by the library, and instead let you decide what it should do.
+  Without it, a failed check that the user was told about is only logged as DEBUG.
 
   :param ctx: :class:`Context` The context object.
   :param error: :class:`Exception` object with the error that occurred.
@@ -278,6 +287,9 @@ Intents.guilds
 
   .. note::
     Depending on your cache rules, Guild will either return Full or Partial object.
+
+  .. note::
+    This can also be called after a reconnect, for guilds in the cache that the bot was removed from while it was disconnected.
 
   :param guild: :class:`PartialGuild` object with information about the guild.
 
